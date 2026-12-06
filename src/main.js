@@ -448,6 +448,45 @@ function injectAuthStyles() {
       color: #484f58;
     }
 
+    /* Room on the right (Tailwind's pr-10) so typed characters never run under the eye button */
+    .login-input-wrap input.pr-10 {
+      padding-right: 2.5rem;
+    }
+
+    .login-eye-btn {
+      position: absolute;
+      right: 0.25rem;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 2rem;
+      height: 2rem;
+      padding: 0;
+      background: transparent;
+      border: 0;
+      border-radius: 6px;
+      color: #8b949e;
+      cursor: pointer;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    .login-eye-btn:hover {
+      color: #e6edf3;
+      background: rgba(139, 148, 158, 0.15);
+    }
+
+    .login-eye-btn:focus-visible {
+      outline: none;
+      color: #58a6ff;
+      box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.35);
+    }
+
+    .login-eye-btn .eye-off { display: none; }
+    .login-eye-btn.is-visible .eye-open { display: none; }
+    .login-eye-btn.is-visible .eye-off { display: block; }
+
     .login-error {
       background: rgba(248, 81, 73, 0.1);
       border: 1px solid rgba(248, 81, 73, 0.4);
