@@ -50,7 +50,7 @@ async function apiRequest(endpoint, method = 'GET', data = null, opts = {}) {
     try {
       result = await res.json();
     } catch (e) {
-      result = { success: false, message: 'Unexpected server response.' };
+      result = { success: false, message: `Unexpected server response (HTTP ${res.status} from ${endpoint}).` };
     }
     // A 401 on an authenticated call means the session died (expired, logged out elsewhere, banned)
     if (res.status === 401 && token && opts.token === undefined && endpoint !== '/api/auth/login') {

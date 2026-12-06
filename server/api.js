@@ -530,9 +530,17 @@ export async function handleApiRoute(req, res) {
       return true;
     }
     console.error('[HUNT API Error]:', err);
-    sendJson(res, 500, { success: false, message: 'Internal server error.' });
+    sendJson(res, 500, { success: false, message: 'Internal server error.', detail: safeErrorDetail(err) });
     return true;
   }
+}
+
+/** The underlying error text for 500s, with URLs and tokens removed, so failures are diagnosable. */
+function safeErrorDetail(err) {
+  return String((err && err.message) || err)
+    .replace(/(libsql|https?|wss?):\/\/\S+/gi, '<url>')
+    .replace(/eyJ[\w-]{10,}\.[\w-]+\.[\w-]+/g, '<token>')
+    .slice(0, 200);
 }
 
 const SETTING_BOOLEANS = ['sound', 'soundEffects', 'animations', 'showTimer', 'compactMode'];

@@ -33,8 +33,12 @@ if (fs.existsSync(envFile) && typeof process.loadEnvFile === 'function') {
 }
 
 const explicitPath = process.env.HUNT_DB_PATH ? path.resolve(process.env.HUNT_DB_PATH) : '';
-const tursoUrl = (process.env.TURSO_DATABASE_URL || '').trim();
-const tursoToken = (process.env.TURSO_AUTH_TOKEN || '').trim();
+// Dashboards and copy-paste often add stray spaces, newlines or quotes around values: strip them.
+const cleanEnv = v => String(v || '').trim().replace(/^(['"])(.*)\1$/s, '$2').trim();
+const tursoUrl = cleanEnv(process.env.TURSO_DATABASE_URL);
+const tursoToken = cleanEnv(process.env.TURSO_AUTH_TOKEN);
+// Vercel's filesystem is read-only, so a local SQLite file can never work there.
+const onVercel = Boolean(process.env.VERCEL);
 
 export const isTurso = !explicitPath && Boolean(tursoUrl && tursoToken);
 const useLibsqlFile = Boolean(explicitPath) && process.env.HUNT_DB_DRIVER === 'libsql';
@@ -122,6 +126,12 @@ async function openDriver() {
   if (isTurso) {
     const { createClient } = await import('@libsql/client');
     return createLibsqlDriver(createClient({ url: tursoUrl, authToken: tursoToken }));
+  }
+
+  if (onVercel && !explicitPath) {
+    // Fail loudly instead of trying to create data/hunt.db on a read-only disk.
+    const fail = async () => { throw new Error('Database is not configured: set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in the Vercel project settings.'); };
+    return { get: fail, all: fail, run: fail, exec: fail, batch: fail, close: async () => {} };
   }
 
   fs.mkdirSync(path.dirname(localDbPath), { recursive: true });
@@ -263,4 +273,10 @@ export async function backupDatabase() {
 }
 
 // Initialise the schema as soon as this module is imported (top-level await: importers wait).
-await runMigrations();
+// A failure here must not crash the import (that would hide the cause behind a generic platform
+// 500): requests will then fail one by one with the real database error in `detail`.
+try {
+  await runMigrations();
+} catch (err) {
+  console.error('[HUNT Database]: startup migration failed:', err.message);
+}

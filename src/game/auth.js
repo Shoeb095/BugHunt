@@ -62,7 +62,8 @@ export async function login(username, password, isRegistration = false) {
     : await apiLogin(trimmedUsername, password);
 
   if (!res.ok || !res.success || !res.user) {
-    return { success: false, message: res.message || (isRegistration ? 'Registration failed.' : 'Invalid username or password.') };
+    const base = res.message || (isRegistration ? 'Registration failed.' : 'Invalid username or password.');
+    return { success: false, message: res.detail ? `${base} (${res.detail})` : base };
   }
 
   // Fresh slate, then adopt the account's server-side state
