@@ -1,0 +1,27 @@
+# dependencies and build output
+node_modules/
+dist/
+
+# secrets and local configuration
+.env
+.env.local
+.env.*.local
+
+# local databases and backups (real player data lives here in development)
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+data/
+
+# Vercel
+.vercel/
+
+# editor / OS noise
+.DS_Store
+Thumbs.db
+
+# one-off browser-profile recovery utilities (contain local Windows paths; unrelated to the app)
+scripts/*.py

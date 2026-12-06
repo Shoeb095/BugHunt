@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>hunt:://debug - Missing Namespace Scope</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&amp;family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary": "#7bd0ff",
+            "on-tertiary-container": "#003e55",
+            "primary-fixed": "#6ffbbe",
+            "inverse-surface": "#dfe2ee",
+            "on-tertiary": "#00354a",
+            "surface-container": "#1c2028",
+            "surface-tint": "#4edea3",
+            "on-error": "#690005",
+            "background": "#0f131c",
+            "inverse-on-surface": "#2c3039",
+            "outline-variant": "#3c4a42",
+            "secondary-container": "#ee9800",
+            "outline": "#86948a",
+            "surface-container-highest": "#31353e",
+            "tertiary-fixed": "#c4e7ff",
+            "surface-dim": "#0f131c",
+            "primary-fixed-dim": "#4edea3",
+            "on-primary-container": "#00422b",
+            "secondary-fixed": "#ffddb8",
+            "on-secondary": "#472a00",
+            "primary-container": "#10b981",
+            "tertiary-fixed-dim": "#7bd0ff",
+            "on-surface": "#dfe2ee",
+            "surface": "#0f131c",
+            "on-tertiary-fixed-variant": "#004c69",
+            "on-secondary-fixed-variant": "#653e00",
+            "error": "#ffb4ab",
+            "on-surface-variant": "#bbcabf",
+            "on-error-container": "#ffdad6",
+            "on-primary-fixed": "#002113",
+            "secondary": "#ffb95f",
+            "inverse-primary": "#006c49",
+            "on-secondary-container": "#5b3800",
+            "on-primary-fixed-variant": "#005236",
+            "on-background": "#dfe2ee",
+            "error-container": "#93000a",
+            "on-secondary-fixed": "#2a1700",
+            "tertiary-container": "#19aee8",
+            "surface-container-lowest": "#0a0e16",
+            "surface-bright": "#353942",
+            "on-tertiary-fixed": "#001e2c",
+            "primary": "#4edea3",
+            "surface-container-high": "#262a33",
+            "surface-container-low": "#181c24",
+            "surface-variant": "#31353e",
+            "secondary-fixed-dim": "#ffb95f",
+            "on-primary": "#003824"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "gutter-desktop": "1.5rem",
+            "margin": "1rem",
+            "space-md": "0.75rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "space-lg": "1.25rem",
+            "space-xl": "2rem",
+            "margin-desktop": "2rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "code-md": ["JetBrains Mono"],
+            "headline-xl-mobile": ["Geist"],
+            "headline-lg": ["Geist"],
+            "body-sm": ["Geist"],
+            "code-lg": ["JetBrains Mono"],
+            "label-sm": ["JetBrains Mono"],
+            "body-lg": ["Geist"],
+            "label-md": ["JetBrains Mono"],
+            "headline-xl": ["Geist"],
+            "body-md": ["Geist"],
+            "code-sm": ["JetBrains Mono"],
+            "headline-md": ["Geist"]
+          },
+          "fontSize": {
+            "code-md": ["13px", {"lineHeight": "20px", "fontWeight": "400"}],
+            "headline-xl-mobile": ["28px", {"lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600"}],
+            "headline-lg": ["24px", {"lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600"}],
+            "body-sm": ["12px", {"lineHeight": "18px", "fontWeight": "400"}],
+            "code-lg": ["14px", {"lineHeight": "22px", "fontWeight": "400"}],
+            "label-sm": ["10px", {"lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600"}],
+            "body-lg": ["16px", {"lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "400"}],
+            "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500"}],
+            "headline-xl": ["36px", {"lineHeight": "44px", "letterSpacing": "-0.03em", "fontWeight": "600"}],
+            "body-md": ["14px", {"lineHeight": "20px", "letterSpacing": "-0.005em", "fontWeight": "400"}],
+            "code-sm": ["11px", {"lineHeight": "16px", "fontWeight": "400"}],
+            "headline-md": ["20px", {"lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600"}]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .wavy-underline {
+      text-decoration-line: underline;
+      text-decoration-style: wavy;
+      text-decoration-color: #f87171;
+      text-underline-offset: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #0a0e16;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #262a33;
+      border-radius: 3px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #3c4a42;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface antialiased flex flex-col h-screen overflow-hidden selection:bg-primary selection:text-on-primary">
+<!-- TOP SHELL: Shared Component TopNavBar -->
+<header class="flex justify-between items-center w-full px-space-lg h-14 bg-surface-container-lowest dark:bg-surface-container-lowest border-b border-outline-variant dark:border-outline-variant sticky top-0 z-50 select-none">
+<!-- Brand Anchor -->
+<div class="flex items-center gap-space-md">
+<div class="flex items-center gap-2 group cursor-pointer">
+<span class="p-1 rounded bg-primary/10 border border-primary/30 text-primary flex items-center justify-center shadow-[0_0_12px_rgba(78,222,163,0.3)]">
+<span class="material-symbols-outlined text-[18px]">bug_report</span>
+</span>
+<span class="font-headline-md text-headline-md font-extrabold text-primary dark:text-primary tracking-tight font-code-lg">hunt:://debug</span>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav class="hidden md:flex items-center space-x-6 h-full">
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Dashboard</a>
+<a class="text-primary dark:text-primary font-code-md text-code-md border-b-2 border-primary pb-1 flex items-center gap-1.5 font-medium" href="#">
+<span>Bug Hunt</span>
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Learn</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Why It Failed</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Code IQ</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Boss Battles</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Leaderboard</a>
+</nav>
+<!-- Trailing Stats & User Capsule -->
+<div class="flex items-center gap-space-md">
+<!-- Currency: Coins -->
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant/60 shadow-sm" title="Hunter Coins">
+<span class="material-symbols-outlined text-secondary text-[16px]" style="font-variation-settings: 'FILL' 1;">token</span>
+<span class="font-code-md text-code-md text-secondary font-medium">60</span>
+</div>
+<!-- Streak Flame -->
+<div class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant/60 shadow-sm" title="Day Streak">
+<span class="material-symbols-outlined text-secondary-container text-[16px]" style="font-variation-settings: 'FILL' 1;">local_fire_department</span>
+<span class="font-code-md text-code-md text-secondary-container font-medium">1</span>
+</div>
+<!-- XP Micro Progress -->
+<div class="hidden lg:flex items-center gap-2 pl-1 pr-2 py-1 rounded-lg bg-surface-container-low border border-outline-variant/40">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest font-code-sm text-code-sm text-primary font-bold">Lvl 1</span>
+<div class="w-14 h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
+<div class="bg-primary h-full w-[85%] rounded-full shadow-[0_0_6px_rgba(78,222,163,0.8)]"></div>
+</div>
+<span class="font-code-sm text-code-sm text-on-surface-variant">85/100</span>
+</div>
+<!-- User Profile Badge -->
+<div class="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-surface-container-high hover:bg-surface-container-highest cursor-pointer border border-outline-variant transition-colors">
+<div class="w-6 h-6 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center text-primary font-bold font-code-sm text-code-sm">
+          S
+        </div>
+<span class="font-code-md text-code-md text-on-surface font-medium">Shoeb_095</span>
+</div>
+</div>
+</header>
+<!-- SUB-HEADER / MISSION CONTROL STRIP -->
+<section class="h-11 bg-surface-container-low border-b border-outline-variant px-space-lg flex items-center justify-between shrink-0 select-none">
+<div class="flex items-center gap-4">
+<a class="text-on-surface-variant hover:text-primary font-code-sm text-code-sm flex items-center gap-1 transition-colors" href="#">
+<span class="material-symbols-outlined text-[15px]">arrow_back</span>
+<span>Map</span>
+</a>
+<span class="text-outline-variant">/</span>
+<div class="flex items-center gap-2.5">
+<h1 class="font-code-md text-code-md text-on-surface font-semibold tracking-tight">Missing Namespace Scope</h1>
+<span class="px-2 py-0.5 rounded text-[10px] font-code-sm font-semibold uppercase tracking-wider bg-surface-container border border-outline-variant text-tertiary">
+          CPP
+        </span>
+<span class="px-2 py-0.5 rounded text-[10px] font-code-sm font-bold bg-primary/10 border border-primary/30 text-primary shadow-[0_0_8px_rgba(78,222,163,0.2)]">
+          +60 XP
+        </span>
+</div>
+</div>
+<!-- Timer, Lives & Quick Actions -->
+<div class="flex items-center gap-5">
+<!-- Timer -->
+<div class="flex items-center gap-1.5 font-code-md text-code-md font-semibold text-on-surface">
+<span class="material-symbols-outlined text-outline text-[16px]">timer</span>
+<span class="tracking-wider">05:00</span>
+</div>
+<!-- Life Hearts -->
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-error text-[18px]" style="font-variation-settings: 'FILL' 1;">favorite</span>
+<span class="material-symbols-outlined text-error text-[18px]" style="font-variation-settings: 'FILL' 1;">favorite</span>
+<span class="material-symbols-outlined text-error text-[18px]" style="font-variation-settings: 'FILL' 1;">favorite</span>
+</div>
+<div class="h-4 w-[1px] bg-outline-variant"></div>
+<!-- Skip Button -->
+<button class="font-code-sm text-code-sm text-on-surface-variant hover:text-on-surface hover:underline transition-colors flex items-center gap-1">
+<span>Skip mission</span>
+<span class="material-symbols-outlined text-[14px]">skip_next</span>
+</button>
+</div>
+</section>
+<!-- MAIN IDE WORKSPACE (Two-Column Layout) -->
+<main class="flex-1 flex overflow-hidden">
+<!-- LEFT COLUMN: Mission Briefing, Hints & Tests (~320px) -->
+<aside class="w-80 md:w-84 xl:w-96 bg-surface-container-lowest border-r border-outline-variant flex flex-col shrink-0 overflow-y-auto custom-scrollbar">
+<!-- Briefing Section -->
+<div class="p-4 border-b border-outline-variant space-y-3">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Mission Briefing</span>
+<span class="flex items-center gap-1 text-[11px] font-code-sm text-secondary">
+<span class="material-symbols-outlined text-[13px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span>Beginner</span>
+</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface leading-relaxed">
+<code class="px-1.5 py-0.5 rounded bg-surface-container-high border border-outline-variant font-code-sm text-code-sm text-primary">std::cout</code> stream used without <code class="px-1.5 py-0.5 rounded bg-surface-container-high border border-outline-variant font-code-sm text-code-sm text-tertiary">std::</code> prefix or <code class="px-1.5 py-0.5 rounded bg-surface-container-high border border-outline-variant font-code-sm text-code-sm text-secondary">using namespace</code> declaration.
+        </p>
+</div>
+<!-- Request Hint Button / Accordion -->
+<div class="p-4 border-b border-outline-variant space-y-3">
+<button class="w-full flex items-center justify-center gap-2 py-2 px-3 rounded bg-surface-container border border-outline-variant hover:border-secondary hover:bg-surface-container-high text-secondary transition-all text-left" id="hint-toggle-btn">
+<span class="material-symbols-outlined text-[18px]">lightbulb</span>
+<span class="font-label-md text-label-md">Request Hint ( 0 / 3 )</span>
+</button>
+<!-- Collapsible Clue Card -->
+<div class="p-3 rounded bg-surface-container-low border border-outline-variant/60 text-xs font-code-sm text-on-surface-variant space-y-2" id="hint-box">
+<div class="flex items-center gap-1.5 text-primary font-medium">
+<span class="material-symbols-outlined text-[15px]">info</span>
+<span>Compiler Diagnostics Clue:</span>
+</div>
+<p class="leading-relaxed">
+            Standard streams in C++ are packaged in the <code class="text-tertiary">std</code> namespace. In Clang/GCC, you must either scope the call (<code class="text-primary">std::cout</code>) or declare the namespace (<code class="text-secondary">using namespace std;</code>).
+          </p>
+</div>
+</div>
+<!-- Diagnostics / Test Suite Checklist -->
+<div class="p-4 flex-1 flex flex-col justify-between">
+<div class="space-y-3">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline block">Verification Matrix</span>
+<div class="space-y-2 font-code-sm text-code-sm">
+<!-- Test Case 1 -->
+<div class="p-2.5 rounded bg-surface-container-low border border-outline-variant flex items-start gap-2.5">
+<span class="material-symbols-outlined text-outline-variant text-[18px] shrink-0 mt-0.5">radio_button_unchecked</span>
+<div class="flex-1">
+<div class="flex items-center justify-between text-on-surface font-medium">
+<span>Test Case 1</span>
+<span class="text-[10px] text-outline font-normal">Pending</span>
+</div>
+<p class="text-on-surface-variant text-[11px] mt-0.5">Compiles cleanly with -Wall without symbol errors</p>
+</div>
+</div>
+<!-- Test Case 2 -->
+<div class="p-2.5 rounded bg-surface-container-low border border-outline-variant flex items-start gap-2.5">
+<span class="material-symbols-outlined text-outline-variant text-[18px] shrink-0 mt-0.5">radio_button_unchecked</span>
+<div class="flex-1">
+<div class="flex items-center justify-between text-on-surface font-medium">
+<span>Test Case 2</span>
+<span class="text-[10px] text-outline font-normal">Pending</span>
+</div>
+<p class="text-on-surface-variant text-[11px] mt-0.5">Stdout prints "Hello, C++ Hunter!"</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Hunter Tips / Quick Shortcut Helper -->
+<div class="pt-4 border-t border-outline-variant/60 flex items-center justify-between text-[11px] font-code-sm text-outline">
+<span class="flex items-center gap-1">
+<kbd class="px-1.5 py-0.5 bg-surface-container rounded border border-outline-variant text-on-surface">Ctrl</kbd> + 
+            <kbd class="px-1.5 py-0.5 bg-surface-container rounded border border-outline-variant text-on-surface">Enter</kbd> Run
+          </span>
+<span class="flex items-center gap-1">
+<kbd class="px-1.5 py-0.5 bg-surface-container rounded border border-outline-variant text-on-surface">F11</kbd> Fullscreen
+          </span>
+</div>
+</div>
+</aside>
+<!-- RIGHT COLUMN: Code Editor & Bottom Terminal Shell -->
+<div class="flex-1 flex flex-col bg-surface-container-lowest overflow-hidden">
+<!-- Editor Tab & Status Strip -->
+<div class="h-9 bg-surface-container-low border-b border-outline-variant flex items-center justify-between px-3 shrink-0 select-none">
+<!-- Tabs -->
+<div class="flex items-center h-full">
+<div class="h-full px-3.5 flex items-center gap-2 bg-surface-container-lowest border-r border-t-2 border-outline-variant border-t-primary text-on-surface font-code-sm text-code-sm font-medium">
+<span class="material-symbols-outlined text-tertiary text-[15px]">description</span>
+<span>main.cpp</span>
+<span class="material-symbols-outlined text-outline hover:text-on-surface text-[14px] ml-1 cursor-pointer">close</span>
+</div>
+</div>
+<!-- Editor Toolbar Tools -->
+<div class="flex items-center gap-3">
+<div class="flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container border border-outline-variant/60 text-[11px] font-code-sm text-on-surface-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span>Compiler: Clang 17.0</span>
+</div>
+<button class="p-1 rounded text-outline hover:text-on-surface hover:bg-surface-container transition-colors" title="Settings">
+<span class="material-symbols-outlined text-[16px]">settings</span>
+</button>
+<button class="p-1 rounded text-outline hover:text-on-surface hover:bg-surface-container transition-colors" title="Reset Code">
+<span class="material-symbols-outlined text-[16px]">restart_alt</span>
+</button>
+</div>
+</div>
+<!-- Code Canvas Container -->
+<div class="flex-1 flex bg-[#0c1017] font-code-lg text-code-lg overflow-y-auto custom-scrollbar relative">
+<!-- Line Numbers Gutter -->
+<div class="w-12 py-3 bg-[#0a0e16] border-r border-outline-variant/40 flex flex-col items-end pr-3 select-none text-outline text-opacity-60 space-y-1 font-mono text-[12px] shrink-0">
+<span>1</span>
+<span>2</span>
+<span>3</span>
+<span class="text-error font-bold">4</span>
+<span>5</span>
+<span>6</span>
+<span>7</span>
+<span>8</span>
+<span>9</span>
+<span>10</span>
+<span>11</span>
+<span>12</span>
+</div>
+<!-- Code Content Area -->
+<div class="flex-1 py-3 px-4 leading-relaxed font-mono text-[13px] select-text relative">
+<!-- Line 1 -->
+<div class="h-6 flex items-center">
+<span class="text-[#f43f5e] font-semibold">#include</span>
+<span class="text-[#06b6d4] ml-2">&lt;iostream&gt;</span>
+</div>
+<!-- Line 2 -->
+<div class="h-6"></div>
+<!-- Line 3 -->
+<div class="h-6 flex items-center">
+<span class="text-[#38bdf8]">int</span>
+<span class="text-[#facc15] ml-2 font-medium">main</span><span class="text-on-surface">() {</span>
+</div>
+<!-- Line 4 (Bug Line Highlighted) -->
+<div class="h-6 flex items-center bg-error-container/20 -mx-4 px-4 border-l-2 border-error">
+<span class="text-on-surface pl-4">    </span>
+<span class="text-[#f87171] wavy-underline font-semibold cursor-help" title="'cout' was not declared in this scope; did you mean 'std::cout'?">cout</span>
+<span class="text-[#c084fc] mx-2">&lt;&lt;</span>
+<span class="text-[#10b981]">"Hello, C++ Hunter!"</span>
+<span class="text-[#c084fc] mx-2">&lt;&lt;</span>
+<span class="text-[#06b6d4]">std::</span><span class="text-[#facc15]">endl</span><span class="text-on-surface">;</span>
+</div>
+<!-- Line 5 -->
+<div class="h-6 flex items-center">
+<span class="text-on-surface pl-4">    </span>
+<span class="text-[#f43f5e]">return</span>
+<span class="text-[#fb923c] ml-2">0</span><span class="text-on-surface">;</span>
+</div>
+<!-- Line 6 -->
+<div class="h-6 flex items-center">
+<span class="text-on-surface">}</span>
+</div>
+<!-- Blinking Cursor Simulation -->
+<div class="h-6 flex items-center mt-1">
+<span class="inline-block w-2 h-4 bg-primary animate-pulse ml-0"></span>
+</div>
+</div>
+</div>
+<!-- Action Floating Bar / Run & Submit Bar -->
+<div class="h-12 bg-surface-container-low border-t border-outline-variant px-4 flex items-center justify-between shrink-0">
+<div class="flex items-center gap-2">
+<!-- Run / Simulate Button -->
+<button class="flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-surface-container border border-outline-variant hover:bg-surface-container-high text-on-surface text-xs font-code-md font-medium transition-all active:scale-[0.98]" id="run-btn">
+<span class="material-symbols-outlined text-[16px] text-tertiary">play_arrow</span>
+<span>Run (Simulate)</span>
+</button>
+<!-- Submit Fix Button -->
+<button class="flex items-center gap-1.5 px-4 py-1.5 rounded bg-primary-container text-on-primary-container font-code-md text-xs font-bold shadow-[0_0_16px_-4px_rgba(16,185,129,0.5)] hover:bg-primary-fixed transition-all active:scale-[0.98]" id="submit-btn">
+<span class="material-symbols-outlined text-[16px]">check</span>
+<span>SUBMIT FIX</span>
+</button>
+</div>
+<div class="flex items-center gap-3 text-xs font-code-sm text-outline">
+<span class="flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span>Virtual Sandbox Active</span>
+</span>
+</div>
+</div>
+<!-- BOTTOM CONSOLE / TERMINAL DRAWER (~180px) -->
+<section class="h-44 bg-surface-container-lowest border-t border-outline-variant flex flex-col shrink-0">
+<!-- Terminal Header Tabs -->
+<div class="h-8 bg-surface-container-low border-b border-outline-variant flex items-center justify-between px-3 select-none">
+<div class="flex items-center space-x-4 h-full text-xs font-code-sm">
+<button class="h-full border-b-2 border-primary text-primary font-semibold flex items-center gap-1.5 px-1">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span>Output Terminal</span>
+</button>
+<button class="h-full border-b-2 border-transparent text-on-surface-variant hover:text-on-surface transition-colors flex items-center gap-1.5 px-1">
+<span class="material-symbols-outlined text-[13px]">warning</span>
+<span>Diagnostics</span>
+</button>
+<button class="h-full border-b-2 border-transparent text-on-surface-variant hover:text-on-surface transition-colors flex items-center gap-1.5 px-1">
+<span class="material-symbols-outlined text-[13px]">smart_toy</span>
+<span>AI Debugger</span>
+</button>
+</div>
+<div class="flex items-center gap-2">
+<button class="text-outline hover:text-on-surface p-1 rounded hover:bg-surface-container transition-colors" id="clear-term" title="Clear Console">
+<span class="material-symbols-outlined text-[14px]">block</span>
+</button>
+<button class="text-outline hover:text-on-surface p-1 rounded hover:bg-surface-container transition-colors" title="Expand Terminal">
+<span class="material-symbols-outlined text-[14px]">unfold_more</span>
+</button>
+</div>
+</div>
+<!-- Terminal Body -->
+<div class="flex-1 p-3.5 font-code-sm text-code-sm text-on-surface-variant overflow-y-auto custom-scrollbar space-y-1.5 font-mono select-text" id="terminal-content">
+<div class="text-primary font-medium flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px]">terminal</span>
+<span>HUNT Safe Virtual Compiler ready. Click 'Run' to test compilation or 'Submit Fix' to verify your solution.</span>
+</div>
+<div class="text-outline">
+            [CLANG 17.0.6] Target: x86_64-pc-linux-gnu | C++20 Standard Library Loaded
+          </div>
+<div class="text-secondary/80">
+            Waiting for compilation triggers...
+          </div>
+<div class="flex items-center gap-1 pt-1 text-primary">
+<span>hunt@sandbox:~$</span>
+<span class="inline-block w-2 h-3.5 bg-primary/70 animate-pulse"></span>
+</div>
+</div>
+</section>
+</div>
+</main>
+<!-- Interactive Mock Logic -->
+<script>
+    // Micro-interactions for Code Execution Simulation
+    const runBtn = document.getElementById('run-btn');
+    const submitBtn = document.getElementById('submit-btn');
+    const terminal = document.getElementById('terminal-content');
+    const clearBtn = document.getElementById('clear-term');
+    const hintBtn = document.getElementById('hint-toggle-btn');
+    const hintBox = document.getElementById('hint-box');
+
+    let hintOpen = true;
+
+    hintBtn?.addEventListener('click', () => {
+      hintOpen = !hintOpen;
+      hintBox.style.display = hintOpen ? 'block' : 'none';
+    });
+
+    runBtn?.addEventListener('click', () => {
+      const timestamp = new Date().toLocaleTimeString();
+      terminal.innerHTML += `
+        <div class="pt-2 text-outline">---------------- [COMPILE START ${timestamp}] ----------------</div>
+        <div class="text-on-surface"><span class="text-tertiary">$ clang++</span> -std=c++20 main.cpp -o solution</div>
+        <div class="text-error font-medium">main.cpp:4:5: error: use of undeclared identifier 'cout'; did you mean 'std::cout'?</div>
+        <div class="text-outline pl-4">cout &lt;&lt; "Hello, C++ Hunter!" &lt;&lt; std::endl;</div>
+        <div class="text-outline pl-4"><span class="text-error">^~~~</span></div>
+        <div class="text-outline pl-4"><span class="text-primary">std::cout</span></div>
+        <div class="text-on-surface-variant text-xs">/usr/include/c++/v1/iostream:54:34: note: 'std::cout' declared here</div>
+        <div class="text-error font-semibold">1 error generated. Compilation failed with exit code 1.</div>
+      `;
+      terminal.scrollTop = terminal.scrollHeight;
+    });
+
+    submitBtn?.addEventListener('click', () => {
+      terminal.innerHTML += `
+        <div class="pt-2 text-secondary font-medium">Evaluating Fix Submission...</div>
+        <div class="text-error">Validation Error: Line 4 still contains unqualified identifier 'cout'.</div>
+        <div class="text-outline text-xs">Apply std:: prefix or include 'using namespace std;' to claim your 60 XP!</div>
+      `;
+      terminal.scrollTop = terminal.scrollHeight;
+    });
+
+    clearBtn?.addEventListener('click', () => {
+      terminal.innerHTML = `
+        <div class="text-outline font-mono text-xs">Terminal output cleared. Ready.</div>
+        <div class="flex items-center gap-1 pt-1 text-primary">
+          <span>hunt@sandbox:~$</span>
+          <span class="inline-block w-2 h-3.5 bg-primary/70 animate-pulse"></span>
+        </div>
+      `;
+    });
+  </script>
+</body></html>

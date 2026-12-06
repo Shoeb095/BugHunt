@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Learn the Basics - hunt:://debug</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-container": "#19aee8",
+            "inverse-surface": "#dfe2ee",
+            "secondary": "#ffb95f",
+            "on-primary-fixed": "#002113",
+            "primary-fixed-dim": "#4edea3",
+            "on-primary-fixed-variant": "#005236",
+            "on-tertiary": "#00354a",
+            "surface-container-high": "#262a33",
+            "on-secondary-fixed-variant": "#653e00",
+            "tertiary-fixed-dim": "#7bd0ff",
+            "on-background": "#dfe2ee",
+            "tertiary": "#7bd0ff",
+            "primary-fixed": "#6ffbbe",
+            "surface-variant": "#31353e",
+            "on-secondary-container": "#5b3800",
+            "on-primary": "#003824",
+            "primary": "#4edea3",
+            "tertiary-fixed": "#c4e7ff",
+            "on-error": "#690005",
+            "on-surface-variant": "#bbcabf",
+            "on-surface": "#dfe2ee",
+            "secondary-fixed": "#ffddb8",
+            "surface": "#0f131c",
+            "background": "#0f131c",
+            "outline": "#86948a",
+            "on-secondary-fixed": "#2a1700",
+            "secondary-fixed-dim": "#ffb95f",
+            "surface-container-highest": "#31353e",
+            "secondary-container": "#ee9800",
+            "inverse-on-surface": "#2c3039",
+            "outline-variant": "#3c4a42",
+            "surface-container-low": "#181c24",
+            "error": "#ffb4ab",
+            "inverse-primary": "#006c49",
+            "surface-container-lowest": "#0a0e16",
+            "surface-tint": "#4edea3",
+            "on-tertiary-container": "#003e55",
+            "error-container": "#93000a",
+            "primary-container": "#10b981",
+            "surface-dim": "#0f131c",
+            "surface-bright": "#353942",
+            "surface-container": "#1c2028",
+            "on-error-container": "#ffdad6",
+            "on-tertiary-fixed": "#001e2c",
+            "on-primary-container": "#00422b",
+            "on-secondary": "#472a00",
+            "on-tertiary-fixed-variant": "#004c69"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "margin": "1rem",
+            "space-xs": "0.25rem",
+            "gutter": "1rem",
+            "space-lg": "1.25rem",
+            "gutter-desktop": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "space-md": "0.75rem",
+            "margin-desktop": "2rem"
+          },
+          "fontFamily": {
+            "headline-md": ["Geist"],
+            "headline-xl-mobile": ["Geist"],
+            "label-md": ["JetBrains Mono"],
+            "code-lg": ["JetBrains Mono"],
+            "headline-lg": ["Geist"],
+            "body-lg": ["Geist"],
+            "body-md": ["Geist"],
+            "code-sm": ["JetBrains Mono"],
+            "headline-xl": ["Geist"],
+            "label-sm": ["JetBrains Mono"],
+            "code-md": ["JetBrains Mono"],
+            "body-sm": ["Geist"]
+          },
+          "fontSize": {
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-xl-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "code-lg": ["14px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.005em", "fontWeight": "400" }],
+            "code-sm": ["11px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-xl": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.03em", "fontWeight": "600" }],
+            "label-sm": ["10px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "code-md": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-background text-on-surface min-h-screen flex flex-col font-body-md selection:bg-primary selection:text-on-primary">
+<!-- TopNavBar (Shared Component) -->
+<header class="flex justify-between items-center w-full px-space-lg h-14 bg-surface-container-lowest dark:bg-surface-container-lowest border-b border-outline-variant dark:border-outline-variant sticky top-0 z-50">
+<div class="flex items-center gap-6">
+<a class="font-headline-md text-headline-md font-extrabold text-primary dark:text-primary tracking-tight font-code-lg flex items-center gap-1 hover:opacity-90 transition-opacity" href="#">
+        hunt:://debug
+      </a>
+<nav class="hidden md:flex items-center gap-6">
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Dashboard</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Bug Hunt</a>
+<a class="text-primary dark:text-primary font-code-md text-code-md border-b-2 border-primary pb-1" href="#">Learn</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Why It Failed</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Code IQ</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Boss Battles</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Leaderboard</a>
+</nav>
+</div>
+<!-- Trailing Action Badges & User Status -->
+<div class="flex items-center gap-3">
+<div class="flex items-center bg-surface-container-low px-2.5 py-1 rounded border border-outline-variant text-on-surface-variant font-label-md text-label-md gap-1.5">
+<span class="text-on-surface font-code-sm text-code-sm">LvL 1</span>
+</div>
+<div class="flex items-center bg-surface-container-low px-2 py-1 rounded border border-outline-variant text-secondary font-label-md text-label-md gap-1">
+<span class="material-symbols-outlined text-[16px]" data-icon="token">token</span>
+<span class="font-code-sm text-code-sm text-secondary-fixed">60</span>
+</div>
+<div class="flex items-center bg-surface-container-low px-2 py-1 rounded border border-outline-variant text-secondary font-label-md text-label-md gap-1">
+<span class="material-symbols-outlined text-[16px] text-secondary" data-icon="local_fire_department" data-weight="fill" style="font-variation-settings: 'FILL' 1;">local_fire_department</span>
+<span class="font-code-sm text-code-sm text-secondary">1</span>
+</div>
+<button class="flex items-center gap-1.5 bg-surface-container hover:bg-surface-container-high px-3 py-1 rounded border border-outline-variant text-primary font-code-md text-code-md cursor-pointer transition-all duration-150 active:scale-[0.98]">
+<span class="w-2 h-2 rounded-full bg-primary inline-block"></span>
+<span>Shoeb_095</span>
+</button>
+</div>
+</header>
+<!-- Main Canvas Container -->
+<main class="flex-1 w-full max-w-7xl mx-auto px-4 md:px-margin-desktop py-space-xl">
+<!-- Header Section with Progress Ring Card -->
+<section class="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-space-lg border-b border-outline-variant/40 mb-space-lg">
+<div class="space-y-1.5 max-w-2xl">
+<h1 class="font-headline-xl text-headline-xl tracking-tight text-on-surface">Learn the Basics</h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant">Bite-sized 2–5 minute interactive lessons covering essential syntax, memory, and algorithms.</p>
+</div>
+<!-- Telemetry Progress Widget -->
+<div class="flex items-center gap-4 bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 shadow-inner shrink-0">
+<!-- SVG Radial Ring (0% completed) -->
+<div class="relative w-12 h-12 flex items-center justify-center">
+<svg class="w-12 h-12 -rotate-90" viewbox="0 0 48 48">
+<circle class="text-surface-container-highest" cx="24" cy="24" fill="none" r="20" stroke="currentColor" stroke-width="3.5"></circle>
+<circle class="text-primary" cx="24" cy="24" fill="none" r="20" stroke="currentColor" stroke-dasharray="125.6" stroke-dashoffset="125.6" stroke-linecap="round" stroke-width="3.5"></circle>
+</svg>
+<span class="absolute font-label-md text-label-md text-primary font-semibold">0%</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-headline-md text-on-surface">0 of 12</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Completed</span>
+</div>
+<span class="font-code-sm text-code-sm text-primary flex items-center gap-1">
+<span class="text-secondary font-bold">Earn +50 XP</span> per lesson
+          </span>
+</div>
+</div>
+</section>
+<!-- Filter Bar (Topic Segmented Pills) -->
+<div class="flex items-center gap-2 overflow-x-auto pb-4 pt-1 no-scrollbar mb-space-lg">
+<button class="px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-label-md text-label-md tracking-normal font-semibold shadow-sm transition-all duration-150">
+        All Topics
+      </button>
+<button class="px-3.5 py-1.5 rounded-full bg-surface-container-low hover:bg-surface-container border border-outline-variant/60 text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all duration-150">
+        Fundamentals
+      </button>
+<button class="px-3.5 py-1.5 rounded-full bg-surface-container-low hover:bg-surface-container border border-outline-variant/60 text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all duration-150">
+        Control Flow
+      </button>
+<button class="px-3.5 py-1.5 rounded-full bg-surface-container-low hover:bg-surface-container border border-outline-variant/60 text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all duration-150">
+        Data Structures
+      </button>
+<button class="px-3.5 py-1.5 rounded-full bg-surface-container-low hover:bg-surface-container border border-outline-variant/60 text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all duration-150">
+        Pointers &amp; Memory
+      </button>
+<button class="px-3.5 py-1.5 rounded-full bg-surface-container-low hover:bg-surface-container border border-outline-variant/60 text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all duration-150">
+        OOP &amp; Architecture
+      </button>
+</div>
+<!-- Lesson Cards Grid (3 Columns on Large screens, 2 on Mid, 1 on Mobile) -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-lg">
+<!-- Card 1 -->
+<div class="group relative flex flex-col justify-between bg-surface-container-low border border-outline-variant rounded-lg p-5 hover:border-primary/60 transition-all duration-200">
+<div>
+<div class="flex items-center justify-between mb-3.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-on-surface-variant font-code-sm text-code-sm">
+              basics
+            </span>
+<div class="flex items-center gap-1 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]" data-icon="schedule">schedule</span>
+<span>3 min</span>
+</div>
+</div>
+<h2 class="font-headline-md text-headline-md text-on-surface group-hover:text-primary transition-colors mb-2">
+            1. Variables &amp; Storage
+          </h2>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+            Variables are named storage containers in memory for holding information your program needs.
+          </p>
+</div>
+<div class="flex items-center justify-between pt-5 mt-4 border-t border-outline-variant/40 font-code-md text-code-md">
+<span class="flex items-center gap-1.5 text-on-surface-variant font-code-sm text-code-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+            Not started
+          </span>
+<a class="inline-flex items-center gap-1 text-primary group-hover:translate-x-0.5 font-semibold transition-all" href="#">
+<span>Start</span>
+<span class="font-code-md">→</span>
+</a>
+</div>
+</div>
+<!-- Card 2 -->
+<div class="group relative flex flex-col justify-between bg-surface-container-low border border-outline-variant rounded-lg p-5 hover:border-primary/60 transition-all duration-200">
+<div>
+<div class="flex items-center justify-between mb-3.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-on-surface-variant font-code-sm text-code-sm">
+              basics
+            </span>
+<div class="flex items-center gap-1 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]" data-icon="schedule">schedule</span>
+<span>4 min</span>
+</div>
+</div>
+<h2 class="font-headline-md text-headline-md text-on-surface group-hover:text-primary transition-colors mb-2">
+            2. Data Types: Int, Float &amp; Char
+          </h2>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+            Computers handle numbers with and without decimals, as well as text characters, using distinct data types.
+          </p>
+</div>
+<div class="flex items-center justify-between pt-5 mt-4 border-t border-outline-variant/40 font-code-md text-code-md">
+<span class="flex items-center gap-1.5 text-on-surface-variant font-code-sm text-code-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+            Not started
+          </span>
+<a class="inline-flex items-center gap-1 text-primary group-hover:translate-x-0.5 font-semibold transition-all" href="#">
+<span>Start</span>
+<span class="font-code-md">→</span>
+</a>
+</div>
+</div>
+<!-- Card 3 -->
+<div class="group relative flex flex-col justify-between bg-surface-container-low border border-outline-variant rounded-lg p-5 hover:border-primary/60 transition-all duration-200">
+<div>
+<div class="flex items-center justify-between mb-3.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-on-surface-variant font-code-sm text-code-sm">
+              basics
+            </span>
+<div class="flex items-center gap-1 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]" data-icon="schedule">schedule</span>
+<span>4 min</span>
+</div>
+</div>
+<h2 class="font-headline-md text-headline-md text-on-surface group-hover:text-primary transition-colors mb-2">
+            3. Operators: Math &amp; Comparisons
+          </h2>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+            Operators allow you to calculate values, assign storage, and compare items.
+          </p>
+</div>
+<div class="flex items-center justify-between pt-5 mt-4 border-t border-outline-variant/40 font-code-md text-code-md">
+<span class="flex items-center gap-1.5 text-on-surface-variant font-code-sm text-code-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+            Not started
+          </span>
+<a class="inline-flex items-center gap-1 text-primary group-hover:translate-x-0.5 font-semibold transition-all" href="#">
+<span>Start</span>
+<span class="font-code-md">→</span>
+</a>
+</div>
+</div>
+<!-- Card 4 -->
+<div class="group relative flex flex-col justify-between bg-surface-container-low border border-outline-variant rounded-lg p-5 hover:border-primary/60 transition-all duration-200">
+<div>
+<div class="flex items-center justify-between mb-3.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-on-surface-variant font-code-sm text-code-sm">
+              control-flow
+            </span>
+<div class="flex items-center gap-1 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]" data-icon="schedule">schedule</span>
+<span>3 min</span>
+</div>
+</div>
+<h2 class="font-headline-md text-headline-md text-on-surface group-hover:text-primary transition-colors mb-2">
+            4. Conditionals &amp; Decision Making
+          </h2>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+            Control which instructions execute based on dynamic logical conditions.
+          </p>
+</div>
+<div class="flex items-center justify-between pt-5 mt-4 border-t border-outline-variant/40 font-code-md text-code-md">
+<span class="flex items-center gap-1.5 text-on-surface-variant font-code-sm text-code-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+            Not started
+          </span>
+<a class="inline-flex items-center gap-1 text-primary group-hover:translate-x-0.5 font-semibold transition-all" href="#">
+<span>Start</span>
+<span class="font-code-md">→</span>
+</a>
+</div>
+</div>
+<!-- Card 5 -->
+<div class="group relative flex flex-col justify-between bg-surface-container-low border border-outline-variant rounded-lg p-5 hover:border-primary/60 transition-all duration-200">
+<div>
+<div class="flex items-center justify-between mb-3.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-on-surface-variant font-code-sm text-code-sm">
+              control-flow
+            </span>
+<div class="flex items-center gap-1 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]" data-icon="schedule">schedule</span>
+<span>4 min</span>
+</div>
+</div>
+<h2 class="font-headline-md text-headline-md text-on-surface group-hover:text-primary transition-colors mb-2">
+            5. Loops &amp; Iteration
+          </h2>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+            Repeat tasks efficiently with for and while loops without duplicate code.
+          </p>
+</div>
+<div class="flex items-center justify-between pt-5 mt-4 border-t border-outline-variant/40 font-code-md text-code-md">
+<span class="flex items-center gap-1.5 text-on-surface-variant font-code-sm text-code-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+            Not started
+          </span>
+<a class="inline-flex items-center gap-1 text-primary group-hover:translate-x-0.5 font-semibold transition-all" href="#">
+<span>Start</span>
+<span class="font-code-md">→</span>
+</a>
+</div>
+</div>
+<!-- Card 6 -->
+<div class="group relative flex flex-col justify-between bg-surface-container-low border border-outline-variant rounded-lg p-5 hover:border-primary/60 transition-all duration-200">
+<div>
+<div class="flex items-center justify-between mb-3.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-on-surface-variant font-code-sm text-code-sm">
+              data-structures
+            </span>
+<div class="flex items-center gap-1 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]" data-icon="schedule">schedule</span>
+<span>4 min</span>
+</div>
+</div>
+<h2 class="font-headline-md text-headline-md text-on-surface group-hover:text-primary transition-colors mb-2">
+            6. Arrays &amp; Zero-Indexing
+          </h2>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+            Store consecutive sequences of data and navigate their zero-based positions.
+          </p>
+</div>
+<div class="flex items-center justify-between pt-5 mt-4 border-t border-outline-variant/40 font-code-md text-code-md">
+<span class="flex items-center gap-1.5 text-on-surface-variant font-code-sm text-code-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+            Not started
+          </span>
+<a class="inline-flex items-center gap-1 text-primary group-hover:translate-x-0.5 font-semibold transition-all" href="#">
+<span>Start</span>
+<span class="font-code-md">→</span>
+</a>
+</div>
+</div>
+<!-- Card 7 -->
+<div class="group relative flex flex-col justify-between bg-surface-container-low border border-outline-variant rounded-lg p-5 hover:border-primary/60 transition-all duration-200">
+<div>
+<div class="flex items-center justify-between mb-3.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-on-surface-variant font-code-sm text-code-sm">
+              pointers &amp; memory
+            </span>
+<div class="flex items-center gap-1 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]" data-icon="schedule">schedule</span>
+<span>5 min</span>
+</div>
+</div>
+<h2 class="font-headline-md text-headline-md text-on-surface group-hover:text-primary transition-colors mb-2">
+            7. Pointers &amp; Memory Addresses
+          </h2>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+            Peek under the hood at raw memory addresses, references, and pointer arithmetic.
+          </p>
+</div>
+<div class="flex items-center justify-between pt-5 mt-4 border-t border-outline-variant/40 font-code-md text-code-md">
+<span class="flex items-center gap-1.5 text-on-surface-variant font-code-sm text-code-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+            Not started
+          </span>
+<a class="inline-flex items-center gap-1 text-primary group-hover:translate-x-0.5 font-semibold transition-all" href="#">
+<span>Start</span>
+<span class="font-code-md">→</span>
+</a>
+</div>
+</div>
+<!-- Card 8 -->
+<div class="group relative flex flex-col justify-between bg-surface-container-low border border-outline-variant rounded-lg p-5 hover:border-primary/60 transition-all duration-200">
+<div>
+<div class="flex items-center justify-between mb-3.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-on-surface-variant font-code-sm text-code-sm">
+              fundamentals
+            </span>
+<div class="flex items-center gap-1 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]" data-icon="schedule">schedule</span>
+<span>4 min</span>
+</div>
+</div>
+<h2 class="font-headline-md text-headline-md text-on-surface group-hover:text-primary transition-colors mb-2">
+            8. Functions &amp; Scope
+          </h2>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+            Modularize code, pass parameters, return values, and understand stack frame scopes.
+          </p>
+</div>
+<div class="flex items-center justify-between pt-5 mt-4 border-t border-outline-variant/40 font-code-md text-code-md">
+<span class="flex items-center gap-1.5 text-on-surface-variant font-code-sm text-code-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+            Not started
+          </span>
+<a class="inline-flex items-center gap-1 text-primary group-hover:translate-x-0.5 font-semibold transition-all" href="#">
+<span>Start</span>
+<span class="font-code-md">→</span>
+</a>
+</div>
+</div>
+</div>
+</main>
+<!-- Developer Console / Status Line Footer -->
+<footer class="mt-auto border-t border-outline-variant bg-surface-container-lowest py-3 px-space-lg text-on-surface-variant font-code-sm text-code-sm flex justify-between items-center">
+<div class="flex items-center gap-4">
+<span class="flex items-center gap-1.5 text-primary">
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+        Runtime: Ready
+      </span>
+<span class="text-outline">|</span>
+<span>Session: v2.4-debug-sandbox</span>
+</div>
+<div class="flex items-center gap-3">
+<span>UTF-8</span>
+<span>JetBrains Mono</span>
+<span class="text-on-surface">hunt:://debug</span>
+</div>
+</footer>
+</body></html>

@@ -1,0 +1,297 @@
+// auth.js — Multi-account client authentication connected to persistent SQLite backend
+import { load, save, KEYS } from '../utils/storage.js';
+import { apiLogin, apiRegister, apiFinalSyncAndLogout, apiGetLeaderboard, getSessionToken, clearSessionToken, discardPendingProgress } from '../utils/api.js';
+import { mergeServerProgress, clearPlayerState } from './player.js';
+
+export const LOGGED_OUT_EVENT = 'hunt:logged-out';
+
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_LENGTH = 128;
+const USERNAME_REGEX = /^[a-zA-Z0-9_\-\.]{3,20}$/;
+
+/**
+ * Check if a user is currently logged in with a valid unexpired session
+ */
+export function isLoggedIn() {
+  const token = getSessionToken();
+  const auth = load(KEYS.AUTH);
+  if (!token || !auth || !auth.username) return false;
+
+  if (auth.expiresAt && Date.now() > auth.expiresAt) {
+    logout();
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Get the current authenticated user object { username, id, created_at, role } or null
+ */
+export function getAuthUser() {
+  if (!isLoggedIn()) return null;
+  return load(KEYS.AUTH);
+}
+
+/**
+ * Attempt to login or register against the persistent shared database.
+ * Any state left over from a previous account is wiped before the new account is adopted,
+ * so one user's progress can never leak into another's session.
+ */
+export async function login(username, password, isRegistration = false) {
+  if (!username || typeof username !== 'string') {
+    return { success: false, message: 'Username is required.' };
+  }
+
+  const trimmedUsername = username.trim();
+  if (!USERNAME_REGEX.test(trimmedUsername)) {
+    return {
+      success: false,
+      message: 'Username must be 3-20 characters long and contain only letters, numbers, dots, underscores, or hyphens.'
+    };
+  }
+
+  if (!password || typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+    return { success: false, message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.` };
+  }
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    return { success: false, message: `Password cannot exceed ${MAX_PASSWORD_LENGTH} characters.` };
+  }
+
+  const res = isRegistration
+    ? await apiRegister(trimmedUsername, password)
+    : await apiLogin(trimmedUsername, password);
+
+  if (!res.ok || !res.success || !res.user) {
+    return { success: false, message: res.message || (isRegistration ? 'Registration failed.' : 'Invalid username or password.') };
+  }
+
+  // Fresh slate, then adopt the account's server-side state
+  discardPendingProgress();
+  clearPlayerState();
+  save(KEYS.AUTH, {
+    id: res.user.id,
+    username: res.user.username,
+    created_at: res.user.created_at,
+    role: res.user.role,
+    expiresAt: new Date(res.expiresAt).getTime()
+  });
+  mergeServerProgress(res.progress, res.user);
+
+  return {
+    success: true,
+    message: isRegistration ? `Account created! Welcome, ${res.user.username}!` : `Welcome back, ${res.user.username}!`,
+    isNewAccount: isRegistration,
+    user: res.user
+  };
+}
+
+/**
+ * Logout is instant: all local state is wiped synchronously, and the server session is
+ * revoked in the background (after one last progress push) using the captured token.
+ */
+export function logout() {
+  const token = getSessionToken();
+  const player = load(KEYS.PLAYER);
+  const snapshot = player && player._dirty ? JSON.parse(JSON.stringify(player)) : null;
+
+  discardPendingProgress();
+  clearSessionToken();
+  clearPlayerState();
+  try { window.dispatchEvent(new CustomEvent(LOGGED_OUT_EVENT)); } catch (e) { /* non-browser */ }
+
+  return apiFinalSyncAndLogout(token, snapshot).catch(() => {});
+}
+
+/** Retained for older callers. Progress is stored server-side; no per-user local copies are kept. */
+export function saveCurrentUserData() {}
+
+/**
+ * Get all registered users from backend for leaderboard
+ */
+export async function getAllUsersForLeaderboard() {
+  const res = await apiGetLeaderboard();
+  if (res.ok && Array.isArray(res.leaderboard)) {
+    return res.leaderboard;
+  }
+  return [];
+}
+
+/**
+ * Render the modernized, tabbed Login / Register modal HTML
+ */
+export function renderLoginModal() {
+  return `
+    <div class="login-overlay" id="login-overlay">
+      <div class="login-modal">
+        <div class="login-modal-glow"></div>
+        
+        <div class="login-header">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="material-symbols-outlined text-primary text-2xl" data-icon="bug_report">bug_report</span>
+            <span class="font-headline-md font-bold text-primary tracking-tight">BUG HUNT</span>
+          </div>
+          <h2 class="login-title" id="auth-modal-title">Sign In to HUNT</h2>
+          <p class="login-subtitle" id="auth-modal-subtitle">Enter your Hunter credentials to resume your missions</p>
+        </div>
+
+        <!-- Auth Tabs: Sign In vs Create Account -->
+        <div class="flex border-b border-outline-variant mb-4" id="auth-tabs">
+          <button type="button" class="flex-1 pb-2 font-semibold text-sm text-primary border-b-2 border-primary cursor-pointer transition-colors" id="tab-signin">
+            Sign In
+          </button>
+          <button type="button" class="flex-1 pb-2 font-semibold text-sm text-on-surface-variant hover:text-on-surface cursor-pointer transition-colors" id="tab-register">
+            Create Account
+          </button>
+        </div>
+        
+        <form id="login-form" autocomplete="off">
+          <div class="login-field">
+            <label for="login-username">Username</label>
+            <div class="login-input-wrap">
+              <span class="login-input-icon">👤</span>
+              <input type="text" id="login-username" placeholder="e.g. Shoeb_095" autocomplete="username" required maxlength="20" />
+            </div>
+          </div>
+          
+          <div class="login-field">
+            <label for="login-password">Password</label>
+            <div class="login-input-wrap">
+              <span class="login-input-icon">🔒</span>
+              <input type="password" id="login-password" placeholder="Min. 8 characters" autocomplete="current-password" required minlength="8" maxlength="128" />
+            </div>
+          </div>
+          
+          <div class="login-error" id="login-error" style="display:none;"></div>
+          
+          <button type="submit" class="login-btn" id="login-btn">
+            <span id="login-btn-icon">🔓</span> <span id="login-btn-text">SIGN IN</span>
+          </button>
+        </form>
+        
+        <div class="login-footer">
+          <p id="auth-toggle-prompt">Don't have an account? <a href="#" id="auth-toggle-link" class="text-primary hover:underline font-semibold">Create one here</a></p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * Attach event listeners to the login/register modal
+ * @param {Function} onSuccess — callback after successful login: onSuccess(username, isNewAccount)
+ */
+export function initLoginModal(onSuccess) {
+  const form = document.getElementById('login-form');
+  const errorBox = document.getElementById('login-error');
+  const submitBtn = document.getElementById('login-btn');
+  const btnIcon = document.getElementById('login-btn-icon');
+  const btnText = document.getElementById('login-btn-text');
+  const title = document.getElementById('auth-modal-title');
+  const subtitle = document.getElementById('auth-modal-subtitle');
+  const tabSignin = document.getElementById('tab-signin');
+  const tabRegister = document.getElementById('tab-register');
+  const toggleLink = document.getElementById('auth-toggle-link');
+  const togglePrompt = document.getElementById('auth-toggle-prompt');
+
+  let isRegisterMode = false;
+
+  function setMode(register) {
+    isRegisterMode = register;
+    if (errorBox) errorBox.style.display = 'none';
+
+    if (isRegisterMode) {
+      if (title) title.textContent = 'Join the Hunt';
+      if (subtitle) subtitle.textContent = 'Create your permanent Hunter account and start debugging';
+      if (btnIcon) btnIcon.textContent = '🚀';
+      if (btnText) btnText.textContent = 'CREATE ACCOUNT';
+      if (tabSignin) {
+        tabSignin.className = 'flex-1 pb-2 font-semibold text-sm text-on-surface-variant hover:text-on-surface cursor-pointer transition-colors';
+      }
+      if (tabRegister) {
+        tabRegister.className = 'flex-1 pb-2 font-semibold text-sm text-primary border-b-2 border-primary cursor-pointer transition-colors';
+      }
+      if (togglePrompt) {
+        togglePrompt.innerHTML = `Already registered? <a href="#" id="auth-toggle-link" class="text-primary hover:underline font-semibold">Sign in here</a>`;
+        reattachToggle();
+      }
+    } else {
+      if (title) title.textContent = 'Sign In to HUNT';
+      if (subtitle) subtitle.textContent = 'Enter your Hunter credentials to resume your missions';
+      if (btnIcon) btnIcon.textContent = '🔓';
+      if (btnText) btnText.textContent = 'SIGN IN';
+      if (tabSignin) {
+        tabSignin.className = 'flex-1 pb-2 font-semibold text-sm text-primary border-b-2 border-primary cursor-pointer transition-colors';
+      }
+      if (tabRegister) {
+        tabRegister.className = 'flex-1 pb-2 font-semibold text-sm text-on-surface-variant hover:text-on-surface cursor-pointer transition-colors';
+      }
+      if (togglePrompt) {
+        togglePrompt.innerHTML = `Don't have an account? <a href="#" id="auth-toggle-link" class="text-primary hover:underline font-semibold">Create one here</a>`;
+        reattachToggle();
+      }
+    }
+  }
+
+  function reattachToggle() {
+    const link = document.getElementById('auth-toggle-link');
+    if (link) {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        setMode(!isRegisterMode);
+      });
+    }
+  }
+
+  if (tabSignin) tabSignin.addEventListener('click', () => setMode(false));
+  if (tabRegister) tabRegister.addEventListener('click', () => setMode(true));
+  reattachToggle();
+
+  if (!form) return;
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const usernameInput = document.getElementById('login-username');
+    const passwordInput = document.getElementById('login-password');
+    const username = usernameInput ? usernameInput.value : '';
+    const password = passwordInput ? passwordInput.value : '';
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = `<span>⏳</span> SECURING ACCESS...`;
+    }
+
+    try {
+      const result = await login(username, password, isRegisterMode);
+
+      if (result.success) {
+        if (errorBox) errorBox.style.display = 'none';
+        const overlay = document.getElementById('login-overlay');
+        if (overlay) {
+          overlay.style.opacity = '0';
+          overlay.style.pointerEvents = 'none';
+          setTimeout(() => {
+            overlay.remove();
+            if (onSuccess) onSuccess(username.trim(), result.isNewAccount);
+          }, 300);
+        } else {
+          if (onSuccess) onSuccess(username.trim(), result.isNewAccount);
+        }
+      } else {
+        if (errorBox) {
+          errorBox.textContent = result.message;
+          errorBox.style.display = 'block';
+        }
+        const modal = document.querySelector('.login-modal');
+        if (modal) {
+          modal.classList.add('shake');
+          setTimeout(() => modal.classList.remove('shake'), 500);
+        }
+      }
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = `<span>${isRegisterMode ? '🚀' : '🔓'}</span> <span>${isRegisterMode ? 'CREATE ACCOUNT' : 'SIGN IN'}</span>`;
+      }
+    }
+  });
+}

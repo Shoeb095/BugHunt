@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Global Rankings - hunt:://debug</title>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Fonts: Geist and JetBrains Mono -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS CDN -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-container": "#19aee8",
+            "inverse-surface": "#dfe2ee",
+            "secondary": "#ffb95f",
+            "on-primary-fixed": "#002113",
+            "primary-fixed-dim": "#4edea3",
+            "on-primary-fixed-variant": "#005236",
+            "on-tertiary": "#00354a",
+            "surface-container-high": "#262a33",
+            "on-secondary-fixed-variant": "#653e00",
+            "tertiary-fixed-dim": "#7bd0ff",
+            "on-background": "#dfe2ee",
+            "tertiary": "#7bd0ff",
+            "primary-fixed": "#6ffbbe",
+            "surface-variant": "#31353e",
+            "on-secondary-container": "#5b3800",
+            "on-primary": "#003824",
+            "primary": "#4edea3",
+            "tertiary-fixed": "#c4e7ff",
+            "on-error": "#690005",
+            "on-surface-variant": "#bbcabf",
+            "on-surface": "#dfe2ee",
+            "secondary-fixed": "#ffddb8",
+            "surface": "#0f131c",
+            "background": "#0f131c",
+            "outline": "#86948a",
+            "on-secondary-fixed": "#2a1700",
+            "secondary-fixed-dim": "#ffb95f",
+            "surface-container-highest": "#31353e",
+            "secondary-container": "#ee9800",
+            "inverse-on-surface": "#2c3039",
+            "outline-variant": "#3c4a42",
+            "surface-container-low": "#181c24",
+            "error": "#ffb4ab",
+            "inverse-primary": "#006c49",
+            "surface-container-lowest": "#0a0e16",
+            "surface-tint": "#4edea3",
+            "on-tertiary-container": "#003e55",
+            "error-container": "#93000a",
+            "primary-container": "#10b981",
+            "surface-dim": "#0f131c",
+            "surface-bright": "#353942",
+            "surface-container": "#1c2028",
+            "on-error-container": "#ffdad6",
+            "on-tertiary-fixed": "#001e2c",
+            "on-primary-container": "#00422b",
+            "on-secondary": "#472a00",
+            "on-tertiary-fixed-variant": "#004c69"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "margin": "1rem",
+            "space-xs": "0.25rem",
+            "gutter": "1rem",
+            "space-lg": "1.25rem",
+            "gutter-desktop": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "space-md": "0.75rem",
+            "margin-desktop": "2rem"
+          },
+          "fontFamily": {
+            "headline-md": ["Geist"],
+            "headline-xl-mobile": ["Geist"],
+            "label-md": ["JetBrains Mono"],
+            "code-lg": ["JetBrains Mono"],
+            "headline-lg": ["Geist"],
+            "body-lg": ["Geist"],
+            "body-md": ["Geist"],
+            "code-sm": ["JetBrains Mono"],
+            "headline-xl": ["Geist"],
+            "label-sm": ["JetBrains Mono"],
+            "code-md": ["JetBrains Mono"],
+            "body-sm": ["Geist"]
+          },
+          "fontSize": {
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-xl-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "code-lg": ["14px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.005em", "fontWeight": "400" }],
+            "code-sm": ["11px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-xl": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.03em", "fontWeight": "600" }],
+            "label-sm": ["10px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "code-md": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .glow-row {
+      box-shadow: inset 0 0 0 1px rgba(78, 222, 163, 0.4), 0 0 20px -4px rgba(78, 222, 163, 0.25);
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface min-h-screen flex flex-col font-body-md antialiased selection:bg-primary selection:text-on-primary pb-20">
+<!-- Shared Component: TopNavBar -->
+<header class="flex justify-between items-center w-full px-space-lg h-14 bg-surface-container-lowest dark:bg-surface-container-lowest border-b border-outline-variant dark:border-outline-variant sticky top-0 z-50">
+<!-- Brand Anchor -->
+<div class="flex items-center gap-space-lg">
+<a class="font-headline-md text-headline-md font-extrabold text-primary dark:text-primary tracking-tight font-code-lg flex items-center gap-space-xs" href="#">
+        hunt:://debug
+      </a>
+</div>
+<!-- Navigation links (desktop) -->
+<nav class="hidden md:flex items-center gap-space-lg">
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Dashboard</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Bug Hunt</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Learn</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Why It Failed</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Code IQ</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary" href="#">Boss Battles</a>
+<!-- Active Link matching current screen: Leaderboard -->
+<a class="text-primary dark:text-primary font-code-md text-code-md border-b-2 border-primary pb-1" href="#">Leaderboard</a>
+</nav>
+<!-- Trailing Action: User info & Stat capsules -->
+<div class="flex items-center gap-space-md">
+<!-- Hunter telemetry -->
+<div class="flex items-center gap-space-xs bg-surface-container-low px-space-sm py-1 rounded border border-outline-variant text-secondary">
+<span class="font-code-sm text-code-sm text-on-surface-variant">Lvl</span>
+<span class="font-code-sm text-code-sm font-semibold text-primary">1</span>
+</div>
+<div class="flex items-center gap-space-xs bg-surface-container-low px-space-sm py-1 rounded border border-outline-variant text-secondary">
+<span class="material-symbols-outlined text-[16px] text-secondary" data-icon="local_fire_department">local_fire_department</span>
+<span class="font-code-sm text-code-sm font-semibold">1</span>
+</div>
+<div class="flex items-center gap-space-xs bg-surface-container-low px-space-sm py-1 rounded border border-outline-variant text-secondary">
+<span class="material-symbols-outlined text-[16px] text-secondary" data-icon="token">token</span>
+<span class="font-code-sm text-code-sm font-semibold text-secondary">85</span>
+</div>
+<!-- User identifier capsule -->
+<div class="flex items-center gap-space-xs pl-space-xs cursor-pointer hover:opacity-80 transition-opacity">
+<div class="w-6 h-6 rounded-full bg-surface-variant border border-outline-variant flex items-center justify-center font-code-sm text-code-sm font-bold text-on-surface">
+          S
+        </div>
+<span class="font-code-md text-code-md text-on-surface font-medium hidden sm:inline">Shoeb_095</span>
+</div>
+</div>
+</header>
+<!-- Main Content Container -->
+<main class="flex-1 w-full max-w-6xl mx-auto px-space-md sm:px-space-lg md:px-margin-desktop pt-8 pb-16 flex flex-col items-center">
+<!-- Hero / Header Section -->
+<section class="text-center mb-8 flex flex-col items-center">
+<div class="flex items-center justify-center gap-2 mb-2">
+<span class="text-2xl select-none">👑</span>
+<h1 class="font-headline-xl text-headline-xl text-on-surface font-extrabold tracking-tight">
+          Global Rankings
+        </h1>
+<span class="text-2xl select-none">👑</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant max-w-lg mb-4">
+        Real progress from all registered hunters worldwide
+      </p>
+<!-- Active Registered Pill -->
+<div class="inline-flex items-center gap-space-xs px-3 py-1 rounded-full bg-surface-container-high border border-outline-variant text-primary font-code-sm text-code-sm shadow-sm">
+<span class="material-symbols-outlined text-[16px] text-primary" data-icon="sports_esports">sports_esports</span>
+<span>1 Hunter Registered</span>
+</div>
+</section>
+<!-- Filter Toggle Pills -->
+<div class="flex items-center p-1 bg-surface-container-lowest border border-outline-variant rounded-xl mb-8">
+<button class="px-5 py-1.5 rounded-lg font-code-md text-code-md font-semibold bg-surface-variant text-on-surface shadow-sm transition-all flex items-center gap-1">
+        XP
+      </button>
+<button class="px-5 py-1.5 rounded-lg font-code-md text-code-md text-on-surface-variant hover:text-on-surface transition-all flex items-center gap-1">
+        Bugs Fixed
+      </button>
+<button class="px-5 py-1.5 rounded-lg font-code-md text-code-md text-on-surface-variant hover:text-on-surface transition-all flex items-center gap-1">
+        Streak
+      </button>
+</div>
+<!-- Leaderboard Container -->
+<section class="w-full bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden shadow-2xl">
+<!-- Table Header -->
+<div class="grid grid-cols-12 px-6 py-3.5 bg-surface-container border-b border-outline-variant text-outline font-label-md text-label-md uppercase tracking-wider">
+<div class="col-span-2 sm:col-span-1 text-left font-bold">RANK</div>
+<div class="col-span-4 sm:col-span-4 text-left font-bold">HUNTER</div>
+<div class="col-span-2 sm:col-span-2 text-center font-bold">LEVEL</div>
+<div class="col-span-2 sm:col-span-2 text-center font-bold">XP</div>
+<div class="col-span-2 sm:col-span-2 text-center font-bold">BUGS FIXED</div>
+<div class="hidden sm:block sm:col-span-1 text-right font-bold">STREAK</div>
+</div>
+<!-- Leaderboard Rows -->
+<div class="divide-y divide-outline-variant/40">
+<!-- Rank 1 (Active User - Authenticated Spotlight as seen in prompt) -->
+<div class="grid grid-cols-12 px-6 py-4 items-center bg-surface-container-low/70 border-l-4 border-primary transition-all duration-150 relative">
+<!-- Rank -->
+<div class="col-span-2 sm:col-span-1 flex items-center gap-1">
+<span class="font-code-md text-code-md font-bold text-primary">#1</span>
+</div>
+<!-- Hunter -->
+<div class="col-span-4 sm:col-span-4 flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-surface-variant border border-outline-variant flex items-center justify-center font-code-md text-code-md font-bold text-primary">
+              S
+            </div>
+<div class="flex items-center gap-2">
+<span class="font-code-md text-code-md font-semibold text-on-surface">Shoeb_095</span>
+<span class="px-1.5 py-0.2 rounded bg-primary/10 border border-primary/30 text-[10px] text-primary font-code-sm font-semibold leading-tight">YOU</span>
+</div>
+</div>
+<!-- Level -->
+<div class="col-span-2 sm:col-span-2 text-center font-code-md text-code-md text-on-surface">
+            1
+          </div>
+<!-- XP -->
+<div class="col-span-2 sm:col-span-2 text-center font-code-md text-code-md font-semibold text-secondary">
+            85
+          </div>
+<!-- Bugs Fixed -->
+<div class="col-span-2 sm:col-span-2 text-center font-code-md text-code-md text-on-surface">
+            1
+          </div>
+<!-- Streak -->
+<div class="hidden sm:flex sm:col-span-1 justify-end items-center gap-1 font-code-md text-code-md text-secondary font-medium">
+<span>1</span>
+<span class="material-symbols-outlined text-[15px]" data-icon="local_fire_department">local_fire_department</span>
+</div>
+</div>
+<!-- Rank 2 -->
+<div class="grid grid-cols-12 px-6 py-3.5 items-center hover:bg-surface-container-high/40 transition-colors">
+<div class="col-span-2 sm:col-span-1 flex items-center gap-1">
+<span class="font-code-md text-code-md font-semibold text-inverse-surface">#2</span>
+</div>
+<div class="col-span-4 sm:col-span-4 flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-surface-container border border-outline-variant flex items-center justify-center font-code-md text-code-md text-on-surface-variant">
+              C
+            </div>
+<span class="font-code-md text-code-md text-on-surface">CodeNinja_X</span>
+</div>
+<div class="col-span-2 sm:col-span-2 text-center font-code-md text-code-md text-on-surface-variant">
+            14
+          </div>
+<div class="col-span-2 sm:col-span-2 text-center font-code-md text-code-md font-medium text-secondary">
+            3,450
+          </div>
+<div class="col-span-2 sm:col-span-2 text-center font-code-md text-code-md text-on-surface-variant">
+            48
+          </div>
+<div class="hidden sm:flex sm:col-span-1 justify-end items-center gap-1 font-code-md text-code-md text-secondary">
+<span>12</span>
+<span class="material-symbols-outlined text-[15px]" data-icon="local_fire_department">local_fire_department</span>
+</div>
+</div>
+<!-- Rank 3 -->
+<div class="grid grid-cols-12 px-6 py-3.5 items-center hover:bg-surface-container-high/40 transition-colors">
+<div class="col-span-2 sm:col-span-1 flex items-center gap-1">
+<span class="font-code-md text-code-md font-semibold text-secondary-container">#3</span>
+</div>
+<div class="col-span-4 sm:col-span-4 flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-surface-container border border-outline-variant flex items-center justify-center font-code-md text-code-md text-on-surface-variant">
+              B
+            </div>
+<span class="font-code-md text-code-md text-on-surface">ByteSlayer</span>
+</div>
+<div class="col-span-2 sm:col-span-2 text-center font-code-md text-code-md text-on-surface-variant">
+            12
+          </div>
+<div class="col-span-2 sm:col-span-2 text-center font-code-md text-code-md font-medium text-secondary">
+            2,890
+          </div>
+<div class="col-span-2 sm:col-span-2 text-center font-code-md text-code-md text-on-surface-variant">
+            39
+          </div>
+<div class="hidden sm:flex sm:col-span-1 justify-end items-center gap-1 font-code-md text-code-md text-secondary">
+<span>9</span>
+<span class="material-symbols-outlined text-[15px]" data-icon="local_fire_department">local_fire_department</span>
+</div>
+</div>
+<!-- Rank 4 -->
+<div class="grid grid-cols-12 px-6 py-3.5 items-center hover:bg-surface-container-high/40 transition-colors">
+<div class="col-span-2 sm:col-span-1 flex items-center gap-1">
+<span class="font-code-md text-code-md text-outline">#4</span>
+</div>
+<div class="col-span-4 sm:col-span-4 flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-surface-container border border-outline-variant flex items-center justify-center font-code-md text-code-md text-on-surface-variant">
+              D
+            </div>
+<span class="font-code-md text-code-md text-on-surface">DevGhost</span>
+</div>
+<div class="col-span-2 sm:col-span-2 text-center font-code-md text-code-md text-on-surface-variant">
+            9
+          </div>
+<div class="col-span-2 sm:col-span-2 text-center font-code-md text-code-md font-medium text-secondary">
+            1,950
+          </div>
+<div class="col-span-2 sm:col-span-2 text-center font-code-md text-code-md text-on-surface-variant">
+            26
+          </div>
+<div class="hidden sm:flex sm:col-span-1 justify-end items-center gap-1 font-code-md text-code-md text-secondary">
+<span>5</span>
+<span class="material-symbols-outlined text-[15px]" data-icon="local_fire_department">local_fire_department</span>
+</div>
+</div>
+<!-- Rank 5 -->
+<div class="grid grid-cols-12 px-6 py-3.5 items-center hover:bg-surface-container-high/40 transition-colors">
+<div class="col-span-2 sm:col-span-1 flex items-center gap-1">
+<span class="font-code-md text-code-md text-outline">#5</span>
+</div>
+<div class="col-span-4 sm:col-span-4 flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-surface-container border border-outline-variant flex items-center justify-center font-code-md text-code-md text-on-surface-variant">
+              P
+            </div>
+<span class="font-code-md text-code-md text-on-surface">PointerZero</span>
+</div>
+<div class="col-span-2 sm:col-span-2 text-center font-code-md text-code-md text-on-surface-variant">
+            7
+          </div>
+<div class="col-span-2 sm:col-span-2 text-center font-code-md text-code-md font-medium text-secondary">
+            1,420
+          </div>
+<div class="col-span-2 sm:col-span-2 text-center font-code-md text-code-md text-on-surface-variant">
+            18
+          </div>
+<div class="hidden sm:flex sm:col-span-1 justify-end items-center gap-1 font-code-md text-code-md text-secondary">
+<span>3</span>
+<span class="material-symbols-outlined text-[15px]" data-icon="local_fire_department">local_fire_department</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Gamified Motivational Footer Card -->
+<div class="w-full mt-6 grid grid-cols-1 md:grid-cols-3 gap-space-md">
+<div class="bg-surface-container-low border border-outline-variant p-4 rounded-xl flex items-center gap-3">
+<div class="p-2.5 bg-primary/10 rounded-lg text-primary">
+<span class="material-symbols-outlined text-xl" data-icon="terminal">terminal</span>
+</div>
+<div>
+<div class="font-label-md text-label-md text-outline">DAILY RUNS</div>
+<div class="font-code-lg text-code-lg font-bold text-on-surface">3 Debug Arenas Left</div>
+</div>
+</div>
+<div class="bg-surface-container-low border border-outline-variant p-4 rounded-xl flex items-center gap-3">
+<div class="p-2.5 bg-secondary/10 rounded-lg text-secondary">
+<span class="material-symbols-outlined text-xl" data-icon="target">target</span>
+</div>
+<div>
+<div class="font-label-md text-label-md text-outline">SEASON 01 REWARD</div>
+<div class="font-code-lg text-code-lg font-bold text-on-surface">Cyber Slayer Badge</div>
+</div>
+</div>
+<div class="bg-surface-container-low border border-outline-variant p-4 rounded-xl flex items-center gap-3">
+<div class="p-2.5 bg-tertiary/10 rounded-lg text-tertiary">
+<span class="material-symbols-outlined text-xl" data-icon="bolt">bolt</span>
+</div>
+<div>
+<div class="font-label-md text-label-md text-outline">RESET CYCLE</div>
+<div class="font-code-lg text-code-lg font-bold text-on-surface">04h : 18m : 42s</div>
+</div>
+</div>
+</div>
+</main>
+<!-- Sticky Bottom Telemetry Dock for Authenticated Hunter -->
+<aside class="fixed bottom-0 left-0 right-0 h-14 bg-surface-container-lowest/95 backdrop-blur border-t border-outline-variant px-space-lg flex items-center justify-between z-40">
+<div class="max-w-6xl w-full mx-auto flex items-center justify-between">
+<!-- Left: Hunter Identification -->
+<div class="flex items-center gap-3">
+<div class="w-7 h-7 rounded-full bg-surface-variant border border-outline-variant flex items-center justify-center font-code-sm text-code-sm font-bold text-primary">
+          S
+        </div>
+<span class="font-code-md text-code-md font-semibold text-on-surface">Shoeb_095</span>
+<span class="px-2 py-0.5 rounded-full bg-primary/10 border border-primary/30 text-primary font-code-sm text-code-sm font-semibold">
+          Rank #1 of 1
+        </span>
+</div>
+<!-- Right: Realtime Session Telemetry -->
+<div class="flex items-center gap-4 sm:gap-6 font-code-md text-code-md">
+<div class="flex items-center gap-1.5">
+<span class="font-bold text-secondary">85</span>
+<span class="text-on-surface-variant font-code-sm text-code-sm">XP</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="font-bold text-on-surface">1</span>
+<span class="text-on-surface-variant font-code-sm text-code-sm">Bugs</span>
+</div>
+<div class="flex items-center gap-1 text-secondary">
+<span class="font-bold">1</span>
+<span class="material-symbols-outlined text-[15px]" data-icon="local_fire_department">local_fire_department</span>
+</div>
+</div>
+</div>
+</aside>
+</body></html>

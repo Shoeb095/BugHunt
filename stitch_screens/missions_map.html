@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>hunt:://debug - Debugging Missions &amp; Zones</title>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-container": "#19aee8",
+            "inverse-surface": "#dfe2ee",
+            "secondary": "#ffb95f",
+            "on-primary-fixed": "#002113",
+            "primary-fixed-dim": "#4edea3",
+            "on-primary-fixed-variant": "#005236",
+            "on-tertiary": "#00354a",
+            "surface-container-high": "#262a33",
+            "on-secondary-fixed-variant": "#653e00",
+            "tertiary-fixed-dim": "#7bd0ff",
+            "on-background": "#dfe2ee",
+            "tertiary": "#7bd0ff",
+            "primary-fixed": "#6ffbbe",
+            "surface-variant": "#31353e",
+            "on-secondary-container": "#5b3800",
+            "on-primary": "#003824",
+            "primary": "#4edea3",
+            "tertiary-fixed": "#c4e7ff",
+            "on-error": "#690005",
+            "on-surface-variant": "#bbcabf",
+            "on-surface": "#dfe2ee",
+            "secondary-fixed": "#ffddb8",
+            "surface": "#0f131c",
+            "background": "#0f131c",
+            "outline": "#86948a",
+            "on-secondary-fixed": "#2a1700",
+            "secondary-fixed-dim": "#ffb95f",
+            "surface-container-highest": "#31353e",
+            "secondary-container": "#ee9800",
+            "inverse-on-surface": "#2c3039",
+            "outline-variant": "#3c4a42",
+            "surface-container-low": "#181c24",
+            "error": "#ffb4ab",
+            "inverse-primary": "#006c49",
+            "surface-container-lowest": "#0a0e16",
+            "surface-tint": "#4edea3",
+            "on-tertiary-container": "#003e55",
+            "error-container": "#93000a",
+            "primary-container": "#10b981",
+            "surface-dim": "#0f131c",
+            "surface-bright": "#353942",
+            "surface-container": "#1c2028",
+            "on-error-container": "#ffdad6",
+            "on-tertiary-fixed": "#001e2c",
+            "on-primary-container": "#00422b",
+            "on-secondary": "#472a00",
+            "on-tertiary-fixed-variant": "#004c69"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "margin": "1rem",
+            "space-xs": "0.25rem",
+            "gutter": "1rem",
+            "space-lg": "1.25rem",
+            "gutter-desktop": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "space-md": "0.75rem",
+            "margin-desktop": "2rem"
+          },
+          "fontFamily": {
+            "headline-md": ["Geist"],
+            "headline-xl-mobile": ["Geist"],
+            "label-md": ["JetBrains Mono"],
+            "code-lg": ["JetBrains Mono"],
+            "headline-lg": ["Geist"],
+            "body-lg": ["Geist"],
+            "body-md": ["Geist"],
+            "code-sm": ["JetBrains Mono"],
+            "headline-xl": ["Geist"],
+            "label-sm": ["JetBrains Mono"],
+            "code-md": ["JetBrains Mono"],
+            "body-sm": ["Geist"]
+          },
+          "fontSize": {
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-xl-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "code-lg": ["14px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.005em", "fontWeight": "400" }],
+            "code-sm": ["11px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-xl": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.03em", "fontWeight": "600" }],
+            "label-sm": ["10px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "code-md": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-background text-on-background min-h-screen selection:bg-primary-container selection:text-on-primary-container font-body-md text-body-md antialiased overflow-x-hidden">
+<!-- Top Navigation Bar -->
+<header class="flex justify-between items-center w-full px-space-lg h-14 bg-surface-container-lowest dark:bg-surface-container-lowest border-b border-outline-variant dark:border-outline-variant sticky top-0 z-50">
+<div class="flex items-center gap-space-lg">
+<a class="font-headline-md text-headline-md font-extrabold text-primary dark:text-primary tracking-tight font-code-lg flex items-center gap-2" href="#">
+<span class="inline-block w-2.5 h-2.5 rounded-full bg-primary animate-pulse"></span>
+        hunt:://debug
+      </a>
+<!-- Desktop Navigation Links -->
+<nav class="hidden md:flex items-center space-x-space-md ml-space-md">
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary hover:bg-surface-container-high dark:hover:bg-surface-container-high px-2.5 py-1 rounded" href="#">Dashboard</a>
+<!-- Active Tab: Bug Hunt -->
+<a class="text-primary dark:text-primary font-code-md text-code-md border-b-2 border-primary pb-1 px-2.5 pt-1" href="#">Bug Hunt</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary hover:bg-surface-container-high dark:hover:bg-surface-container-high px-2.5 py-1 rounded" href="#">Learn</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary hover:bg-surface-container-high dark:hover:bg-surface-container-high px-2.5 py-1 rounded" href="#">Why It Failed</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary hover:bg-surface-container-high dark:hover:bg-surface-container-high px-2.5 py-1 rounded" href="#">Code IQ</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary hover:bg-surface-container-high dark:hover:bg-surface-container-high px-2.5 py-1 rounded" href="#">Boss Battles</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary hover:bg-surface-container-high dark:hover:bg-surface-container-high px-2.5 py-1 rounded" href="#">Leaderboard</a>
+</nav>
+</div>
+<!-- Trailing Action & Live Telemetry -->
+<div class="flex items-center space-x-space-md">
+<!-- Hunter level counter capsule -->
+<div class="hidden sm:flex items-center space-x-2 bg-surface-container border border-outline-variant px-space-sm py-1 rounded">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Lvl</span>
+<span class="font-code-sm text-code-sm text-primary font-semibold">1</span>
+</div>
+<!-- Currency & Tokens -->
+<div class="flex items-center space-x-1.5 text-secondary font-code-sm text-code-sm bg-surface-container-low px-2 py-1 rounded border border-outline-variant">
+<span class="material-symbols-outlined text-secondary text-[16px]" data-icon="token" data-weight="fill" style="font-variation-settings: 'FILL' 1;">token</span>
+<span>60</span>
+</div>
+<!-- Streak telemetry -->
+<div class="flex items-center space-x-1.5 text-secondary-fixed font-code-sm text-code-sm bg-surface-container-low px-2 py-1 rounded border border-outline-variant">
+<span class="material-symbols-outlined text-secondary-container text-[16px]" data-icon="local_fire_department" data-weight="fill" style="font-variation-settings: 'FILL' 1;">local_fire_department</span>
+<span>1</span>
+</div>
+<!-- User Profile Handle -->
+<div class="cursor-pointer transition-all duration-150 active:scale-[0.98] flex items-center space-x-2 pl-space-sm border-l border-outline-variant">
+<div class="w-7 h-7 rounded bg-primary-container/20 border border-primary flex items-center justify-center text-primary font-code-sm text-code-sm font-bold">
+          S
+        </div>
+<span class="hidden lg:inline-block font-label-md text-label-md text-on-surface tracking-normal">Shoeb_095</span>
+</div>
+</div>
+</header>
+<!-- Main Canvas -->
+<main class="max-w-[1440px] mx-auto px-4 md:px-margin-desktop py-space-lg space-y-space-lg">
+<!-- Header Banner & Stats Section -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-end pb-2">
+<!-- Title & Narrative -->
+<div class="lg:col-span-8 space-y-1.5">
+<div class="flex items-center space-x-2">
+<span class="inline-flex items-center gap-1.5 font-label-sm text-label-sm text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+            TERRITORY DISPATCH
+          </span>
+<span class="text-outline text-xs">•</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">ENGINE_V2.4</span>
+</div>
+<h1 class="font-headline-xl text-headline-xl text-on-surface tracking-tight font-extrabold">
+          Debugging Missions &amp; Zones
+        </h1>
+<p class="font-body-md text-body-md text-on-surface-variant max-w-2xl">
+          Explore progressive debugging territories calibrated for C, C++, Java, and Python.
+        </p>
+</div>
+<!-- Stats Telemetry HUD Box -->
+<div class="lg:col-span-4 bg-surface-container border border-outline-variant rounded p-space-md shadow-2xl backdrop-blur">
+<div class="grid grid-cols-3 gap-2 divide-x divide-outline-variant text-center">
+<!-- Hunter Level -->
+<div class="px-1 text-left">
+<span class="block font-label-sm text-label-sm text-on-surface-variant">HUNTER LEVEL</span>
+<div class="mt-1 flex items-baseline gap-1">
+<span class="font-code-lg text-code-lg font-bold text-primary">Lvl 1</span>
+<span class="text-outline text-xs">·</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Rookie</span>
+</div>
+</div>
+<!-- Total XP -->
+<div class="px-2 text-left">
+<span class="block font-label-sm text-label-sm text-on-surface-variant">TOTAL XP</span>
+<div class="mt-1">
+<span class="font-code-lg text-code-lg font-bold text-secondary">85</span>
+</div>
+</div>
+<!-- Missions Solved -->
+<div class="px-2 text-left">
+<span class="block font-label-sm text-label-sm text-on-surface-variant">SOLVED</span>
+<div class="mt-1 flex items-center justify-between">
+<span class="font-code-lg text-code-lg font-bold text-tertiary">1</span>
+<span class="font-label-sm text-label-sm text-outline">/ 114</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Filter & Command Bar -->
+<section class="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-space-md pt-2 border-t border-outline-variant/60">
+<!-- Language Pills Segmented Switch -->
+<div class="flex items-center gap-1.5 p-1 bg-surface-container-lowest border border-outline-variant rounded overflow-x-auto no-scrollbar">
+<button class="px-3 py-1 rounded font-code-sm text-code-sm font-medium bg-surface-container-highest text-primary border border-primary/30 transition-all cursor-pointer whitespace-nowrap">
+          All Languages
+        </button>
+<button class="px-3 py-1 rounded font-code-sm text-code-sm font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all cursor-pointer whitespace-nowrap">
+          C (GCC)
+        </button>
+<button class="px-3 py-1 rounded font-code-sm text-code-sm font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all cursor-pointer whitespace-nowrap">
+          C++ (Clang)
+        </button>
+<button class="px-3 py-1 rounded font-code-sm text-code-sm font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all cursor-pointer whitespace-nowrap">
+          Java (OpenJDK)
+        </button>
+<button class="px-3 py-1 rounded font-code-sm text-code-sm font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all cursor-pointer whitespace-nowrap">
+          Python (3.12)
+        </button>
+</div>
+<!-- Search and Filter Bar -->
+<div class="relative w-full md:w-80">
+<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-outline">
+<span class="material-symbols-outlined text-[18px]">search</span>
+</div>
+<input class="w-full pl-9 pr-14 py-1.5 bg-surface-container border border-outline-variant rounded font-code-sm text-code-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-primary transition-colors" placeholder="Search bugs by keyword or tag..." type="text"/>
+<div class="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none">
+<kbd class="font-label-sm text-[10px] text-outline bg-surface-container-high px-1.5 py-0.5 rounded border border-outline-variant">⌘K</kbd>
+</div>
+</div>
+</section>
+<!-- Zone Cards Bento Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-lg pt-space-xs">
+<!-- CARD 1: Bug Village (OPEN / ACTIVE) -->
+<div class="relative bg-surface-container-low border-2 border-primary/50 rounded p-space-lg flex flex-col justify-between transition-all duration-200 hover:border-primary shadow-[0_0_24px_-6px_rgba(16,185,129,0.25)] group">
+<!-- Ambient subtle glow element -->
+<div class="absolute -top-12 -right-12 w-32 h-32 bg-primary/10 rounded-full blur-2xl pointer-events-none"></div>
+<div>
+<!-- Header: Icon, Name & Status Badge -->
+<div class="flex items-start justify-between gap-space-sm mb-3">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded bg-surface-container-high border border-outline-variant flex items-center justify-center text-xl shadow-inner">
+                🏡
+              </div>
+<div>
+<h3 class="font-headline-md text-headline-md font-bold text-on-surface group-hover:text-primary transition-colors">
+                  Bug Village
+                </h3>
+<span class="font-label-sm text-label-sm text-primary tracking-wide">REQUIRED LVL 1</span>
+</div>
+</div>
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-label-sm font-semibold bg-primary text-on-primary">
+              OPEN
+            </span>
+</div>
+<!-- Description -->
+<p class="font-body-md text-body-md text-on-surface-variant mb-space-md">
+            A peaceful village plagued by simple syntax bugs. Perfect training grounds for new hunters.
+          </p>
+<!-- Badges for languages supported -->
+<div class="flex flex-wrap gap-1.5 mb-space-md">
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-on-surface">C</span>
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-on-surface">C++</span>
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-on-surface">Java</span>
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-on-surface">Python</span>
+</div>
+</div>
+<!-- Progress and Action Footer -->
+<div class="space-y-space-md pt-2 border-t border-outline-variant/40">
+<div>
+<div class="flex justify-between font-code-sm text-code-sm mb-1.5">
+<span class="text-on-surface-variant">Progress (1/21)</span>
+<span class="text-primary font-semibold">5%</span>
+</div>
+<div class="w-full bg-surface-container-highest h-1.5 rounded overflow-hidden">
+<div class="bg-primary h-full rounded transition-all duration-500 shadow-[0_0_8px_rgba(78,222,163,0.7)]" style="width: 5%"></div>
+</div>
+</div>
+<button class="w-full py-2.5 px-space-md bg-primary hover:bg-primary-fixed text-on-primary font-label-md text-label-md font-bold rounded cursor-pointer transition-all duration-150 active:scale-[0.98] flex items-center justify-center space-x-2 shadow-sm">
+<span>Explore Challenges (21)</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- CARD 2: Logic Forest (LOCKED) -->
+<div class="bg-surface-container-low/70 border border-outline-variant rounded p-space-lg flex flex-col justify-between hover:border-outline transition-colors relative group">
+<div>
+<!-- Header -->
+<div class="flex items-start justify-between gap-space-sm mb-3">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded bg-surface-container border border-outline-variant/50 flex items-center justify-center text-xl grayscale opacity-80">
+                🌲
+              </div>
+<div>
+<h3 class="font-headline-md text-headline-md font-bold text-on-surface/90">
+                  Logic Forest
+                </h3>
+<span class="font-label-sm text-label-sm text-outline tracking-wide">REQUIRED LVL 3</span>
+</div>
+</div>
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-label-sm font-semibold bg-surface-container-highest text-outline">
+              LOCKED
+            </span>
+</div>
+<!-- Description -->
+<p class="font-body-md text-body-md text-on-surface-variant/80 mb-space-md">
+            A dense forest where logic easily gets twisted. Watch your step and watch for nested conditions!
+          </p>
+<!-- Badges -->
+<div class="flex flex-wrap gap-1.5 mb-space-md opacity-60">
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-outline">C</span>
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-outline">C++</span>
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-outline">Java</span>
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-outline">Python</span>
+</div>
+</div>
+<!-- Footer -->
+<div class="space-y-space-md pt-2 border-t border-outline-variant/30">
+<div>
+<div class="flex justify-between font-code-sm text-code-sm mb-1.5 text-outline">
+<span>Progress (0/22)</span>
+<span>0%</span>
+</div>
+<div class="w-full bg-surface-container h-1.5 rounded overflow-hidden">
+<div class="bg-outline h-full" style="width: 0%"></div>
+</div>
+</div>
+<button class="w-full py-2.5 px-space-md bg-surface-container border border-outline-variant text-outline font-code-sm text-code-sm rounded flex items-center justify-center space-x-1.5 cursor-not-allowed" disabled="">
+<span class="text-sm">🔒</span>
+<span>Unlocks at Level 3</span>
+</button>
+</div>
+</div>
+<!-- CARD 3: Runtime Factory (LOCKED) -->
+<div class="bg-surface-container-low/70 border border-outline-variant rounded p-space-lg flex flex-col justify-between hover:border-outline transition-colors relative group">
+<div>
+<!-- Header -->
+<div class="flex items-start justify-between gap-space-sm mb-3">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded bg-surface-container border border-outline-variant/50 flex items-center justify-center text-xl grayscale opacity-80">
+                🏭
+              </div>
+<div>
+<h3 class="font-headline-md text-headline-md font-bold text-on-surface/90">
+                  Runtime Factory
+                </h3>
+<span class="font-label-sm text-label-sm text-outline tracking-wide">REQUIRED LVL 5</span>
+</div>
+</div>
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-label-sm font-semibold bg-surface-container-highest text-outline">
+              LOCKED
+            </span>
+</div>
+<!-- Description -->
+<p class="font-body-md text-body-md text-on-surface-variant/80 mb-space-md">
+            An industrial area prone to mechanical failures and runtime exceptions. Null pointers run amok.
+          </p>
+<!-- Badges -->
+<div class="flex flex-wrap gap-1.5 mb-space-md opacity-60">
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-outline">C</span>
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-outline">C++</span>
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-outline">Java</span>
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-outline">Python</span>
+</div>
+</div>
+<!-- Footer -->
+<div class="space-y-space-md pt-2 border-t border-outline-variant/30">
+<div>
+<div class="flex justify-between font-code-sm text-code-sm mb-1.5 text-outline">
+<span>Progress (0/15)</span>
+<span>0%</span>
+</div>
+<div class="w-full bg-surface-container h-1.5 rounded overflow-hidden">
+<div class="bg-outline h-full" style="width: 0%"></div>
+</div>
+</div>
+<button class="w-full py-2.5 px-space-md bg-surface-container border border-outline-variant text-outline font-code-sm text-code-sm rounded flex items-center justify-center space-x-1.5 cursor-not-allowed" disabled="">
+<span class="text-sm">🔒</span>
+<span>Unlocks at Level 5</span>
+</button>
+</div>
+</div>
+<!-- CARD 4: Memory Graveyard (LOCKED) -->
+<div class="bg-surface-container-low/70 border border-outline-variant rounded p-space-lg flex flex-col justify-between hover:border-outline transition-colors relative group">
+<div>
+<!-- Header -->
+<div class="flex items-start justify-between gap-space-sm mb-3">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded bg-surface-container border border-outline-variant/50 flex items-center justify-center text-xl grayscale opacity-80">
+                🪦
+              </div>
+<div>
+<h3 class="font-headline-md text-headline-md font-bold text-on-surface/90">
+                  Memory Graveyard
+                </h3>
+<span class="font-label-sm text-label-sm text-outline tracking-wide">REQUIRED LVL 8</span>
+</div>
+</div>
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-label-sm font-semibold bg-surface-container-highest text-outline">
+              LOCKED
+            </span>
+</div>
+<!-- Description -->
+<p class="font-body-md text-body-md text-on-surface-variant/80 mb-space-md">
+            Dangerous zone riddled with catastrophic memory leaks, dangling pointers, and segfaults.
+          </p>
+<!-- Badges -->
+<div class="flex flex-wrap gap-1.5 mb-space-md opacity-60">
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-outline">C</span>
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-outline">C++</span>
+</div>
+</div>
+<!-- Footer -->
+<div class="space-y-space-md pt-2 border-t border-outline-variant/30">
+<div>
+<div class="flex justify-between font-code-sm text-code-sm mb-1.5 text-outline">
+<span>Progress (0/18)</span>
+<span>0%</span>
+</div>
+<div class="w-full bg-surface-container h-1.5 rounded overflow-hidden">
+<div class="bg-outline h-full" style="width: 0%"></div>
+</div>
+</div>
+<button class="w-full py-2.5 px-space-md bg-surface-container border border-outline-variant text-outline font-code-sm text-code-sm rounded flex items-center justify-center space-x-1.5 cursor-not-allowed" disabled="">
+<span class="text-sm">🔒</span>
+<span>Unlocks at Level 8</span>
+</button>
+</div>
+</div>
+<!-- CARD 5: Algorithm Arena (LOCKED) -->
+<div class="bg-surface-container-low/70 border border-outline-variant rounded p-space-lg flex flex-col justify-between hover:border-outline transition-colors relative group">
+<div>
+<!-- Header -->
+<div class="flex items-start justify-between gap-space-sm mb-3">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded bg-surface-container border border-outline-variant/50 flex items-center justify-center text-xl grayscale opacity-80">
+                ⚔️
+              </div>
+<div>
+<h3 class="font-headline-md text-headline-md font-bold text-on-surface/90">
+                  Algorithm Arena
+                </h3>
+<span class="font-label-sm text-label-sm text-outline tracking-wide">REQUIRED LVL 12</span>
+</div>
+</div>
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-label-sm font-semibold bg-surface-container-highest text-outline">
+              LOCKED
+            </span>
+</div>
+<!-- Description -->
+<p class="font-body-md text-body-md text-on-surface-variant/80 mb-space-md">
+            Complex algorithmic puzzles, dynamic programming deadlocks, and asymptotic bottlenecks.
+          </p>
+<!-- Badges -->
+<div class="flex flex-wrap gap-1.5 mb-space-md opacity-60">
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-outline">All Runtime Suites</span>
+</div>
+</div>
+<!-- Footer -->
+<div class="space-y-space-md pt-2 border-t border-outline-variant/30">
+<div>
+<div class="flex justify-between font-code-sm text-code-sm mb-1.5 text-outline">
+<span>Progress (0/20)</span>
+<span>0%</span>
+</div>
+<div class="w-full bg-surface-container h-1.5 rounded overflow-hidden">
+<div class="bg-outline h-full" style="width: 0%"></div>
+</div>
+</div>
+<button class="w-full py-2.5 px-space-md bg-surface-container border border-outline-variant text-outline font-code-sm text-code-sm rounded flex items-center justify-center space-x-1.5 cursor-not-allowed" disabled="">
+<span class="text-sm">🔒</span>
+<span>Unlocks at Level 12</span>
+</button>
+</div>
+</div>
+<!-- CARD 6: Kernel Fortress (LOCKED) -->
+<div class="bg-surface-container-low/70 border border-outline-variant rounded p-space-lg flex flex-col justify-between hover:border-outline transition-colors relative group">
+<div>
+<!-- Header -->
+<div class="flex items-start justify-between gap-space-sm mb-3">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded bg-surface-container border border-outline-variant/50 flex items-center justify-center text-xl grayscale opacity-80">
+                🏰
+              </div>
+<div>
+<h3 class="font-headline-md text-headline-md font-bold text-on-surface/90">
+                  Kernel Fortress
+                </h3>
+<span class="font-label-sm text-label-sm text-outline tracking-wide">REQUIRED LVL 16</span>
+</div>
+</div>
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-label-sm font-semibold bg-surface-container-highest text-outline">
+              LOCKED
+            </span>
+</div>
+<!-- Description -->
+<p class="font-body-md text-body-md text-on-surface-variant/80 mb-space-md">
+            Core system architecture, concurrent race conditions, interrupts, and deep low-level debugging.
+          </p>
+<!-- Badges -->
+<div class="flex flex-wrap gap-1.5 mb-space-md opacity-60">
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-outline">C / ASM</span>
+<span class="px-2 py-0.5 bg-surface-container border border-outline-variant rounded font-label-sm text-label-sm text-outline">Posix</span>
+</div>
+</div>
+<!-- Footer -->
+<div class="space-y-space-md pt-2 border-t border-outline-variant/30">
+<div>
+<div class="flex justify-between font-code-sm text-code-sm mb-1.5 text-outline">
+<span>Progress (0/18)</span>
+<span>0%</span>
+</div>
+<div class="w-full bg-surface-container h-1.5 rounded overflow-hidden">
+<div class="bg-outline h-full" style="width: 0%"></div>
+</div>
+</div>
+<button class="w-full py-2.5 px-space-md bg-surface-container border border-outline-variant text-outline font-code-sm text-code-sm rounded flex items-center justify-center space-x-1.5 cursor-not-allowed" disabled="">
+<span class="text-sm">🔒</span>
+<span>Unlocks at Level 16</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Bottom Diagnostic Footer Banner -->
+<footer class="mt-8 border border-outline-variant/50 bg-surface-container-lowest rounded p-space-md flex flex-col md:flex-row items-center justify-between text-outline gap-space-sm">
+<div class="flex items-center space-x-2 font-code-sm text-code-sm">
+<span class="w-2 h-2 rounded-full bg-primary inline-block"></span>
+<span class="text-on-surface-variant">Sandbox Sandbox Ready (Container: isolated_gcc-13.2)</span>
+</div>
+<div class="flex items-center space-x-4 font-label-sm text-label-sm">
+<span>LATENCY: 18ms</span>
+<span>TESTS PASS RATE: 100%</span>
+<span>VERSION: v0.9.4-alpha</span>
+</div>
+</footer>
+</main>
+</body></html>

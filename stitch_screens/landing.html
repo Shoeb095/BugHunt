@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>hunt:://debug - Dashboard</title>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-container": "#19aee8",
+            "inverse-surface": "#dfe2ee",
+            "secondary": "#ffb95f",
+            "on-primary-fixed": "#002113",
+            "primary-fixed-dim": "#4edea3",
+            "on-primary-fixed-variant": "#005236",
+            "on-tertiary": "#00354a",
+            "surface-container-high": "#262a33",
+            "on-secondary-fixed-variant": "#653e00",
+            "tertiary-fixed-dim": "#7bd0ff",
+            "on-background": "#dfe2ee",
+            "tertiary": "#7bd0ff",
+            "primary-fixed": "#6ffbbe",
+            "surface-variant": "#31353e",
+            "on-secondary-container": "#5b3800",
+            "on-primary": "#003824",
+            "primary": "#4edea3",
+            "tertiary-fixed": "#c4e7ff",
+            "on-error": "#690005",
+            "on-surface-variant": "#bbcabf",
+            "on-surface": "#dfe2ee",
+            "secondary-fixed": "#ffddb8",
+            "surface": "#0f131c",
+            "background": "#0f131c",
+            "outline": "#86948a",
+            "on-secondary-fixed": "#2a1700",
+            "secondary-fixed-dim": "#ffb95f",
+            "surface-container-highest": "#31353e",
+            "secondary-container": "#ee9800",
+            "inverse-on-surface": "#2c3039",
+            "outline-variant": "#3c4a42",
+            "surface-container-low": "#181c24",
+            "error": "#ffb4ab",
+            "inverse-primary": "#006c49",
+            "surface-container-lowest": "#0a0e16",
+            "surface-tint": "#4edea3",
+            "on-tertiary-container": "#003e55",
+            "error-container": "#93000a",
+            "primary-container": "#10b981",
+            "surface-dim": "#0f131c",
+            "surface-bright": "#353942",
+            "surface-container": "#1c2028",
+            "on-error-container": "#ffdad6",
+            "on-tertiary-fixed": "#001e2c",
+            "on-primary-container": "#00422b",
+            "on-secondary": "#472a00",
+            "on-tertiary-fixed-variant": "#004c69"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "margin": "1rem",
+            "space-xs": "0.25rem",
+            "gutter": "1rem",
+            "space-lg": "1.25rem",
+            "gutter-desktop": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "space-md": "0.75rem",
+            "margin-desktop": "2rem"
+          },
+          "fontFamily": {
+            "headline-md": ["Geist"],
+            "headline-xl-mobile": ["Geist"],
+            "label-md": ["JetBrains Mono"],
+            "code-lg": ["JetBrains Mono"],
+            "headline-lg": ["Geist"],
+            "body-lg": ["Geist"],
+            "body-md": ["Geist"],
+            "code-sm": ["JetBrains Mono"],
+            "headline-xl": ["Geist"],
+            "label-sm": ["JetBrains Mono"],
+            "code-md": ["JetBrains Mono"],
+            "body-sm": ["Geist"]
+          },
+          "fontSize": {
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-xl-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "code-lg": ["14px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.005em", "fontWeight": "400" }],
+            "code-sm": ["11px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-xl": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.03em", "fontWeight": "600" }],
+            "label-sm": ["10px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "code-md": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    /* Phosphor subtle neon glow helpers */
+    .glow-primary {
+      box-shadow: 0 0 16px -4px rgba(78, 222, 163, 0.35);
+    }
+    .glow-amber {
+      box-shadow: 0 0 16px -4px rgba(255, 185, 95, 0.3);
+    }
+    .glow-cyan {
+      box-shadow: 0 0 16px -4px rgba(123, 208, 255, 0.3);
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .symbol-fill {
+      font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface min-h-screen selection:bg-primary-container selection:text-on-primary font-body-md antialiased flex flex-col">
+<!-- TOP NAV BAR (Shared Component Anchor) -->
+<header class="flex justify-between items-center w-full px-space-lg h-14 bg-surface-container-lowest dark:bg-surface-container-lowest border-b border-outline-variant dark:border-outline-variant sticky top-0 z-50">
+<!-- Brand Anchor -->
+<div class="flex items-center gap-space-lg">
+<a class="font-headline-md text-headline-md font-extrabold text-primary dark:text-primary tracking-tight font-code-lg flex items-center gap-2 transition-all duration-150 active:scale-[0.98]" href="#">
+<span class="material-symbols-outlined text-primary text-xl" data-icon="bug_report">bug_report</span>
+<span>hunt:://debug</span>
+</a>
+<!-- Desktop Nav Items -->
+<nav class="hidden lg:flex items-center gap-6 ml-4">
+<!-- Dashboard (Active Tab) -->
+<a class="text-primary dark:text-primary font-code-md text-code-md border-b-2 border-primary pb-1 cursor-pointer transition-all duration-150" href="#">
+          Dashboard
+        </a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary cursor-pointer pb-1" href="#">
+          Bug Hunt
+        </a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary cursor-pointer pb-1" href="#">
+          Learn
+        </a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary cursor-pointer pb-1" href="#">
+          Why It Failed
+        </a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary cursor-pointer pb-1" href="#">
+          Code IQ
+        </a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary cursor-pointer pb-1" href="#">
+          Boss Battles
+        </a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-code-md text-code-md transition-colors hover:text-primary dark:hover:text-primary cursor-pointer pb-1" href="#">
+          Leaderboard
+        </a>
+</nav>
+</div>
+<!-- Trailing Actions & User Capsule -->
+<div class="flex items-center gap-3">
+<!-- Hunter Stats Capsules -->
+<div class="hidden sm:flex items-center gap-2 bg-surface-container-low px-2.5 py-1 rounded border border-outline-variant font-label-md text-label-md">
+<span class="text-on-surface-variant">Lvl</span>
+<span class="text-primary font-semibold">1</span>
+</div>
+<!-- Coin Token Action -->
+<div class="flex items-center gap-1.5 bg-surface-container-low px-2.5 py-1 rounded border border-outline-variant text-secondary font-label-md text-label-md cursor-pointer hover:border-secondary transition-colors" title="Tokens Balance">
+<span class="material-symbols-outlined text-secondary text-base symbol-fill" data-icon="token">token</span>
+<span class="text-on-surface font-semibold">60</span>
+</div>
+<!-- Fire Streak Action -->
+<div class="flex items-center gap-1.5 bg-surface-container-low px-2.5 py-1 rounded border border-outline-variant text-secondary-container font-label-md text-label-md cursor-pointer hover:border-secondary transition-colors" title="Daily Streak">
+<span class="material-symbols-outlined text-secondary text-base symbol-fill" data-icon="local_fire_department">local_fire_department</span>
+<span class="text-on-surface font-semibold">1</span>
+</div>
+<!-- User Profile Action -->
+<div class="flex items-center gap-2 pl-2 border-l border-outline-variant">
+<button class="flex items-center gap-2 bg-surface-container hover:bg-surface-container-high border border-outline-variant hover:border-outline text-on-surface px-2.5 py-1 rounded transition-all duration-150 active:scale-[0.98]">
+<div class="w-5 h-5 rounded-sm bg-primary-container text-on-primary-container font-label-sm text-label-sm font-bold flex items-center justify-center">
+            S
+          </div>
+<span class="font-code-md text-code-md text-on-surface font-medium hidden md:inline">Shoeb_095</span>
+<span class="material-symbols-outlined text-on-surface-variant text-sm" data-icon="expand_more">expand_more</span>
+</button>
+</div>
+</div>
+</header>
+<!-- MAIN WORKBENCH CONTENT CANVAS -->
+<main class="flex-1 max-w-7xl w-full mx-auto px-space-md sm:px-space-lg lg:px-margin-desktop py-space-lg flex flex-col gap-space-lg">
+<!-- 1. PROMINENT PLAYER PROFILE CARD (Level 2 Elevation) -->
+<section class="bg-surface-container-low border border-outline-variant rounded-xl p-5 lg:p-6 transition-all duration-200 hover:border-outline">
+<div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+<!-- Left: Identity & Badges -->
+<div class="flex items-center gap-4">
+<div class="relative">
+<!-- Sleek Avatar Anchor -->
+<div class="w-14 h-14 rounded-lg bg-surface-container-high border-2 border-primary/40 flex items-center justify-center text-primary font-headline-lg text-headline-lg font-bold glow-primary">
+              S
+            </div>
+<!-- Online Indicator Dot -->
+<div class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-primary rounded-full border-2 border-surface-container-low"></div>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-2.5 flex-wrap">
+<h1 class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">Shoeb_095</h1>
+<span class="bg-tertiary/10 border border-tertiary-container text-tertiary font-label-sm text-label-sm px-2 py-0.5 rounded tracking-wider uppercase font-semibold">
+                Rookie
+              </span>
+<span class="bg-surface-container text-on-surface-variant border border-outline-variant font-label-sm text-label-sm px-2 py-0.5 rounded">
+                Bug Hunter Level 1
+              </span>
+</div>
+<p class="font-label-md text-label-md text-outline flex items-center gap-1.5 mt-1">
+<span class="material-symbols-outlined text-sm" data-icon="calendar_today">calendar_today</span>
+<span>Member since 11/3/2026</span>
+</p>
+</div>
+</div>
+<!-- Right / XP Telemetry readout -->
+<div class="w-full md:w-80 flex flex-col gap-2">
+<div class="flex justify-between items-center font-label-md text-label-md">
+<span class="text-on-surface-variant flex items-center gap-1">
+<span class="material-symbols-outlined text-primary text-sm symbol-fill" data-icon="bolt">bolt</span>
+              Progression: Level 1
+            </span>
+<span class="text-primary font-medium tracking-tight">85 / 100 XP</span>
+</div>
+<!-- Sleek Progress Track -->
+<div class="w-full h-2.5 bg-surface-container-highest rounded-full overflow-hidden p-[1px] border border-outline-variant">
+<div class="h-full bg-primary rounded-full glow-primary transition-all duration-500 ease-out" style="width: 85%;"></div>
+</div>
+<div class="flex justify-between items-center font-label-sm text-label-sm text-outline">
+<span>Next Level at 100 XP</span>
+<span class="text-primary">+15 XP needed</span>
+</div>
+</div>
+</div>
+</section>
+<!-- 2. QUICK STATS TELEMETRY GRID -->
+<section class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+<!-- Stat 1: Bugs Defeated -->
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-4 sm:p-5 flex flex-col justify-between hover:border-primary/50 transition-all duration-200 group">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider font-semibold">Bugs Defeated</span>
+<span class="material-symbols-outlined text-primary text-xl p-1.5 bg-primary/10 rounded-lg group-hover:scale-110 transition-transform" data-icon="bug_report">bug_report</span>
+</div>
+<div class="mt-3 flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl font-bold text-primary font-headline-md tracking-tight group-hover:drop-shadow-[0_0_12px_rgba(78,222,163,0.5)]">
+            1
+          </span>
+<span class="font-label-sm text-label-sm text-outline">resolved</span>
+</div>
+</div>
+<!-- Stat 2: Daily Streak -->
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-4 sm:p-5 flex flex-col justify-between hover:border-secondary/50 transition-all duration-200 group">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider font-semibold">Daily Streak</span>
+<span class="material-symbols-outlined text-secondary text-xl symbol-fill p-1.5 bg-secondary/10 rounded-lg group-hover:scale-110 transition-transform" data-icon="local_fire_department">local_fire_department</span>
+</div>
+<div class="mt-3 flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl font-bold text-secondary font-headline-md tracking-tight group-hover:drop-shadow-[0_0_12px_rgba(255,185,95,0.4)]">
+            1d
+          </span>
+<span class="font-label-sm text-label-sm text-outline">active run</span>
+</div>
+</div>
+<!-- Stat 3: Code IQ -->
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-4 sm:p-5 flex flex-col justify-between hover:border-tertiary/50 transition-all duration-200 group">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider font-semibold">Code IQ</span>
+<span class="material-symbols-outlined text-tertiary text-xl p-1.5 bg-tertiary/10 rounded-lg group-hover:scale-110 transition-transform" data-icon="psychology">psychology</span>
+</div>
+<div class="mt-3 flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl font-bold text-tertiary font-headline-md tracking-tight group-hover:drop-shadow-[0_0_12px_rgba(123,208,255,0.4)]">
+            0
+          </span>
+<span class="font-label-sm text-label-sm text-outline">unranked</span>
+</div>
+</div>
+<!-- Stat 4: Coins Balance -->
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-4 sm:p-5 flex flex-col justify-between hover:border-secondary-container/50 transition-all duration-200 group">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider font-semibold">Coins Balance</span>
+<span class="material-symbols-outlined text-secondary text-xl symbol-fill p-1.5 bg-secondary-container/10 rounded-lg group-hover:scale-110 transition-transform" data-icon="token">token</span>
+</div>
+<div class="mt-3 flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl font-bold text-secondary font-headline-md tracking-tight">
+            60
+          </span>
+<span class="font-label-sm text-label-sm text-outline">bytes</span>
+</div>
+</div>
+</section>
+<!-- 3. CORE LEARNING MODULES SECTION -->
+<section class="flex flex-col gap-4">
+<div class="flex items-center justify-between">
+<div>
+<h2 class="font-headline-md text-headline-md font-bold text-on-surface flex items-center gap-2">
+<span>Core Learning Modules</span>
+<span class="text-xs bg-surface-container-high px-2 py-0.5 rounded font-label-sm text-on-surface-variant">5 Zones</span>
+</h2>
+<p class="font-body-sm text-body-sm text-outline mt-0.5">Surgical debugging challenges, language mastery, and live runtime diagnostics.</p>
+</div>
+<!-- Filter/State indicators -->
+<div class="hidden sm:flex items-center gap-2 bg-surface-container-lowest p-1 rounded border border-outline-variant font-label-sm text-label-sm">
+<button class="bg-surface-container-high text-primary px-2.5 py-1 rounded">All Modules</button>
+<button class="text-on-surface-variant hover:text-on-surface px-2.5 py-1">In Progress</button>
+</div>
+</div>
+<!-- Modules Bento/Interactive Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+<!-- Module 1: Bug Hunt -->
+<article class="bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-primary transition-all duration-200 group relative overflow-hidden">
+<div class="absolute -right-12 -top-12 w-28 h-28 bg-primary/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
+<div>
+<div class="flex items-start justify-between gap-3">
+<div class="w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-primary group-hover:border-primary transition-colors">
+<span class="material-symbols-outlined text-2xl" data-icon="pest_control">pest_control</span>
+</div>
+<span class="bg-primary/10 text-primary border border-primary/30 font-label-sm text-label-sm px-2 py-0.5 rounded">
+                Zone Active
+              </span>
+</div>
+<h3 class="font-headline-md text-headline-md text-on-surface font-semibold mt-4 group-hover:text-primary transition-colors">
+              Module 1 — Bug Hunt
+            </h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-2 leading-relaxed">
+              60+ broken C, C++, and Python code snippets across 6 system zones. Fix compiler and logic bugs.
+            </p>
+</div>
+<div class="mt-6 pt-4 border-t border-outline-variant/60 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-outline">1 / 60 Solved</span>
+<a class="font-code-md text-code-md text-primary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#">
+<span>Enter Map (1 solved)</span>
+<span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
+</a>
+</div>
+</article>
+<!-- Module 2: Learn the Basics -->
+<article class="bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-tertiary transition-all duration-200 group relative overflow-hidden">
+<div class="absolute -right-12 -top-12 w-28 h-28 bg-tertiary/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
+<div>
+<div class="flex items-start justify-between gap-3">
+<div class="w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-tertiary group-hover:border-tertiary transition-colors">
+<span class="material-symbols-outlined text-2xl" data-icon="menu_book">menu_book</span>
+</div>
+<span class="bg-surface-container-high text-on-surface-variant border border-outline-variant font-label-sm text-label-sm px-2 py-0.5 rounded">
+                12 Lessons
+              </span>
+</div>
+<h3 class="font-headline-md text-headline-md text-on-surface font-semibold mt-4 group-hover:text-tertiary transition-colors">
+              Module 2 — Learn the Basics
+            </h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-2 leading-relaxed">
+              12 bite-sized 2–5 min lessons from variables to pointers, memory management, and OOP fundamentals.
+            </p>
+</div>
+<div class="mt-6 pt-4 border-t border-outline-variant/60 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-outline">0% Completed</span>
+<a class="font-code-md text-code-md text-tertiary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#">
+<span>Start Lessons (0/12)</span>
+<span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
+</a>
+</div>
+</article>
+<!-- Module 3: Why It Failed? -->
+<article class="bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-error transition-all duration-200 group relative overflow-hidden">
+<div class="absolute -right-12 -top-12 w-28 h-28 bg-error/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
+<div>
+<div class="flex items-start justify-between gap-3">
+<div class="w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-error group-hover:border-error transition-colors">
+<span class="material-symbols-outlined text-2xl" data-icon="report_problem">report_problem</span>
+</div>
+<span class="bg-surface-container-high text-on-surface-variant border border-outline-variant font-label-sm text-label-sm px-2 py-0.5 rounded">
+                Diagnostics
+              </span>
+</div>
+<h3 class="font-headline-md text-headline-md text-on-surface font-semibold mt-4 group-hover:text-error transition-colors">
+              Module 3 — Why It Failed?
+            </h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-2 leading-relaxed">
+              Error Academy &amp; root cause analysis. Explore syntax, segmentation faults, and dangerous linker traps.
+            </p>
+</div>
+<div class="mt-6 pt-4 border-t border-outline-variant/60 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-outline">Root-Cause Lab</span>
+<a class="font-code-md text-code-md text-error font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#">
+<span>Explore Errors</span>
+<span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
+</a>
+</div>
+</article>
+<!-- Module 4: Code IQ Arena -->
+<article class="bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-secondary transition-all duration-200 group relative overflow-hidden md:col-span-1 lg:col-span-1">
+<div class="absolute -right-12 -top-12 w-28 h-28 bg-secondary/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
+<div>
+<div class="flex items-start justify-between gap-3">
+<div class="w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-secondary group-hover:border-secondary transition-colors">
+<span class="material-symbols-outlined text-2xl" data-icon="neurology">neurology</span>
+</div>
+<span class="bg-secondary/10 text-secondary border border-secondary/30 font-label-sm text-label-sm px-2 py-0.5 rounded">
+                Rapid-Fire
+              </span>
+</div>
+<h3 class="font-headline-md text-headline-md text-on-surface font-semibold mt-4 group-hover:text-secondary transition-colors">
+              Module 4 — Code IQ Arena
+            </h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-2 leading-relaxed">
+              Rapid-fire activities: predict terminal output, click the buggy line, and sequence runtime code blocks.
+            </p>
+</div>
+<div class="mt-6 pt-4 border-t border-outline-variant/60 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-outline">0 Drills Solved</span>
+<a class="font-code-md text-code-md text-secondary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#">
+<span>Play Arena (0 done)</span>
+<span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
+</a>
+</div>
+</article>
+<!-- Module 5: Boss Battles (High Stakes - spans 2 columns on lg) -->
+<article class="bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-primary-fixed-dim transition-all duration-200 group relative overflow-hidden md:col-span-1 lg:col-span-2">
+<div class="absolute -right-16 -top-16 w-36 h-36 bg-primary-container/10 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
+<div>
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-primary-fixed-dim group-hover:border-primary-fixed-dim transition-colors">
+<span class="material-symbols-outlined text-2xl" data-icon="swords">swords</span>
+</div>
+<div>
+<span class="bg-error-container/20 text-error border border-error-container/50 font-label-sm text-label-sm px-2 py-0.5 rounded tracking-wider uppercase font-semibold">
+                    High Stakes
+                  </span>
+</div>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-sm" data-icon="timer">timer</span>
+<span>Countdown Timer</span>
+</div>
+</div>
+<h3 class="font-headline-md text-headline-md text-on-surface font-semibold mt-4 group-hover:text-primary-fixed-dim transition-colors">
+              Module 5 — Boss Battles
+            </h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-2 leading-relaxed max-w-2xl">
+              High-stakes multi-bug trials under countdown timer against corrupt system demons. Test your compiler intuition under pressure.
+            </p>
+</div>
+<div class="mt-6 pt-4 border-t border-outline-variant/60 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-outline flex items-center gap-1">
+<span class="material-symbols-outlined text-sm" data-icon="lock_open">lock_open</span>
+<span>Available for Level 1 Hunters</span>
+</span>
+<a class="font-code-md text-code-md text-primary-fixed-dim font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#">
+<span>Challenge Bosses</span>
+<span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
+</a>
+</div>
+</article>
+</div>
+</section>
+<!-- EXTRA ENGINEERING CONSOLE BAR (Minimal status indicator) -->
+<footer class="mt-auto pt-4 border-t border-outline-variant/40 flex flex-col sm:flex-row items-center justify-between text-outline font-label-sm text-label-sm gap-2">
+<div class="flex items-center gap-3">
+<span class="inline-flex items-center gap-1.5 text-primary">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+<span>SYSTEM READY</span>
+</span>
+<span>•</span>
+<span>NODE v20.11.0</span>
+<span>•</span>
+<span>LLVM 17.0 COMPILER HOOKS CONNECTED</span>
+</div>
+<div class="flex items-center gap-4">
+<a class="hover:text-on-surface transition-colors" href="#">Privacy Policy</a>
+<a class="hover:text-on-surface transition-colors" href="#">Diagnostic Logs</a>
+<span>hunt:://debug v2.4</span>
+</div>
+</footer>
+</main>
+</body></html>

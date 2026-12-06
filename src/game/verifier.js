@@ -1,0 +1,430 @@
+// verifier.js — Token-based solution verifier for HUNT (C, C++, Java, Python)
+//
+// Why this exists: the original check compared the player's text against one canonical
+// solution after stripping '#...' and '//...' (which also deleted '#include' lines and
+// mangled string literals). Any harmless variation failed. This module instead:
+//   1. tokenizes source (strings/comments/preprocessor aware, whitespace-insensitive),
+//   2. diffs buggyCode -> correctCode into "fix hunks",
+//   3. accepts any submission that applies every hunk, removes the original defect,
+//      stays structurally valid, and still contains >= 90% of the reference program.
+// An exact token match with the reference (or any `altSolutions` entry) always passes.
+
+const MAX_SOURCE_CHARS = 64 * 1024;
+const MIN_RETENTION = 0.9;
+const CONTEXT_TOKENS = 2;
+
+const PY_BLOCK_KEYWORDS = new Set([
+  'if', 'elif', 'else', 'for', 'while', 'def', 'class', 'try', 'except', 'finally', 'with'
+]);
+
+const OPERATORS = [
+  '>>>=', '<<=', '>>=', '>>>', '...', '->*', '<=>',
+  '::', '->', '++', '--', '<<', '>>', '<=', '>=', '==', '!=', '&&', '||',
+  '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '**', '//', ':='
+];
+
+export function normalizeLang(language) {
+  const l = String(language || 'c').toLowerCase();
+  if (l === 'c++') return 'cpp';
+  return l;
+}
+
+/**
+ * Split source into comparable tokens.
+ * @returns {{ tokens: string[], errors: string[] }}
+ */
+export function tokenize(source, language) {
+  const lang = normalizeLang(language);
+  const isPy = lang === 'python';
+  const hasPreprocessor = lang === 'c' || lang === 'cpp';
+  const src = String(source || '').replace(/\r\n?/g, '\n');
+  const tokens = [];
+  const errors = [];
+  const n = src.length;
+  let i = 0;
+  let depth = 0; // bracket depth (python newline handling)
+  let atLineStart = true;
+
+  const pushNewline = () => {
+    if (!isPy || depth > 0) return;
+    if (tokens.length && tokens[tokens.length - 1] !== '\n') tokens.push('\n');
+  };
+
+  while (i < n) {
+    const ch = src[i];
+
+    if (ch === '\n') {
+      pushNewline();
+      atLineStart = true;
+      i++;
+      continue;
+    }
+
+    if (ch === ' ' || ch === '\t' || ch === '\f' || ch === '\v') {
+      if (atLineStart && isPy && depth === 0) {
+        let width = 0;
+        let j = i;
+        while (j < n && (src[j] === ' ' || src[j] === '\t')) {
+          width += src[j] === '\t' ? 4 : 1;
+          j++;
+        }
+        // Blank or comment-only lines carry no indentation meaning
+        if (j < n && src[j] !== '\n' && src[j] !== '#' && src[j] !== '\r') {
+          tokens.push('⇥' + width);
+        }
+        atLineStart = false;
+        i = j;
+        continue;
+      }
+      i++;
+      continue;
+    }
+
+    atLineStart = false;
+
+    // Python line continuation
+    if (isPy && ch === '\\' && src[i + 1] === '\n') { i += 2; continue; }
+
+    // Comments
+    if (isPy && ch === '#') {
+      while (i < n && src[i] !== '\n') i++;
+      continue;
+    }
+    if (!isPy && ch === '/' && src[i + 1] === '/') {
+      while (i < n && src[i] !== '\n') i++;
+      continue;
+    }
+    if (!isPy && ch === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2);
+      if (end === -1) { errors.push('Unterminated block comment'); i = n; } else { i = end + 2; }
+      continue;
+    }
+
+    // Preprocessor directive (C / C++): the whole logical line is one token
+    if (hasPreprocessor && ch === '#' && (tokens.length === 0 || prevIsLineBreakContext(src, i))) {
+      let j = i;
+      let text = '';
+      while (j < n) {
+        if (src[j] === '\\' && src[j + 1] === '\n') { j += 2; text += ' '; continue; }
+        if (src[j] === '\n') break;
+        text += src[j];
+        j++;
+      }
+      text = text.replace(/\/\/.*$/, '').replace(/\/\*.*?\*\//g, ' ').replace(/\s+/g, ' ').trim();
+      tokens.push('#' + text.slice(1).trim());
+      i = j;
+      continue;
+    }
+
+    // String / char literals (python triple-quoted and java text blocks included)
+    if (ch === '"' || ch === "'") {
+      const triple = src.substr(i, 3);
+      if ((isPy || lang === 'java') && (triple === '"""' || (isPy && triple === "'''"))) {
+        const end = src.indexOf(triple, i + 3);
+        if (end === -1) { errors.push('Unterminated triple-quoted string'); tokens.push(triple + src.slice(i + 3)); i = n; }
+        else { tokens.push(src.slice(i, end + 3)); i = end + 3; }
+        continue;
+      }
+      let j = i + 1;
+      let closed = false;
+      while (j < n && src[j] !== '\n') {
+        if (src[j] === '\\') { j += 2; continue; }
+        if (src[j] === ch) { closed = true; j++; break; }
+        j++;
+      }
+      if (!closed) {
+        errors.push('Unterminated string literal');
+        tokens.push(src.slice(i, Math.min(j, n)));
+      } else {
+        let lit = src.slice(i, j);
+        // In Python 'x' and "x" are identical
+        if (isPy && ch === "'" && !lit.slice(1, -1).includes('"')) lit = '"' + lit.slice(1, -1) + '"';
+        tokens.push(lit);
+      }
+      i = Math.min(j, n);
+      continue;
+    }
+
+    // Identifiers / keywords
+    if (/[A-Za-z_$]/.test(ch)) {
+      let j = i + 1;
+      while (j < n && /[\w$]/.test(src[j])) j++;
+      tokens.push(src.slice(i, j));
+      i = j;
+      continue;
+    }
+
+    // Numbers
+    if (/[0-9]/.test(ch) || (ch === '.' && /[0-9]/.test(src[i + 1] || ''))) {
+      let j = i + 1;
+      while (j < n && /[0-9A-Za-z_.]/.test(src[j])) {
+        if ((src[j] === 'e' || src[j] === 'E') && (src[j + 1] === '+' || src[j + 1] === '-')) j++;
+        j++;
+      }
+      tokens.push(src.slice(i, j));
+      i = j;
+      continue;
+    }
+
+    // Operators and punctuation
+    let matched = null;
+    for (const op of OPERATORS) {
+      if (src.startsWith(op, i)) { matched = op; break; }
+    }
+    const tok = matched || ch;
+    if (tok === '(' || tok === '[' || tok === '{') depth++;
+    if (tok === ')' || tok === ']' || tok === '}') depth = Math.max(0, depth - 1);
+    tokens.push(tok);
+    i += tok.length;
+  }
+
+  while (tokens.length && tokens[tokens.length - 1] === '\n') tokens.pop();
+  return { tokens, errors };
+}
+
+function prevIsLineBreakContext(src, idx) {
+  for (let k = idx - 1; k >= 0; k--) {
+    const c = src[k];
+    if (c === '\n') return true;
+    if (c !== ' ' && c !== '\t') return false;
+  }
+  return true;
+}
+
+/**
+ * Structural validity: balanced brackets, terminated strings, python block headers end in ':'
+ */
+export function checkStructure(tokens, errors, language) {
+  const problems = [...errors];
+  const stack = [];
+  const pairs = { ')': '(', ']': '[', '}': '{' };
+  for (const t of tokens) {
+    if (t === '(' || t === '[' || t === '{') stack.push(t);
+    else if (pairs[t]) {
+      if (stack.pop() !== pairs[t]) { problems.push(`Unmatched '${t}'`); break; }
+    }
+  }
+  if (stack.length) problems.push(`Unclosed '${stack[stack.length - 1]}'`);
+
+  if (normalizeLang(language) === 'python') {
+    let line = [];
+    const flush = () => {
+      const words = line.filter(t => !t.startsWith('⇥'));
+      if (words.length && PY_BLOCK_KEYWORDS.has(words[0])) {
+        const isOneLiner = words.length > 1 && words[words.length - 1] !== ':' && words.includes(':');
+        if (words[words.length - 1] !== ':' && !isOneLiner) {
+          problems.push(`Block header '${words[0]}' is missing its ':'`);
+        }
+      }
+      line = [];
+    };
+    for (const t of tokens) {
+      if (t === '\n') flush(); else line.push(t);
+    }
+    flush();
+  }
+  return problems;
+}
+
+/** Longest-common-subsequence alignment returning edit hunks (buggy -> correct). */
+function diffHunks(a, b) {
+  const n = a.length;
+  const m = b.length;
+  const w = m + 1;
+  const dp = new Uint32Array((n + 1) * w);
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      dp[i * w + j] = a[i] === b[j]
+        ? dp[(i + 1) * w + j + 1] + 1
+        : Math.max(dp[(i + 1) * w + j], dp[i * w + j + 1]);
+    }
+  }
+  const hunks = [];
+  let i = 0;
+  let j = 0;
+  let cur = null;
+  const close = () => { if (cur) { hunks.push(cur); cur = null; } };
+  while (i < n || j < m) {
+    if (i < n && j < m && a[i] === b[j]) { close(); i++; j++; continue; }
+    if (!cur) cur = { aStart: i, aEnd: i, bStart: j, bEnd: j };
+    if (j < m && (i === n || dp[i * w + j + 1] >= dp[(i + 1) * w + j])) { j++; cur.bEnd = j; }
+    else { i++; cur.aEnd = i; }
+  }
+  close();
+  return hunks;
+}
+
+function lcsLength(a, b) {
+  if (!a.length || !b.length) return 0;
+  let prev = new Uint32Array(b.length + 1);
+  let next = new Uint32Array(b.length + 1);
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], next[j - 1]);
+    }
+    [prev, next] = [next, prev];
+  }
+  return prev[b.length];
+}
+
+function containsSequence(haystack, needle) {
+  if (!needle.length) return true;
+  outer: for (let i = 0; i + needle.length <= haystack.length; i++) {
+    for (let k = 0; k < needle.length; k++) {
+      if (haystack[i + k] !== needle[k]) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+
+function sameTokens(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+const analysisCache = new WeakMap();
+
+function analyse(challenge) {
+  if (analysisCache.has(challenge)) return analysisCache.get(challenge);
+  const lang = challenge.language;
+  const buggy = tokenize(challenge.buggyCode || challenge.initialCode || '', lang).tokens;
+  const correct = tokenize(challenge.correctCode || '', lang).tokens;
+  const alts = (challenge.altSolutions || []).map(s => tokenize(s, lang).tokens);
+  const hunks = diffHunks(buggy, correct).map(h => {
+    const left = buggy.slice(Math.max(0, h.aStart - CONTEXT_TOKENS), h.aStart);
+    const right = buggy.slice(h.aEnd, h.aEnd + CONTEXT_TOKENS);
+    const fixSeq = [...left, ...correct.slice(h.bStart, h.bEnd), ...right];
+    const bugSeq = [...left, ...buggy.slice(h.aStart, h.aEnd), ...right];
+    const bugIsLegitimateElsewhere = containsSequence(correct, bugSeq);
+    return { fixSeq, bugSeq, checkBug: !sameTokens(fixSeq, bugSeq) && !bugIsLegitimateElsewhere };
+  });
+  const result = { buggy, correct, alts, hunks };
+  analysisCache.set(challenge, result);
+  return result;
+}
+
+/** Normalise program output for predict-the-output questions. */
+export function normalizeOutput(text) {
+  return String(text == null ? '' : text)
+    .replace(/\r\n?/g, '\n')
+    .trim()
+    .replace(/^(["'`])([\s\S]*)\1$/, '$2')
+    .replace(/\s*([,\[\]\(\)\{\}:])\s*/g, '$1')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+/**
+ * Verify a submission. Never throws.
+ * @returns {{ passed: boolean, checks: {id:string,label:string,passed:boolean,detail:string}[], summary: string }}
+ */
+export function verifySubmission(challenge, answer) {
+  try {
+    if (!challenge) return fail('No active challenge.');
+    if (challenge.mode === 'predict-output') return verifyOutput(challenge, answer);
+    return verifyCode(challenge, answer);
+  } catch (err) {
+    console.error('[HUNT Verifier]:', err);
+    return fail('The verifier hit an unexpected error. Please try again.');
+  }
+}
+
+function fail(message) {
+  return {
+    passed: false,
+    summary: message,
+    checks: [
+      { id: 'structure', label: 'Structural integrity', passed: false, detail: message },
+      { id: 'fix', label: 'Defect corrected', passed: false, detail: 'Not evaluated.' },
+      { id: 'regression', label: 'No leftover bug pattern', passed: false, detail: 'Not evaluated.' }
+    ]
+  };
+}
+
+function verifyOutput(challenge, answer) {
+  const given = normalizeOutput(answer);
+  const expected = normalizeOutput(challenge.expectedOutput);
+  const passed = given.length > 0 && given === expected;
+  return {
+    passed,
+    summary: passed ? 'Output matches.' : (given ? 'Output does not match the expected result.' : 'Type the output you expect first.'),
+    checks: [
+      { id: 'structure', label: 'Answer provided', passed: given.length > 0, detail: given ? 'Answer received.' : 'The answer box is empty.' },
+      { id: 'fix', label: 'Output matches expected stdout', passed, detail: passed ? 'Exact match.' : 'Trace the code line by line again.' },
+      { id: 'regression', label: 'Whitespace & case tolerant compare', passed, detail: passed ? 'Verified.' : 'Check each value.' }
+    ]
+  };
+}
+
+export function verifyCode(challenge, userCode) {
+  if (typeof userCode !== 'string' || !userCode.trim()) return fail('The editor is empty.');
+  if (userCode.length > MAX_SOURCE_CHARS) return fail('Source exceeds the 64 KB sandbox limit.');
+
+  const { correct, alts, hunks } = analyse(challenge);
+  const { tokens, errors } = tokenize(userCode, challenge.language);
+  const problems = checkStructure(tokens, errors, challenge.language);
+  const structureOk = problems.length === 0;
+
+  const exact = sameTokens(tokens, correct) || alts.some(a => sameTokens(tokens, a));
+  if (exact) {
+    return {
+      passed: true,
+      summary: 'All verification checks passed.',
+      checks: [
+        { id: 'structure', label: 'Structural integrity', passed: true, detail: 'Brackets, quotes and blocks are balanced.' },
+        { id: 'fix', label: 'Defect corrected', passed: true, detail: 'Matches the reference fix.' },
+        { id: 'regression', label: 'No leftover bug pattern', passed: true, detail: 'Original defect removed.' }
+      ]
+    };
+  }
+
+  const missing = hunks.filter(h => !containsSequence(tokens, h.fixSeq));
+  const fixOk = missing.length === 0;
+  const leftover = hunks.filter(h => h.checkBug && containsSequence(tokens, h.bugSeq));
+  const regressionOk = leftover.length === 0;
+  const retention = correct.length ? lcsLength(tokens, correct) / correct.length : 1;
+  const retentionOk = retention >= MIN_RETENTION;
+
+  const passed = structureOk && fixOk && regressionOk && retentionOk;
+  let summary = 'All verification checks passed.';
+  if (!structureOk) summary = problems[0];
+  else if (!fixOk) summary = 'The defect is not fixed yet.';
+  else if (!regressionOk) summary = 'The original buggy code is still present.';
+  else if (!retentionOk) summary = 'Too much of the original program was removed or rewritten.';
+
+  return {
+    passed,
+    summary,
+    checks: [
+      {
+        id: 'structure', label: 'Structural integrity', passed: structureOk,
+        detail: structureOk ? 'Brackets, quotes and blocks are balanced.' : problems[0]
+      },
+      {
+        id: 'fix', label: 'Defect corrected', passed: fixOk && retentionOk,
+        detail: fixOk
+          ? (retentionOk ? 'Required correction found.' : 'Fix found, but too much code was removed.')
+          : `${missing.length} required correction${missing.length > 1 ? 's' : ''} still missing.`
+      },
+      {
+        id: 'regression', label: 'No leftover bug pattern', passed: regressionOk,
+        detail: regressionOk ? 'Original defect removed.' : 'The original faulty code is still there.'
+      }
+    ]
+  };
+}
+
+/** Convenience boolean used by legacy callers. */
+export function isSolutionCorrect(challenge, userCode) {
+  return verifySubmission(challenge, userCode).passed;
+}
+
+/** Exposed for tests / tooling. */
+export function describeFixHunks(challenge) {
+  return analyse(challenge).hunks.map(h => ({
+    fix: h.fixSeq.join(' '),
+    bug: h.bugSeq.join(' ')
+  }));
+}

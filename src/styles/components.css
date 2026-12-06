@@ -1,0 +1,428 @@
+/* 
+ * COMPONENTS.CSS - Complex UI Components for HUNT
+ */
+
+/* 1. Level/XP Display */
+.level-display {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.xp-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.level-number {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: var(--accent-xp);
+  text-shadow: 0 0 10px rgba(255, 185, 95, 0.3);
+}
+
+.rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: var(--gradient-secondary);
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-full);
+  font-size: 0.8rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  color: #001e2c;
+  box-shadow: var(--shadow-sm);
+}
+
+/* 2. Life Hearts */
+.hearts-display {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.heart {
+  width: 24px;
+  height: 24px;
+  fill: var(--accent-danger);
+  filter: drop-shadow(0 0 6px rgba(255, 180, 171, 0.4));
+  transition: all var(--transition-normal);
+}
+
+.heart-lost {
+  fill: var(--bg-tertiary);
+  filter: none;
+}
+
+/* 3. Streak Display */
+.streak-display {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(255, 185, 95, 0.1);
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(255, 185, 95, 0.3);
+}
+
+.streak-fire {
+  font-size: 1.2rem;
+  animation: pulse 2s infinite;
+}
+
+.streak-count {
+  font-family: var(--font-display);
+  font-weight: bold;
+  color: var(--accent-warning);
+}
+
+/* 4. Coin Display */
+.coin-display {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-family: var(--font-display);
+  font-weight: bold;
+  color: var(--accent-coin);
+}
+
+.coin-icon {
+  width: 20px;
+  height: 20px;
+  background: var(--accent-coin);
+  border-radius: 50%;
+  display: inline-block;
+  box-shadow: 0 0 10px rgba(255, 185, 95, 0.4);
+}
+
+/* 5. Achievement Card */
+.achievement-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: var(--bg-card);
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  transition: all var(--transition-normal);
+}
+
+.achievement-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  background: var(--bg-tertiary);
+}
+
+.achievement-locked {
+  opacity: 0.5;
+  filter: grayscale(100%);
+}
+
+.achievement-unlocked {
+  border-color: var(--accent-primary);
+  box-shadow: var(--glow-primary);
+}
+.achievement-unlocked .achievement-icon {
+  background: var(--accent-primary);
+  color: var(--bg-primary);
+}
+
+/* 6. Timer */
+.timer-display {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: bold;
+  color: var(--text-primary);
+  text-align: center;
+  padding: 0.5rem 1rem;
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+}
+
+.timer-warning {
+  color: var(--accent-danger);
+  border-color: var(--accent-danger);
+  animation: pulse 1s infinite;
+}
+
+/* 7. Difficulty Stars */
+.difficulty-display {
+  display: flex;
+  gap: 0.1rem;
+}
+
+.star {
+  color: var(--accent-warning);
+  font-size: 1.2rem;
+}
+.star-empty {
+  color: var(--bg-tertiary);
+}
+
+/* 8. Zone Card */
+.zone-card {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 2px solid var(--border-color);
+  cursor: pointer;
+  transition: transform var(--transition-normal);
+}
+
+.zone-card:hover {
+  transform: translateY(-5px);
+}
+
+.zone-locked {
+  filter: grayscale(100%);
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.zone-locked::after {
+  content: '🔒 Locked';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(0,0,0,0.8);
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-display);
+  font-weight: bold;
+}
+
+.zone-unlocked {
+  border-color: var(--accent-primary);
+}
+
+.zone-progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  background: var(--accent-primary);
+}
+
+/* 9. Mission Card */
+.mission-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem;
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+}
+
+.mission-status {
+  margin-top: auto;
+  padding-top: 1rem;
+  font-size: 0.875rem;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.mission-status.complete { color: var(--accent-success); }
+.mission-status.locked { color: var(--text-muted); }
+.mission-status.available { color: var(--accent-primary); }
+
+/* 10. Code Editor */
+.code-editor {
+  background: var(--bg-code);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  overflow: hidden;
+  font-family: var(--font-code);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.code-line {
+  display: flex;
+}
+
+.code-line:hover {
+  background: rgba(255,255,255,0.05);
+}
+
+.line-number {
+  padding: 0 1rem;
+  color: var(--text-muted);
+  border-right: 1px solid var(--border-color);
+  user-select: none;
+  min-width: 3rem;
+  text-align: right;
+}
+
+.code-content {
+  padding: 0 1rem;
+  white-space: pre;
+  color: #a9b7c6;
+}
+
+.code-highlight {
+  background: rgba(255, 185, 95, 0.15);
+}
+
+/* 11. Result Animations */
+.result-star {
+  font-size: 3rem;
+  color: var(--accent-warning);
+  animation: scaleIn 0.5s var(--transition-bounce) forwards;
+  opacity: 0;
+}
+
+.result-xp-popup {
+  position: absolute;
+  color: var(--accent-xp);
+  font-family: var(--font-display);
+  font-weight: bold;
+  font-size: 1.5rem;
+  animation: slideUp 1s ease forwards, fadeOut 1s ease forwards;
+}
+
+@keyframes fadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* 12. Tooltip */
+.tooltip-container {
+  position: relative;
+  display: inline-block;
+}
+
+.tooltip {
+  visibility: hidden;
+  background-color: var(--bg-tertiary);
+  color: #fff;
+  text-align: center;
+  border-radius: var(--radius-sm);
+  padding: 0.5rem;
+  position: absolute;
+  z-index: var(--z-tooltip);
+  bottom: 125%;
+  left: 50%;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 0.3s;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border-color);
+}
+
+.tooltip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -5px;
+  border-width: 5px;
+  border-style: solid;
+  border-color: var(--bg-tertiary) transparent transparent transparent;
+}
+
+.tooltip-container:hover .tooltip {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* 13. Avatar */
+.avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--bg-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  border: 2px solid var(--border-color);
+  object-fit: cover;
+}
+
+.avatar-sm { width: 32px; height: 32px; font-size: 1rem; }
+.avatar-lg { width: 96px; height: 96px; font-size: 3rem; }
+
+.avatar-ring {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 12px rgba(78, 222, 163, 0.3);
+}
+
+/* 14. Tabs */
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 1rem;
+}
+
+.tab {
+  padding: 0.75rem 1.5rem;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-family: var(--font-display);
+  font-weight: bold;
+  cursor: pointer;
+  position: relative;
+  transition: color var(--transition-fast);
+}
+
+.tab:hover {
+  color: var(--text-primary);
+}
+
+.tab.active {
+  color: var(--accent-primary);
+}
+
+.tab.active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--accent-primary);
+  box-shadow: var(--glow-primary);
+}
+
+.tab-content {
+  display: none;
+}
+.tab-content.active {
+  display: block;
+  animation: fadeIn 0.3s ease;
+}
+
+/* 15. Empty State */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.empty-state i {
+  font-size: 4rem;
+  margin-bottom: 1rem;
+  opacity: 0.5;
+}
+
+.empty-state p {
+  font-size: 1.1rem;
+  max-width: 400px;
+}
