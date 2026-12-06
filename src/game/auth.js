@@ -186,23 +186,30 @@ export function renderLoginModal() {
  * @param {Function} onSuccess — callback after successful login: onSuccess(username, isNewAccount)
  */
 export function initLoginModal(onSuccess) {
-  const form = document.getElementById('login-form');
-  const errorBox = document.getElementById('login-error');
-  const submitBtn = document.getElementById('login-btn');
-  const btnIcon = document.getElementById('login-btn-icon');
-  const btnText = document.getElementById('login-btn-text');
-  const title = document.getElementById('auth-modal-title');
-  const subtitle = document.getElementById('auth-modal-subtitle');
-  const tabSignin = document.getElementById('tab-signin');
-  const tabRegister = document.getElementById('tab-register');
-  const toggleLink = document.getElementById('auth-toggle-link');
-  const togglePrompt = document.getElementById('auth-toggle-prompt');
+  // Work on the modal that was just added (the newest overlay) and never bind the same one twice:
+  // duplicate listeners would make the eye toggle flip twice per click, i.e. appear to do nothing.
+  const overlays = document.querySelectorAll('.login-overlay');
+  const root = overlays[overlays.length - 1];
+  if (!root || root.dataset.huntBound === '1') return;
+  root.dataset.huntBound = '1';
+  const byId = id => root.querySelector('#' + id);
+  const form = byId('login-form');
+  const errorBox = byId('login-error');
+  const submitBtn = byId('login-btn');
+  const btnIcon = byId('login-btn-icon');
+  const btnText = byId('login-btn-text');
+  const title = byId('auth-modal-title');
+  const subtitle = byId('auth-modal-subtitle');
+  const tabSignin = byId('tab-signin');
+  const tabRegister = byId('tab-register');
+  const toggleLink = byId('auth-toggle-link');
+  const togglePrompt = byId('auth-toggle-prompt');
 
   let isRegisterMode = false;
 
   // Show / hide password (one button serves both the Sign In and Create Account tabs)
-  const passwordInput = document.getElementById('login-password');
-  const eyeBtn = document.getElementById('login-password-toggle');
+  const passwordInput = byId('login-password');
+  const eyeBtn = byId('login-password-toggle');
 
   function setPasswordVisible(visible) {
     if (!passwordInput || !eyeBtn) return;
@@ -261,7 +268,7 @@ export function initLoginModal(onSuccess) {
   }
 
   function reattachToggle() {
-    const link = document.getElementById('auth-toggle-link');
+    const link = byId('auth-toggle-link');
     if (link) {
       link.addEventListener('click', (e) => {
         e.preventDefault();
@@ -278,8 +285,8 @@ export function initLoginModal(onSuccess) {
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const usernameInput = document.getElementById('login-username');
-    const passwordInput = document.getElementById('login-password');
+    const usernameInput = byId('login-username');
+    const passwordInput = byId('login-password');
     const username = usernameInput ? usernameInput.value : '';
     const password = passwordInput ? passwordInput.value : '';
 
@@ -293,7 +300,7 @@ export function initLoginModal(onSuccess) {
 
       if (result.success) {
         if (errorBox) errorBox.style.display = 'none';
-        const overlay = document.getElementById('login-overlay');
+        const overlay = root;
         if (overlay) {
           overlay.style.opacity = '0';
           overlay.style.pointerEvents = 'none';
@@ -309,7 +316,7 @@ export function initLoginModal(onSuccess) {
           errorBox.textContent = result.message;
           errorBox.style.display = 'block';
         }
-        const modal = document.querySelector('.login-modal');
+        const modal = root.querySelector('.login-modal');
         if (modal) {
           modal.classList.add('shake');
           setTimeout(() => modal.classList.remove('shake'), 500);

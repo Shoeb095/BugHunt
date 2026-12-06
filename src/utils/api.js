@@ -3,7 +3,7 @@
 // - every request has a timeout so a dead server can never freeze the UI
 // - progress saves are serialized + debounced so out-of-order writes cannot clobber newer state
 const TOKEN_KEY = 'hunt_session_token';
-const REQUEST_TIMEOUT_MS = 12000;
+const REQUEST_TIMEOUT_MS = 28000; // just under the function's 30 s limit, so a slow cold start still completes
 const SAVE_DEBOUNCE_MS = 350;
 
 export const SESSION_EXPIRED_EVENT = 'hunt:session-expired';

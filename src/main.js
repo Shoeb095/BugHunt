@@ -220,6 +220,7 @@ function isProtectedRoute(hash) {
 
 function showLoginModal() {
   const app = document.getElementById('app');
+  document.querySelectorAll('.login-overlay').forEach(el => el.remove()); // never stack two modals
   // Append login modal overlay
   const modalContainer = document.createElement('div');
   modalContainer.innerHTML = renderLoginModal();

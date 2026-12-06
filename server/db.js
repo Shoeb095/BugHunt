@@ -125,7 +125,10 @@ function createSqliteDriver(raw) {
 async function openDriver() {
   if (isTurso) {
     const { createClient } = await import('@libsql/client');
-    return createLibsqlDriver(createClient({ url: tursoUrl, authToken: tursoToken }));
+    // https:// = stateless HTTP requests. libsql:// would open a WebSocket, which serverless instances
+    // can leave half-dead between invocations (requests then hang until they time out).
+    const httpUrl = tursoUrl.replace(/^libsql:/i, 'https:');
+    return createLibsqlDriver(createClient({ url: httpUrl, authToken: tursoToken }));
   }
 
   if (onVercel && !explicitPath) {

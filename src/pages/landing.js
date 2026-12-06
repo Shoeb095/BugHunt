@@ -726,6 +726,7 @@ export function init(params) {
       return;
     }
     const app = document.getElementById('app');
+    document.querySelectorAll('.login-overlay').forEach(el => el.remove()); // never stack two modals
     const container = document.createElement('div');
     container.innerHTML = renderLoginModal();
     app.appendChild(container.firstElementChild);
