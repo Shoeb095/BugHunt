@@ -1,0 +1,109 @@
+import { extraChallengeIdsByZone } from './challenges-extra.js';
+
+export const zones = [
+  {
+    id: 'bug-village',
+    name: 'Bug Village',
+    description: 'A peaceful village plagued by simple bugs. Perfect training grounds for new hunters.',
+    icon: '🏘️',
+    color: '#4edea3',
+    requiredLevel: 1,
+    challenges: ['beginner-001', 'beginner-002', 'beginner-003', 'beginner-004', 'beginner-005', 'beginner-006', 'beginner-007', 'beginner-008', 'beginner-009', 'beginner-010', 'beginner-011', 'beginner-012', 'beginner-013', 'beginner-014', 'beginner-015', 'cpp-001', 'java-001', 'predict-001', 'predict-002', 'predict-008', 'beginner-boss'],
+    bossChallenge: 'beginner-boss',
+    position: { x: 15, y: 70 }
+  },
+  {
+    id: 'logic-forest',
+    name: 'Logic Forest',
+    description: 'A dense forest where logic easily gets twisted. Watch your step!',
+    icon: '🌲',
+    color: '#7bd0ff',
+    requiredLevel: 3,
+    challenges: ['intermediate-001', 'intermediate-002', 'intermediate-003', 'intermediate-004', 'intermediate-005', 'intermediate-006', 'intermediate-007', 'intermediate-008', 'intermediate-009', 'intermediate-010', 'intermediate-011', 'intermediate-012', 'intermediate-013', 'intermediate-014', 'intermediate-015', 'cpp-002', 'java-002', 'predict-003', 'predict-004', 'predict-005', 'predict-007', 'intermediate-boss'],
+    bossChallenge: 'intermediate-boss',
+    position: { x: 35, y: 50 }
+  },
+  {
+    id: 'runtime-factory',
+    name: 'Runtime Factory',
+    description: 'An industrial area prone to mechanical failures and runtime exceptions.',
+    icon: '🏭',
+    color: '#ffb95f',
+    requiredLevel: 5,
+    challenges: ['advanced-001', 'advanced-002', 'advanced-003', 'advanced-004', 'advanced-005', 'advanced-006', 'advanced-007', 'advanced-008', 'advanced-009', 'advanced-010', 'cpp-003', 'java-003', 'predict-006', 'predict-009', 'advanced-boss'],
+    bossChallenge: 'advanced-boss',
+    position: { x: 60, y: 30 }
+  },
+  {
+    id: 'memory-graveyard',
+    name: 'Memory Graveyard',
+    description: 'A spooky site filled with lost pointers and forgotten data structures.',
+    icon: '🪦',
+    color: '#c4e7ff',
+    requiredLevel: 8,
+    challenges: ['dsa-001', 'dsa-002', 'dsa-003', 'dsa-004', 'dsa-005', 'dsa-006', 'dsa-007', 'dsa-008', 'dsa-009', 'dsa-010', 'cpp-004', 'java-004', 'dsa-boss'],
+    bossChallenge: 'dsa-boss',
+    position: { x: 80, y: 45 }
+  },
+  {
+    id: 'algorithm-arena',
+    name: 'Algorithm Arena',
+    description: 'A coliseum for testing the might of complex algorithms.',
+    icon: '⚔️',
+    color: '#ffb4ab',
+    requiredLevel: 12,
+    challenges: ['algo-001', 'algo-002', 'algo-003', 'algo-004', 'algo-005', 'algo-006', 'algo-007', 'cpp-005', 'java-005', 'predict-010'],
+    bossChallenge: 'algo-006',
+    position: { x: 75, y: 75 }
+  },
+  {
+    id: 'kernel-fortress',
+    name: 'Kernel Fortress',
+    description: 'The core of the system. Extremely hostile OS environment.',
+    icon: '🏰',
+    color: '#ffddb8',
+    requiredLevel: 16,
+    challenges: ['kernel-001', 'kernel-002', 'kernel-003', 'kernel-004', 'kernel-005', 'kernel-006', 'kernel-007', 'cpp-006', 'java-006'],
+    bossChallenge: 'kernel-006',
+    position: { x: 45, y: 85 }
+  }
+];
+
+// Add the extra missions to each zone: before the boss when the boss closes the list, otherwise at the end.
+for (const zone of zones) {
+  const extra = (extraChallengeIdsByZone[zone.id] || []).filter(id => !zone.challenges.includes(id));
+  if (!extra.length) continue;
+  const bossIndex = zone.challenges.lastIndexOf(zone.bossChallenge);
+  if (bossIndex === zone.challenges.length - 1) zone.challenges.splice(bossIndex, 0, ...extra);
+  else zone.challenges.push(...extra);
+}
+
+export function getZones() {
+  return zones;
+}
+
+export function getZoneById(id) {
+  return zones.find(z => z.id === id);
+}
+
+export function isZoneUnlocked(zoneId, playerLevel) {
+  const zone = getZoneById(zoneId);
+  return zone ? playerLevel >= zone.requiredLevel : false;
+}
+
+export function getZoneProgress(zoneId, completedMissions) {
+  const zone = getZoneById(zoneId);
+  if (!zone) return { completed: 0, total: 0, percentage: 0 };
+  
+  let completed = 0;
+  for (const challenge of zone.challenges) {
+    if (completedMissions.includes(challenge)) {
+      completed++;
+    }
+  }
+  return {
+    completed,
+    total: zone.challenges.length,
+    percentage: zone.challenges.length > 0 ? (completed / zone.challenges.length) * 100 : 0
+  };
+}

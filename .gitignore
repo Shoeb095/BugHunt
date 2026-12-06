@@ -14,7 +14,7 @@ dist/
 *.db-wal
 *.db-shm
 *.db-journal
-data/
+/data/
 
 # Vercel
 .vercel/
