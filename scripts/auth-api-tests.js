@@ -387,7 +387,7 @@ test('admin: Shoeb_095 lists full usernames, creates, disables and deletes users
   assert(!names.some(n => n.includes('*')), 'no masked names in the admin list');
   const row = list.json.users.find(u => u.username === 'Alice_99');
   for (const k of ['id', 'username', 'xp', 'solved_count', 'level', 'is_disabled', 'created_at', 'last_login']) assert(k in row, `field ${k}`);
-  assert(list.json.login_logs.length > 0 && list.json.login_logs.length <= 50, 'at most 50 recent log rows');
+  assert(list.json.login_logs.length > 0 && list.json.login_logs.length <= 200, 'at most the 200 retained log rows');
   assert(!/password|salt|hash|token/i.test(JSON.stringify(list.json)), 'no credentials in the admin payload');
 
   // create
@@ -463,6 +463,68 @@ test('login logs record logins and sign-ups with the browser, newest 200 only', 
   assert.strictEqual(count.n, 200);
   const newest = await db.prepare('SELECT username FROM login_logs ORDER BY id DESC LIMIT 1').get();
   assert.strictEqual(newest.username, 'Log_Subject', 'the newest event is the one kept');
+});
+
+test('admin: DELETE /api/admin/login-logs is admin-only, needs a valid range, and removes only rows inside it', async () => {
+  resetRateLimits();
+  const intruder = await registerAs('Log_Intruder');
+  const admin = await adminSession();
+  const at = async (iso, username) => {
+    await db.prepare("INSERT INTO login_logs (user_id, username, event_type, user_agent, created_at) VALUES ('fx', ?, 'login', '', ?)").run(username, iso);
+  };
+  const present = async username => (await db.prepare('SELECT COUNT(*) AS n FROM login_logs WHERE username = ?').get(username)).n;
+  const names = ['fx_before', 'fx_start', 'fx_mid', 'fx_end', 'fx_after'];
+  await at('2020-11-30T23:59:59.999Z', 'fx_before');
+  await at('2020-12-01T00:00:00.000Z', 'fx_start');
+  await at('2020-12-03T12:00:00.000Z', 'fx_mid');
+  await at('2020-12-05T23:59:59.000Z', 'fx_end');
+  await at('2020-12-06T00:00:00.000Z', 'fx_after');
+  const range = { fromDate: '2020-12-01', toDate: '2020-12-05' };
+
+  // not allowed: anonymous 401, any other account 403, and nothing is deleted
+  assert.strictEqual((await call('DELETE', '/api/admin/login-logs', range)).status, 401);
+  assert.strictEqual((await call('DELETE', '/api/admin/login-logs', range, intruder.token)).status, 403);
+  for (const n of names) assert.strictEqual(await present(n), 1, `${n} survives a non-admin attempt`);
+
+  // invalid bounds: 400 and nothing is deleted
+  const bad = [
+    {}, { fromDate: '2020-12-01' }, { toDate: '2020-12-05' },
+    { fromDate: '12/01/2020', toDate: '2020-12-05' }, { fromDate: '2020-12-01', toDate: '2020-12-5' },
+    { fromDate: '2020-02-31', toDate: '2020-12-05' }, { fromDate: '2020-12-05', toDate: '2020-12-01' },
+    { fromDate: 20201201, toDate: 20201205 }, { fromDate: "2020-12-01' OR 1=1 --", toDate: '2020-12-05' },
+    { ...range, tzOffset: 'abc' }, { ...range, tzOffset: 99999 }, { ...range, tzOffset: 1.5 }
+  ];
+  for (const body of bad) {
+    const r = await call('DELETE', '/api/admin/login-logs', body, admin.token);
+    assert.strictEqual(r.status, 400, `rejects ${JSON.stringify(body)}`);
+  }
+  for (const n of names) assert.strictEqual(await present(n), 1, `${n} survives invalid requests`);
+
+  // the inclusive range removes start, middle and the last second of the end day; outside rows stay
+  const ok = await call('DELETE', '/api/admin/login-logs', range, admin.token);
+  assert.strictEqual(ok.status, 200, JSON.stringify(ok.json));
+  assert.strictEqual(ok.json.deleted, 3);
+  assert.deepStrictEqual(await Promise.all(names.map(present)), [1, 0, 0, 0, 1]);
+
+  // repeating it, or a range with nothing in it, deletes nothing and is not an error
+  const again = await call('DELETE', '/api/admin/login-logs', range, admin.token);
+  assert.strictEqual(again.status, 200);
+  assert.strictEqual(again.json.deleted, 0);
+  assert.strictEqual(await present('fx_before'), 1);
+  assert.strictEqual(await present('fx_after'), 1);
+
+  // a single day, expressed in the administrator's own time zone (IST: tzOffset -330)
+  await at('2020-12-10T10:00:00.000Z', 'tz_in');     // 15:30 on Dec 10 in IST
+  await at('2020-12-10T20:00:00.000Z', 'tz_out');    // 01:30 on Dec 11 in IST
+  await at('2020-12-09T18:00:00.000Z', 'tz_early');  // 23:30 on Dec 9 in IST
+  const tz = await call('DELETE', '/api/admin/login-logs', { fromDate: '2020-12-10', toDate: '2020-12-10', tzOffset: -330 }, admin.token);
+  assert.strictEqual(tz.json.deleted, 1, JSON.stringify(tz.json));
+  assert.deepStrictEqual([await present('tz_in'), await present('tz_out'), await present('tz_early')], [0, 1, 1]);
+
+  // the administrator's own fresh login rows (dated today) are not touched by an old range
+  const mine = await db.prepare('SELECT COUNT(*) AS n FROM login_logs WHERE username = ?').get('Shoeb_095');
+  assert(mine.n > 0, 'recent admin logins are still there');
+  await db.prepare("DELETE FROM login_logs WHERE user_id = 'fx'").run();
 });
 
 // ---------------------------------------------------------------------------------------------------------

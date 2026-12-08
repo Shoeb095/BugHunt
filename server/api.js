@@ -200,8 +200,40 @@ function refuseUsernameChange(body, res) {
 // ---------------------------------------------------------------------------------------------------------
 const ADMIN_USERNAME = 'shoeb_095';
 const LOGIN_LOG_KEEP = 200;
-const ADMIN_LOG_LIMIT = 50;
+const ADMIN_LOG_LIMIT = LOGIN_LOG_KEEP; // the whole retained history, so the date filter sees every row
 const isAdminUsername = name => String(name || '').toLowerCase() === ADMIN_USERNAME;
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+function isRealDate(s) {
+  if (typeof s !== 'string' || !DATE_ONLY.test(s)) return false;
+  const d = new Date(`${s}T00:00:00.000Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s; // rejects 2026-02-31 and the like
+}
+
+/**
+ * Turn an inclusive day range into ISO bounds that match the stored created_at strings (UTC ISO).
+ * By default the days are UTC days. The admin page also sends its browser's `tzOffset`
+ * (minutes, as Date.getTimezoneOffset() returns it) so "Dec 1 to Dec 5" means the admin's own calendar days.
+ * Returns { error } or { fromDate, toDate, fromIso, toIso }.
+ */
+function logRangeBounds(fromDate, toDate, tzOffset) {
+  if (!isRealDate(fromDate) || !isRealDate(toDate)) {
+    return { error: 'Both fromDate and toDate are required, as valid YYYY-MM-DD dates.' };
+  }
+  if (fromDate > toDate) return { error: 'fromDate must not be after toDate.' };
+  let offset = 0;
+  if (tzOffset !== undefined && tzOffset !== null && tzOffset !== '') {
+    offset = Number(tzOffset);
+    if (!Number.isInteger(offset) || offset < -840 || offset > 840) return { error: 'tzOffset must be a whole number of minutes between -840 and 840.' };
+  }
+  const shift = offset * 60 * 1000;
+  return {
+    fromDate,
+    toDate,
+    fromIso: new Date(Date.parse(`${fromDate}T00:00:00.000Z`) + shift).toISOString(),
+    toIso: new Date(Date.parse(`${toDate}T23:59:59.999Z`) + shift).toISOString()
+  };
+}
 
 async function requireAdmin(req, res) {
   const sessionUser = await requireSession(req, res); // 401 without a valid session
@@ -734,6 +766,36 @@ export async function handleApiRoute(req, res) {
           success: true,
           users: rows.map(adminUserView),
           login_logs: logs
+        });
+        return true;
+      }
+
+      // Selective clean-up of the login history: only rows whose created_at falls inside the inclusive
+      // [fromDate 00:00:00, toDate 23:59:59.999] range are removed; everything else is left alone.
+      if (pathname === '/api/admin/login-logs' && req.method === 'DELETE') {
+        let body = {};
+        try { body = await parseJsonBody(req); } catch { /* the dates may come in the query string instead */ }
+        const range = logRangeBounds(
+          body.fromDate ?? url.searchParams.get('fromDate'),
+          body.toDate ?? url.searchParams.get('toDate'),
+          body.tzOffset ?? url.searchParams.get('tzOffset')
+        );
+        if (range.error) {
+          sendJson(res, 400, { success: false, message: range.error });
+          return true;
+        }
+        const found = await db.prepare('SELECT COUNT(*) AS n FROM login_logs WHERE created_at >= ? AND created_at <= ?')
+          .get(range.fromIso, range.toIso);
+        const deleted = Number(found && found.n) || 0;
+        if (deleted > 0) {
+          await db.prepare('DELETE FROM login_logs WHERE created_at >= ? AND created_at <= ?').run(range.fromIso, range.toIso);
+        }
+        sendJson(res, 200, {
+          success: true,
+          deleted,
+          message: deleted
+            ? `Deleted ${deleted} login/sign-up log${deleted === 1 ? '' : 's'} from ${range.fromDate} to ${range.toDate}.`
+            : `No login/sign-up logs found from ${range.fromDate} to ${range.toDate}.`
         });
         return true;
       }

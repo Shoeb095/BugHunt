@@ -4,12 +4,12 @@
 // (valid session AND the canonical username), so hiding the link here is convenience, not security.
 import { isAdminUser } from '../game/auth.js';
 import { navigate } from '../router.js';
-import { apiAdminUsers, apiAdminCreateUser, apiAdminToggleUser, apiAdminDeleteUser } from '../utils/api.js';
+import { apiAdminUsers, apiAdminCreateUser, apiAdminToggleUser, apiAdminDeleteUser, apiAdminDeleteLoginLogs } from '../utils/api.js';
 import { escapeHtml, formatNumber, showToast } from '../utils/helpers.js';
 
 const ADMIN_NAME = 'shoeb_095';
 
-let state = null; // { users, logs, query, loading, error }
+let state = null; // { users, logs, query, loading, error, from, to }
 let abort = null;
 
 /** "Chrome on Windows"-style summary of a User-Agent string (best effort, display only). */
@@ -63,9 +63,36 @@ function usersRowsHtml() {
   }).join('');
 }
 
+/** yyyy-mm-dd of an instant in the administrator's own time zone (what the date pickers speak). */
+export function localDay(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** The logs inside the chosen From/To range (inclusive, either end may be empty). */
+export function filterLogsByRange(logs, from, to) {
+  if (!from && !to) return logs;
+  return logs.filter(l => {
+    const day = localDay(l.created_at);
+    if (!day) return false;
+    return (!from || day >= from) && (!to || day <= to);
+  });
+}
+
+function prettyDay(ymd) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function visibleLogs() { return filterLogsByRange(state.logs, state.from, state.to); }
+
 function logsRowsHtml() {
   if (!state.logs.length) return `<tr><td colspan="4" class="ad-empty">No logins or sign-ups recorded yet.</td></tr>`;
-  return state.logs.map(l => `
+  const logs = visibleLogs();
+  if (!logs.length) return `<tr><td colspan="4" class="ad-empty">No logins or sign-ups in that date range.</td></tr>`;
+  return logs.map(l => `
     <tr>
       <td class="ad-name">${escapeHtml(l.username)}</td>
       <td><span class="ad-badge ${l.event_type === 'signup' ? 'signup' : 'login'}">${l.event_type === 'signup' ? 'Sign-up' : 'Login'}</span></td>
@@ -90,6 +117,29 @@ function paint() {
   count.textContent = `${state.users.length} registered user${state.users.length === 1 ? '' : 's'}`;
   usersBody.innerHTML = usersRowsHtml();
   logsBody.innerHTML = logsRowsHtml();
+  paintLogFilter();
+}
+
+function paintLogFilter() {
+  const shown = visibleLogs().length;
+  const label = document.getElementById('ad-log-count');
+  if (label) label.textContent = state.from || state.to ? `Showing ${shown} of ${state.logs.length}` : `${state.logs.length} entr${state.logs.length === 1 ? 'y' : 'ies'}`;
+  const del = document.getElementById('ad-log-delete');
+  if (del) {
+    const ready = Boolean(state.from && state.to);
+    del.disabled = !ready;
+    del.title = ready ? 'Delete every log in the selected range' : 'Pick both a From and a To date first';
+  }
+  const all = document.getElementById('ad-log-all');
+  const week = document.getElementById('ad-log-week');
+  if (all) all.classList.toggle('active', !state.from && !state.to);
+  if (week) { const r = lastSevenDays(); week.classList.toggle('active', state.from === r.from && state.to === r.to); }
+}
+
+function lastSevenDays() {
+  const end = new Date();
+  const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 6);
+  return { from: localDay(start), to: localDay(end) };
 }
 
 async function load() {
@@ -114,7 +164,7 @@ export function render() {
     setTimeout(() => navigate('/map'), 0);
     return `<div class="p-8 text-center text-outline">Redirecting…</div>`;
   }
-  state = { users: [], logs: [], query: '', loading: true, error: '' };
+  state = { users: [], logs: [], query: '', loading: true, error: '', from: '', to: '' };
   return `
     <style>
       .ad-page { max-width: 1100px; margin: 0 auto; padding: 1.75rem 1rem 4rem; box-sizing: border-box; color: var(--text-primary); }
@@ -153,6 +203,17 @@ export function render() {
       .ad-btn:hover:not(:disabled) { border-color: var(--accent-primary); }
       .ad-btn.danger { color: #ffb4ab; } .ad-btn.danger:hover:not(:disabled) { border-color: #ffb4ab; background: rgba(255,180,171,0.1); }
       .ad-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+      .ad-logbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1rem; margin-bottom: 0.9rem; }
+      .ad-logbar h2 { margin: 0; }
+      .ad-filter { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 0.5rem 0.6rem; margin-left: auto; }
+      .ad-filter label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.68rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+      .ad-date { padding: 0.3rem 0.5rem; font-size: 0.8rem; width: 9.2rem; color-scheme: dark; }
+      .ad-pill { background: transparent; color: var(--text-secondary); border: 1px solid rgba(255,255,255,0.14); border-radius: 999px; padding: 0.28rem 0.75rem; font-size: 0.76rem; font-weight: 600; cursor: pointer; }
+      .ad-pill:hover { border-color: var(--accent-primary); color: var(--text-primary); }
+      .ad-pill.active { background: rgba(34,197,94,0.14); border-color: #22c55e; color: #22c55e; }
+      .ad-log-count { font-size: 0.74rem; color: var(--text-muted); align-self: center; white-space: nowrap; }
+      .ad-logscroll { max-height: 440px; overflow: auto; }
+      .ad-logscroll thead th { position: sticky; top: 0; z-index: 1; }
       .ad-error { display: none; color: var(--accent-danger, #ffb4ab); margin-bottom: 1rem; font-size: 0.9rem; }
     </style>
 
@@ -190,8 +251,18 @@ export function render() {
       </section>
 
       <section class="ad-card">
-        <h2>Recent Login &amp; Sign-up History</h2>
-        <div class="ad-scroll">
+        <div class="ad-logbar">
+          <h2>Recent Login &amp; Sign-up History</h2>
+          <div class="ad-filter" role="group" aria-label="Filter login history by date">
+            <label>From <input class="ad-input ad-date" id="ad-log-from" type="date" aria-label="From date"></label>
+            <label>To <input class="ad-input ad-date" id="ad-log-to" type="date" aria-label="To date"></label>
+            <button type="button" class="ad-pill active" id="ad-log-all">All</button>
+            <button type="button" class="ad-pill" id="ad-log-week">Last 7 Days</button>
+            <button type="button" class="ad-btn danger" id="ad-log-delete" style="margin-right:0" disabled title="Pick both a From and a To date first">Delete Selected Range</button>
+            <span class="ad-log-count" id="ad-log-count" aria-live="polite"></span>
+          </div>
+        </div>
+        <div class="ad-scroll ad-logscroll">
           <table class="ad-table">
             <thead><tr><th>Username</th><th>Event</th><th>Browser / Device</th><th>When</th></tr></thead>
             <tbody id="ad-logs-body"></tbody>
@@ -237,6 +308,30 @@ export function init() {
     } finally {
       createBtn.disabled = false;
     }
+  }, { signal });
+
+  // Login history: date-range filter and selective delete
+  const fromEl = document.getElementById('ad-log-from');
+  const toEl = document.getElementById('ad-log-to');
+  const delBtn = document.getElementById('ad-log-delete');
+  const setRange = (from, to) => { state.from = from; state.to = to; fromEl.value = from; toEl.value = to; paint(); };
+  fromEl.addEventListener('change', () => { state.from = fromEl.value; paint(); }, { signal });
+  toEl.addEventListener('change', () => { state.to = toEl.value; paint(); }, { signal });
+  document.getElementById('ad-log-all').addEventListener('click', () => setRange('', ''), { signal });
+  document.getElementById('ad-log-week').addEventListener('click', () => { const r = lastSevenDays(); setRange(r.from, r.to); }, { signal });
+  delBtn.addEventListener('click', async () => {
+    const { from, to } = state;
+    if (!from || !to) { showToast('Pick both a From and a To date first.', 'error'); return; }
+    if (from > to) { showToast('The From date must not be after the To date.', 'error'); return; }
+    const n = visibleLogs().length;
+    const span = from === to ? prettyDay(from) : `${prettyDay(from)} to ${prettyDay(to)}`;
+    const ok = window.confirm(`Delete login/signup logs from ${span}?\n\n${n} entr${n === 1 ? 'y' : 'ies'} in this range will be permanently removed. Logs outside the range are kept. This cannot be undone.`);
+    if (!ok) return;
+    delBtn.disabled = true;
+    const res = await apiAdminDeleteLoginLogs(from, to, new Date().getTimezoneOffset());
+    if (res.ok && res.success) { showToast(res.message, 'success'); await load(); }
+    else { showToast(res.message || 'Could not delete the logs.', 'error'); }
+    if (state) paintLogFilter();
   }, { signal });
 
   // Enable/Disable and Delete: one delegated listener for the whole table

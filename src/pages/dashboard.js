@@ -7,6 +7,7 @@ import { getUnlockedAchievements } from '../game/achievements.js';
 import { getZones, getZoneProgress } from '../data/zones.js';
 import { getAllChallenges } from '../data/challenges.js';
 import { getAllLessons } from '../data/lessons.js';
+import { allInterviewItems, COMPANIES } from '../data/interview-vault.js';
 import { getCurrentMission } from '../game/engine.js';
 import { navigate } from '../router.js';
 import { formatNumber, escapeHtml } from '../utils/helpers.js';
@@ -31,6 +32,10 @@ export function render(params) {
   const completedLessons = player.completedLessons ? player.completedLessons.length : 0;
   const completedBugs = player.completedMissions ? player.completedMissions.length : 0;
   const currentMission = getCurrentMission();
+  const vaultIds = new Set(allInterviewItems.map(i => i.id));
+  const vaultTotal = allInterviewItems.length;
+  const vaultDone = (player.completedInterviews || []).filter(id => vaultIds.has(id)).length;
+  const vaultPct = Math.round((vaultDone / (vaultTotal || 1)) * 100);
   const displayName = player.name || 'Hunter';
   const initial = displayName.charAt(0).toUpperCase();
   const auth = getAuthUser();
@@ -320,6 +325,63 @@ export function render(params) {
               <span>Challenge Bosses</span>
               <span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
             </a>
+          </div>
+        </article>
+
+        <!-- Module 6: Interview Vault (featured, full width) -->
+        <article class="dash-vault md:col-span-2 lg:col-span-6" style="grid-column: 1 / -1;" data-module="interview-vault">
+          <style>
+            .dash-vault { position: relative; overflow: hidden; border-radius: 0.75rem; padding: 1.5rem 1.75rem; border: 1px solid rgba(34,197,94,0.45);
+              background: linear-gradient(120deg, rgba(34,197,94,0.10), rgba(15,23,42,0.55) 55%), var(--surface-container-low, #131720);
+              box-shadow: 0 0 0 1px rgba(34,197,94,0.06), 0 10px 30px -18px rgba(34,197,94,0.5); transition: border-color .2s ease, box-shadow .2s ease; }
+            .dash-vault:hover { border-color: #22c55e; box-shadow: 0 0 0 1px rgba(34,197,94,0.25), 0 14px 36px -16px rgba(34,197,94,0.6); }
+            .dash-vault::before { content: ''; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%; background: rgba(34,197,94,0.07); pointer-events: none; }
+            .dash-vault-inner { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem 2rem; justify-content: space-between; }
+            .dash-vault-main { flex: 1 1 380px; min-width: 0; }
+            .dash-vault-head { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+            .dash-vault-icon { width: 2.5rem; height: 2.5rem; border-radius: 0.5rem; display: flex; align-items: center; justify-content: center; color: #22c55e; background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.4); }
+            .dash-vault-badge { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 0.15rem 0.6rem; border-radius: 0.3rem; color: #052e16; background: #22c55e; }
+            .dash-vault h3 { margin: 0.9rem 0 0; color: var(--on-surface, #e2e8f0); font-weight: 700; }
+            .dash-vault p { margin: 0.5rem 0 0; line-height: 1.55; }
+            .dash-vault-companies { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; margin-top: 0.9rem; font-size: 0.8rem; font-weight: 600; }
+            .dash-vault-companies .dot { color: #475569; }
+            .dash-vault-company { display: inline-flex; align-items: center; gap: 0.35rem; }
+            .dash-vault-company i { width: 0.5rem; height: 0.5rem; border-radius: 50%; display: inline-block; }
+            .dash-vault-side { flex: 0 1 300px; min-width: 240px; display: flex; flex-direction: column; gap: 0.9rem; }
+            .dash-vault-count { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+            .dash-vault-count strong { font-size: 1.6rem; color: #22c55e; font-variant-numeric: tabular-nums; }
+            .dash-vault-bar { height: 0.45rem; border-radius: 999px; background: rgba(148,163,184,0.18); overflow: hidden; }
+            .dash-vault-bar span { display: block; height: 100%; background: #22c55e; border-radius: 999px; }
+            .dash-vault-cta { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.7rem 1.1rem; border-radius: 0.5rem; background: #22c55e; color: #052e16; font-weight: 700; text-decoration: none; transition: background .15s ease, transform .1s ease; }
+            .dash-vault-cta:hover { background: #4ade80; }
+            .dash-vault-cta:active { transform: scale(0.98); }
+          </style>
+          <div class="dash-vault-inner">
+            <div class="dash-vault-main">
+              <div class="dash-vault-head">
+                <div class="dash-vault-icon"><span class="material-symbols-outlined text-2xl" data-icon="work">work</span></div>
+                <span class="dash-vault-badge">Interview Prep</span>
+                <span class="font-label-sm text-label-sm text-outline">Fresher &amp; Experienced tracks</span>
+              </div>
+              <h3 class="font-headline-md text-headline-md">Module 6 — Interview Vault</h3>
+              <p class="font-body-sm text-body-sm text-on-surface-variant">
+                ${vaultTotal} company-style questions: rapid complexity and viva flashcards, plus real multi-line debugging rounds on binary search, overflow, dangling pointers and more.
+              </p>
+              <div class="dash-vault-companies" aria-label="Interview patterns from these companies">
+                ${COMPANIES.map(c => `<span class="dash-vault-company" style="color:${c.color}"><i style="background:${c.color}"></i>${escapeHtml(c.label)}</span>`).join('<span class="dot">•</span>')}
+              </div>
+            </div>
+            <div class="dash-vault-side">
+              <div class="dash-vault-count">
+                <span class="font-label-sm text-label-sm text-outline">Interview progress</span>
+                <span><strong>${vaultDone}</strong><span class="font-label-sm text-label-sm text-outline"> / ${vaultTotal} solved</span></span>
+              </div>
+              <div class="dash-vault-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${vaultTotal}" aria-valuenow="${vaultDone}" aria-label="Interview Vault progress"><span style="width:${vaultPct}%"></span></div>
+              <a class="dash-vault-cta" href="#/interviews">
+                <span>Enter Interview Vault</span>
+                <span aria-hidden="true">→</span>
+              </a>
+            </div>
           </div>
         </article>
       </div>

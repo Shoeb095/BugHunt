@@ -143,6 +143,9 @@ export function apiAdminUsers() { return apiRequest('/api/admin/users', 'GET'); 
 export function apiAdminCreateUser(username, password) { return apiRequest('/api/admin/create-user', 'POST', { username, password }); }
 export function apiAdminToggleUser(userId) { return apiRequest('/api/admin/toggle-user', 'POST', { userId }); }
 export function apiAdminDeleteUser(userId) { return apiRequest('/api/admin/delete-user', 'DELETE', { userId }); }
+export function apiAdminDeleteLoginLogs(fromDate, toDate, tzOffset) {
+  return apiRequest('/api/admin/login-logs', 'DELETE', { fromDate, toDate, tzOffset });
+}
 
 export function apiGetLeaderboard() {
   return apiRequest('/api/leaderboard', 'GET');
