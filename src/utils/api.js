@@ -33,7 +33,8 @@ export function clearSessionToken() {
 async function apiRequest(endpoint, method = 'GET', data = null, opts = {}) {
   const token = opts.token !== undefined ? opts.token : getSessionToken();
   const headers = { 'Accept': 'application/json' };
-  if (data !== null && (method === 'POST' || method === 'PUT')) headers['Content-Type'] = 'application/json';
+  const hasBody = data !== null && (method === 'POST' || method === 'PUT' || method === 'DELETE');
+  if (hasBody) headers['Content-Type'] = 'application/json';
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -42,7 +43,7 @@ async function apiRequest(endpoint, method = 'GET', data = null, opts = {}) {
   const options = { method, headers, cache: 'no-store', credentials: 'same-origin' };
   if (controller) options.signal = controller.signal;
   if (opts.keepalive) options.keepalive = true;
-  if (data !== null && (method === 'POST' || method === 'PUT')) options.body = JSON.stringify(data);
+  if (hasBody) options.body = JSON.stringify(data);
 
   try {
     const res = await fetch(endpoint, options);
@@ -53,7 +54,8 @@ async function apiRequest(endpoint, method = 'GET', data = null, opts = {}) {
       result = { success: false, message: `Unexpected server response (HTTP ${res.status} from ${endpoint}).` };
     }
     // A 401 on an authenticated call means the session died (expired, logged out elsewhere, banned)
-    if (res.status === 401 && token && opts.token === undefined && endpoint !== '/api/auth/login') {
+    // (a wrong *current password* on the change-password form is also a 401, but the session is fine)
+    if (res.status === 401 && token && opts.token === undefined && endpoint !== '/api/auth/login' && endpoint !== '/api/change-password') {
       try { window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT)); } catch (e) { /* non-browser */ }
     }
     return { ...result, ok: res.ok, status: res.status };
@@ -127,6 +129,16 @@ export function apiUpdateProfile(settings) {
 export function apiResetProgress() {
   return apiRequest('/api/player/reset', 'POST', {});
 }
+
+export function apiChangePassword(currentPassword, newPassword, confirmPassword) {
+  return apiRequest('/api/change-password', 'POST', { currentPassword, newPassword, confirmPassword });
+}
+
+// ---- administrator (the server answers 403 to everyone but Shoeb_095) -------------------------------------
+export function apiAdminUsers() { return apiRequest('/api/admin/users', 'GET'); }
+export function apiAdminCreateUser(username, password) { return apiRequest('/api/admin/create-user', 'POST', { username, password }); }
+export function apiAdminToggleUser(userId) { return apiRequest('/api/admin/toggle-user', 'POST', { userId }); }
+export function apiAdminDeleteUser(userId) { return apiRequest('/api/admin/delete-user', 'DELETE', { userId }); }
 
 export function apiGetLeaderboard() {
   return apiRequest('/api/leaderboard', 'GET');

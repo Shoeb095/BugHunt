@@ -1,0 +1,271 @@
+// admin.js — #/admin: user management for the administrator (Shoeb_095).
+//
+// This page only presents what the server returns. Every /api/admin/* call is verified server-side
+// (valid session AND the canonical username), so hiding the link here is convenience, not security.
+import { isAdminUser } from '../game/auth.js';
+import { navigate } from '../router.js';
+import { apiAdminUsers, apiAdminCreateUser, apiAdminToggleUser, apiAdminDeleteUser } from '../utils/api.js';
+import { escapeHtml, formatNumber, showToast } from '../utils/helpers.js';
+
+const ADMIN_NAME = 'shoeb_095';
+
+let state = null; // { users, logs, query, loading, error }
+let abort = null;
+
+/** "Chrome on Windows"-style summary of a User-Agent string (best effort, display only). */
+export function deviceSummary(ua) {
+  const s = String(ua || '').trim();
+  if (!s) return 'Unknown device';
+  if (/^created by administrator$/i.test(s)) return 'Created by administrator';
+  const browser = /Edg(e|A|iOS)?\//.test(s) ? 'Edge'
+    : /OPR\/|Opera/.test(s) ? 'Opera'
+    : /Firefox\/|FxiOS/.test(s) ? 'Firefox'
+    : /Chrome\/|CriOS/.test(s) ? 'Chrome'
+    : /Safari\//.test(s) ? 'Safari'
+    : /curl|node|undici|python|axios/i.test(s) ? 'Script' : 'Browser';
+  const os = /Windows/.test(s) ? 'Windows'
+    : /Android/.test(s) ? 'Android'
+    : /iPhone|iPad|iPod/.test(s) ? 'iOS'
+    : /Mac OS X|Macintosh/.test(s) ? 'macOS'
+    : /CrOS/.test(s) ? 'ChromeOS'
+    : /Linux/.test(s) ? 'Linux' : 'Unknown OS';
+  return `${browser} on ${os}`;
+}
+
+function when(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+const isAdminRow = u => String(u.username).toLowerCase() === ADMIN_NAME;
+
+function usersRowsHtml() {
+  const q = state.query.trim().toLowerCase();
+  const users = q ? state.users.filter(u => u.username.toLowerCase().includes(q)) : state.users;
+  if (!users.length) return `<tr><td colspan="7" class="ad-empty">${q ? 'No users match that search.' : 'No users yet.'}</td></tr>`;
+  return users.map(u => {
+    const admin = isAdminRow(u);
+    const disabled = Boolean(u.is_disabled);
+    return `
+      <tr data-user-id="${escapeHtml(u.id)}">
+        <td class="ad-name">${escapeHtml(u.username)}${admin ? ' <span class="ad-tag">Admin</span>' : ''}</td>
+        <td class="ad-num">${formatNumber(u.xp)}</td>
+        <td class="ad-num">${u.solved_count}</td>
+        <td class="ad-num">${u.level}</td>
+        <td><span class="ad-badge ${disabled ? 'off' : 'on'}">${disabled ? 'Disabled' : 'Active'}</span></td>
+        <td class="ad-when">${escapeHtml(when(u.last_login))}</td>
+        <td class="ad-actions">
+          <button type="button" class="ad-btn" data-action="toggle" ${admin ? 'disabled title="The administrator account cannot be disabled"' : ''}>${disabled ? 'Enable' : 'Disable'}</button>
+          <button type="button" class="ad-btn danger" data-action="delete" ${admin ? 'disabled title="The administrator account cannot be deleted"' : ''}>Delete</button>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+function logsRowsHtml() {
+  if (!state.logs.length) return `<tr><td colspan="4" class="ad-empty">No logins or sign-ups recorded yet.</td></tr>`;
+  return state.logs.map(l => `
+    <tr>
+      <td class="ad-name">${escapeHtml(l.username)}</td>
+      <td><span class="ad-badge ${l.event_type === 'signup' ? 'signup' : 'login'}">${l.event_type === 'signup' ? 'Sign-up' : 'Login'}</span></td>
+      <td>${escapeHtml(deviceSummary(l.user_agent))}</td>
+      <td class="ad-when">${escapeHtml(when(l.created_at))}</td>
+    </tr>`).join('');
+}
+
+function paint() {
+  const usersBody = document.getElementById('ad-users-body');
+  const logsBody = document.getElementById('ad-logs-body');
+  const count = document.getElementById('ad-count');
+  const err = document.getElementById('ad-load-error');
+  if (!usersBody || !state) return;
+  if (state.loading) {
+    usersBody.innerHTML = `<tr><td colspan="7" class="ad-empty">Loading users…</td></tr>`;
+    logsBody.innerHTML = `<tr><td colspan="4" class="ad-empty">Loading history…</td></tr>`;
+    return;
+  }
+  err.textContent = state.error;
+  err.style.display = state.error ? 'block' : 'none';
+  count.textContent = `${state.users.length} registered user${state.users.length === 1 ? '' : 's'}`;
+  usersBody.innerHTML = usersRowsHtml();
+  logsBody.innerHTML = logsRowsHtml();
+}
+
+async function load() {
+  state.loading = true;
+  paint();
+  const res = await apiAdminUsers();
+  if (res.status === 401 || res.status === 403) { navigate('/map'); return; } // not the administrator
+  if (!state) return; // navigated away while loading
+  state.loading = false;
+  if (res.ok && res.success) {
+    state.users = Array.isArray(res.users) ? res.users : [];
+    state.logs = Array.isArray(res.login_logs) ? res.login_logs : [];
+    state.error = '';
+  } else {
+    state.error = res.message || 'Could not load users.';
+  }
+  paint();
+}
+
+export function render() {
+  if (!isAdminUser()) {
+    setTimeout(() => navigate('/map'), 0);
+    return `<div class="p-8 text-center text-outline">Redirecting…</div>`;
+  }
+  state = { users: [], logs: [], query: '', loading: true, error: '' };
+  return `
+    <style>
+      .ad-page { max-width: 1100px; margin: 0 auto; padding: 1.75rem 1rem 4rem; box-sizing: border-box; color: var(--text-primary); }
+      .ad-title { font-family: var(--font-display); font-size: 1.8rem; color: var(--text-heading); margin: 0 0 0.25rem; display: flex; align-items: center; gap: 0.6rem; }
+      .ad-sub { color: var(--text-muted); font-size: 0.9rem; margin: 0 0 1.5rem; }
+      .ad-card { background: var(--bg-card); border: 1px solid rgba(255,255,255,0.06); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1.5rem; }
+      .ad-card h2 { margin: 0 0 0.9rem; font-size: 1.05rem; color: var(--accent-primary); font-family: var(--font-display); }
+      .ad-form { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; }
+      .ad-form label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); flex: 1 1 180px; }
+      .ad-input { background: var(--bg-input); border: 1px solid rgba(255,255,255,0.12); color: var(--text-primary); padding: 0.55rem 0.8rem; border-radius: var(--radius-sm); font-family: var(--font-body); outline: none; box-sizing: border-box; width: 100%; }
+      .ad-input:focus { border-color: var(--accent-primary); }
+      .ad-primary { background: var(--accent-primary); color: #002113; border: none; border-radius: var(--radius-sm); padding: 0.6rem 1.2rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+      .ad-primary:disabled { opacity: 0.6; cursor: wait; }
+      .ad-feedback { flex-basis: 100%; min-height: 1.1rem; font-size: 0.85rem; }
+      .ad-feedback.ok { color: var(--accent-primary); } .ad-feedback.err { color: var(--accent-danger, #ffb4ab); }
+      .ad-toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; margin-bottom: 0.9rem; }
+      .ad-toolbar h2 { margin: 0; }
+      .ad-search { max-width: 260px; }
+      .ad-count { color: var(--text-muted); font-size: 0.8rem; }
+      .ad-scroll { overflow-x: auto; }
+      .ad-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+      .ad-table th { text-align: left; padding: 0.6rem 0.7rem; background: var(--bg-tertiary); color: var(--text-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
+      .ad-table td { padding: 0.65rem 0.7rem; border-top: 1px solid rgba(255,255,255,0.05); vertical-align: middle; }
+      .ad-table tr:hover td { background: rgba(255,255,255,0.02); }
+      .ad-name { font-weight: 700; color: var(--text-heading); overflow-wrap: anywhere; }
+      .ad-num { font-variant-numeric: tabular-nums; }
+      .ad-when { color: var(--text-muted); white-space: nowrap; font-size: 0.82rem; }
+      .ad-empty { text-align: center; color: var(--text-muted); padding: 1.5rem !important; }
+      .ad-tag { font-size: 0.62rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: rgba(255,185,95,0.15); color: #ffb95f; border: 1px solid rgba(255,185,95,0.35); text-transform: uppercase; letter-spacing: 0.05em; margin-left: 0.3rem; }
+      .ad-badge { display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 0.12rem 0.55rem; border-radius: 999px; border: 1px solid; }
+      .ad-badge.on, .ad-badge.login { color: var(--accent-primary); background: rgba(78,222,163,0.1); border-color: rgba(78,222,163,0.35); }
+      .ad-badge.off { color: #ffb4ab; background: rgba(255,180,171,0.1); border-color: rgba(255,180,171,0.35); }
+      .ad-badge.signup { color: #7bd0ff; background: rgba(123,208,255,0.1); border-color: rgba(123,208,255,0.35); }
+      .ad-actions { white-space: nowrap; }
+      .ad-btn { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid rgba(255,255,255,0.12); border-radius: var(--radius-sm); padding: 0.3rem 0.7rem; font-size: 0.78rem; font-weight: 600; cursor: pointer; margin-right: 0.4rem; }
+      .ad-btn:hover:not(:disabled) { border-color: var(--accent-primary); }
+      .ad-btn.danger { color: #ffb4ab; } .ad-btn.danger:hover:not(:disabled) { border-color: #ffb4ab; background: rgba(255,180,171,0.1); }
+      .ad-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+      .ad-error { display: none; color: var(--accent-danger, #ffb4ab); margin-bottom: 1rem; font-size: 0.9rem; }
+    </style>
+
+    <div class="ad-page">
+      <h1 class="ad-title"><span aria-hidden="true">🛡️</span> Admin Panel</h1>
+      <p class="ad-sub">Visible to the administrator only. Every action here is verified on the server.</p>
+      <div class="ad-error" id="ad-load-error" role="alert"></div>
+
+      <section class="ad-card">
+        <h2>Add User</h2>
+        <form class="ad-form" id="ad-create-form" autocomplete="off" novalidate>
+          <label>Username
+            <input class="ad-input" id="ad-new-username" maxlength="20" autocomplete="off" placeholder="e.g. Dummy_User1" required>
+          </label>
+          <label>Password
+            <input class="ad-input" id="ad-new-password" type="password" maxlength="128" autocomplete="off" placeholder="Min. 8 characters" required>
+          </label>
+          <button type="submit" class="ad-primary" id="ad-create-btn">Create User</button>
+          <div class="ad-feedback" id="ad-create-feedback" role="status" aria-live="polite"></div>
+        </form>
+      </section>
+
+      <section class="ad-card">
+        <div class="ad-toolbar">
+          <h2>Users</h2>
+          <span class="ad-count" id="ad-count"></span>
+          <input class="ad-input ad-search" id="ad-search" type="search" placeholder="Search usernames…" aria-label="Search users">
+        </div>
+        <div class="ad-scroll">
+          <table class="ad-table">
+            <thead><tr><th>Username</th><th>XP</th><th>Bugs Solved</th><th>Level</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead>
+            <tbody id="ad-users-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ad-card">
+        <h2>Recent Login &amp; Sign-up History</h2>
+        <div class="ad-scroll">
+          <table class="ad-table">
+            <thead><tr><th>Username</th><th>Event</th><th>Browser / Device</th><th>When</th></tr></thead>
+            <tbody id="ad-logs-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+export function init() {
+  if (!isAdminUser() || !state) return;
+  if (abort) abort.abort();
+  abort = new AbortController();
+  const { signal } = abort;
+
+  document.getElementById('ad-search').addEventListener('input', (e) => {
+    state.query = e.target.value;
+    paint();
+  }, { signal });
+
+  const form = document.getElementById('ad-create-form');
+  const feedback = document.getElementById('ad-create-feedback');
+  const createBtn = document.getElementById('ad-create-btn');
+  const say = (msg, ok) => { feedback.textContent = msg; feedback.className = `ad-feedback ${ok ? 'ok' : 'err'}`; };
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const username = document.getElementById('ad-new-username').value.trim();
+    const password = document.getElementById('ad-new-password').value;
+    if (!username || !password) return say('Enter a username and a password.', false);
+    createBtn.disabled = true;
+    say('Creating…', true);
+    try {
+      const res = await apiAdminCreateUser(username, password);
+      if (res.ok && res.success) {
+        form.reset();
+        say(res.message || 'User created.', true);
+        await load();
+      } else {
+        say(res.message || 'Could not create the user.', false);
+      }
+    } finally {
+      createBtn.disabled = false;
+    }
+  }, { signal });
+
+  // Enable/Disable and Delete: one delegated listener for the whole table
+  document.getElementById('ad-users-body').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn || btn.disabled) return;
+    const row = btn.closest('tr[data-user-id]');
+    const user = row && state.users.find(u => u.id === row.dataset.userId);
+    if (!user) return;
+
+    if (btn.dataset.action === 'toggle') {
+      btn.disabled = true;
+      const res = await apiAdminToggleUser(user.id);
+      if (res.ok && res.success) { showToast(res.message, 'success'); await load(); }
+      else { showToast(res.message || 'Could not update the user.', 'error'); btn.disabled = false; }
+    } else if (btn.dataset.action === 'delete') {
+      const ok = window.confirm(`Permanently delete "${user.username}"?\n\nTheir account, progress and history will be removed from the database. This cannot be undone.`);
+      if (!ok) return;
+      btn.disabled = true;
+      const res = await apiAdminDeleteUser(user.id);
+      if (res.ok && res.success) { showToast(res.message, 'success'); await load(); }
+      else { showToast(res.message || 'Could not delete the user.', 'error'); btn.disabled = false; }
+    }
+  }, { signal });
+
+  load();
+}
+
+export function cleanup() {
+  if (abort) { abort.abort(); abort = null; }
+  state = null;
+}

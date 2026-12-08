@@ -97,6 +97,37 @@ test('Username validation regex rejects dangerous characters and control codes',
   assert(!USERNAME_REGEX.test('attacker" onload="'));
 });
 
+// 7. ADMIN UI GATING (convenience only: server/api.js enforces the real rule, see scripts/auth-api-tests.js)
+const memory = new Map();
+globalThis.localStorage = {
+  getItem: k => (memory.has(k) ? memory.get(k) : null),
+  setItem: (k, v) => { memory.set(k, String(v)); },
+  removeItem: k => { memory.delete(k); },
+  key: i => [...memory.keys()][i] ?? null,
+  get length() { return memory.size; }
+};
+const { isAdminUser } = await import('../src/game/auth.js');
+const signInAs = username => {
+  memory.clear();
+  memory.set('hunt_session_token', 'token');
+  memory.set('hunt_auth', JSON.stringify({ username, expiresAt: Date.now() + 3600e3 }));
+};
+
+test('admin controls are shown for Shoeb_095 only, never for look-alike accounts or guests', () => {
+  memory.clear();
+  assert.strictEqual(isAdminUser(), false, 'logged-out visitor');
+  for (const name of ['Shoeb_091', 'Shoaib_091', 'Shoeb_095x', 'xShoeb_095', 'Shoeb095', 'admin', 'Bug_Hunter']) {
+    signInAs(name);
+    assert.strictEqual(isAdminUser(), false, `${name} must not see admin controls`);
+  }
+  signInAs('Shoeb_095');
+  assert.strictEqual(isAdminUser(), true);
+  signInAs('SHOEB_095');
+  assert.strictEqual(isAdminUser(), true, 'case-insensitive, like usernames themselves');
+  memory.set('hunt_auth', JSON.stringify({ username: 'Shoeb_095', expiresAt: Date.now() - 1000 }));
+  assert.strictEqual(isAdminUser(), false, 'an expired session is not an admin');
+});
+
 // 6. CHECKSUM INTEGRITY FORMULA
 test('State checksum reacts sensitively to stat changes', () => {
   function computeChecksum(p) {

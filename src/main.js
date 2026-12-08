@@ -7,7 +7,7 @@ import { apiGetMe, getSessionToken, SESSION_EXPIRED_EVENT, PROGRESS_SYNCED_EVENT
 import { getPlayer, initPlayer, mergeServerProgress, markSynced, PLAYER_CHANGED_EVENT } from './game/player.js';
 import { getLevelFromXP, getRank } from './game/xp.js';
 import { isPreviewChallengeId } from './data/preview-challenges.js';
-import { isLoggedIn, getAuthUser, logout, renderLoginModal, initLoginModal } from './game/auth.js';
+import { isLoggedIn, getAuthUser, isAdminUser, logout, renderLoginModal, initLoginModal } from './game/auth.js';
 
 // Import all pages
 import * as landing from './pages/landing.js';
@@ -23,6 +23,7 @@ import * as profile from './pages/profile.js';
 import * as achievements from './pages/achievements.js';
 import * as leaderboard from './pages/leaderboard.js';
 import * as settings from './pages/settings.js';
+import * as admin from './pages/admin.js';
 
 function getDisplayName() {
   const auth = getAuthUser();
@@ -91,6 +92,7 @@ function createNavbar() {
         <a href="#/profile" class="nav-link">Profile</a>
         <a href="#/achievements" class="nav-link">Achievements</a>
         <a href="#/settings" class="nav-link">Settings</a>
+        ${isAdminUser() ? `<a href="#/admin" class="nav-link">🛡️ Admin Panel</a>` : ''}
         ${isLoggedIn() ? `<button class="mobile-logout-btn" id="mobileLogoutBtn">Log Out</button>` : ''}
     </div>
   `;
@@ -142,6 +144,7 @@ function renderNavStats(player, levelInfo, rank, displayName) {
           <a href="#/achievements" class="dropdown-item" role="menuitem"><span>🏆</span> Achievements</a>
           <a href="#/leaderboard" class="dropdown-item" role="menuitem"><span>📊</span> Leaderboard</a>
           <a href="#/settings" class="dropdown-item" role="menuitem"><span>⚙️</span> Settings</a>
+          ${isAdminUser() ? `<a href="#/admin" class="dropdown-item" role="menuitem" id="navAdminLink"><span>🛡️</span> Admin Panel</a>` : ''}
           <div class="dropdown-divider"></div>
           <button class="dropdown-item dropdown-logout" id="navLogoutBtn" role="menuitem"><span>🚪</span> Logout</button>
         </div>
@@ -739,6 +742,7 @@ async function initApp() {
   registerRoute('/achievements', wrapPage(achievements));
   registerRoute('/leaderboard', wrapPage(leaderboard));
   registerRoute('/settings', wrapPage(settings));
+  registerRoute('/admin', wrapPage(admin)); // not a PROTECTED_ROUTE: non-admins are sent to #/map by the page itself
 
   initRouter();
 

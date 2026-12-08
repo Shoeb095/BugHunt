@@ -12,12 +12,15 @@ import {
   validateSession,
   deleteSession,
   rateLimit,
+  hashToken,
+  deleteUserSessions,
   MIN_PASSWORD_LENGTH,
   MAX_PASSWORD_LENGTH,
   USERNAME_REGEX
 } from './auth.js';
 import crypto from 'node:crypto';
 import { PREVIEW_CHALLENGES, isPreviewChallengeId } from '../src/data/preview-challenges.js';
+import { getLevelFromXP } from '../src/game/xp.js';
 
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_LIST_ITEMS = 500;
@@ -27,6 +30,7 @@ const ID_REGEX = /^[a-zA-Z0-9_\-\.:]{1,64}$/;
 // Per-IP limits (sliding window): generous for humans, hostile to scripts
 const LOGIN_IP_LIMIT = { limit: 30, windowMs: 10 * 60 * 1000 };
 const REGISTER_IP_LIMIT = { limit: 10, windowMs: 60 * 60 * 1000 };
+const CHANGE_PASSWORD_LIMIT = { limit: 10, windowMs: 15 * 60 * 1000 };
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -189,13 +193,142 @@ function refuseUsernameChange(body, res) {
   return false;
 }
 
+// ---------------------------------------------------------------------------------------------------------
+// Administrator: exactly one account, decided by the server from the verified session, never by the client.
+// ---------------------------------------------------------------------------------------------------------
+const ADMIN_USERNAME = 'shoeb_095';
+const LOGIN_LOG_KEEP = 200;
+const ADMIN_LOG_LIMIT = 50;
+const isAdminUsername = name => String(name || '').toLowerCase() === ADMIN_USERNAME;
+
+async function requireAdmin(req, res) {
+  const sessionUser = await requireSession(req, res); // 401 without a valid session
+  if (!sessionUser) return null;
+  if (!isAdminUsername(sessionUser.username)) {
+    sendJson(res, 403, { success: false, message: 'Administrator access required.' });
+    return null;
+  }
+  return sessionUser;
+}
+
+/** The admin list row: full username, level derived from XP. */
+function adminUserView(r) {
+  const xp = Number(r.xp) || 0;
+  return {
+    id: r.id,
+    username: r.username,
+    xp,
+    solved_count: Number(r.solved_count) || 0,
+    level: getLevelFromXP(xp).level,
+    is_disabled: r.is_disabled ? 1 : 0,
+    created_at: r.created_at,
+    last_login: r.last_login_at || null
+  };
+}
+
+/**
+ * Resolve the user an admin action targets. Sends the error response itself and returns null when the id is bad,
+ * the user does not exist, or it is the administrator's own account (which can be neither disabled nor deleted).
+ */
+async function adminTarget(rawId, res) {
+  if (typeof rawId !== 'string' || !ID_REGEX.test(rawId)) {
+    sendJson(res, 400, { success: false, message: 'A valid user id is required.' });
+    return null;
+  }
+  const target = await db.prepare('SELECT id, username, is_disabled FROM users WHERE id = ?').get(rawId);
+  if (!target) {
+    sendJson(res, 404, { success: false, message: 'User not found.' });
+    return null;
+  }
+  if (isAdminUsername(target.username)) {
+    sendJson(res, 403, { success: false, message: 'The administrator account cannot be disabled or deleted.' });
+    return null;
+  }
+  return target;
+}
+
+/** Record a successful login / sign-up. Logging must never be able to break authentication. */
+async function logAuthEvent(userId, username, eventType, userAgent) {
+  try {
+    await db.prepare('INSERT INTO login_logs (user_id, username, event_type, user_agent, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(userId, username, eventType, String(userAgent || '').slice(0, 200), new Date().toISOString());
+    await db.prepare(`DELETE FROM login_logs WHERE id NOT IN (SELECT id FROM login_logs ORDER BY id DESC LIMIT ${LOGIN_LOG_KEEP})`).run();
+  } catch (err) {
+    console.error('[HUNT API] could not write login log:', err.message);
+  }
+}
+
+/** Shared sign-up rules (public sign-up and the admin "create user" form). Returns { error } or { username }. */
+function validateNewCredentials(rawUsername, rawPassword) {
+  if (!rawUsername || typeof rawUsername !== 'string') return { error: 'Username is required.' };
+  const username = rawUsername.trim();
+  if (!USERNAME_REGEX.test(username)) {
+    return { error: 'Username must be 3-20 characters long and contain only letters, numbers, dots, underscores, or hyphens.' };
+  }
+  const passwordError = validatePasswordRules(rawPassword, username);
+  if (passwordError) return { error: passwordError };
+  return { username };
+}
+
+/** Password rules shared by sign-up, admin create-user and change-password. */
+function validatePasswordRules(password, username = '') {
+  if (!password || typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+  }
+  if (password.length > MAX_PASSWORD_LENGTH) return `Password cannot exceed ${MAX_PASSWORD_LENGTH} characters.`;
+  if (username && password.toLowerCase() === String(username).toLowerCase()) return 'Password must not be the same as your username.';
+  return null;
+}
+
+/**
+ * Insert a user and their starting progress atomically. `preview` is the already-sanitised Quick Preview credit.
+ * Throws HttpError(409) when the username is taken (case-insensitively).
+ */
+async function createUserRecord(username, password, preview = { ids: [], xp: 0, coins: 0 }) {
+  const existingUser = await db.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE').get(username);
+  if (existingUser) throw new HttpError(409, `The username "${username}" is already taken. Please choose another.`);
+
+  // Hash outside the DB transaction (async, off the event-loop's critical path)
+  const userId = crypto.randomUUID();
+  const passwordHash = await hashPasswordSecure(password);
+  const createdAt = new Date().toISOString(); // Assigned ONCE and NEVER modified
+
+  // Both rows are written together or not at all (one atomic batch on every driver)
+  try {
+    await db.batch([
+      {
+        sql: `INSERT INTO users (id, username, salt, password_hash, created_at, role)
+              VALUES (?, ?, '', ?, ?, 'user')`,
+        args: [userId, username, passwordHash, createdAt]
+      },
+      {
+        sql: `INSERT INTO player_progress (
+                user_id, xp, coins, lives, max_lives,
+                streak_current, streak_best, streak_last_play_date,
+                total_bugs_fixed, total_time_played, perfect_solves, perfect_streak,
+                iq_score, completed_missions, completed_lessons, completed_codeiq,
+                completed_bosses, achievements, settings, updated_at
+              ) VALUES (?, ?, ?, 5, 5, 0, 0, NULL, ?, 0, 0, 0, 0, ?, '[]', '[]', '[]', '[]', ?, ?)`,
+        args: [
+          userId, preview.xp, 50 + preview.coins, preview.ids.length, JSON.stringify(preview.ids),
+          JSON.stringify({ sound: true, animations: true, codeTheme: 'dark' }), createdAt
+        ]
+      }
+    ]);
+  } catch (err) {
+    if (String(err.message).includes('UNIQUE constraint failed')) throw new HttpError(409, `The username "${username}" is already taken.`);
+    throw err;
+  }
+  return { userId, createdAt };
+}
+
 /**
  * Handle all /api/* routes
  */
 export async function handleApiRoute(req, res) {
   // Same-origin only: answer preflight without granting anything
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, { ...SECURITY_HEADERS, Allow: 'GET, POST, PUT, OPTIONS' });
+    res.writeHead(204, { ...SECURITY_HEADERS, Allow: 'GET, POST, PUT, DELETE, OPTIONS' });
     res.end();
     return true;
   }
@@ -226,81 +359,19 @@ export async function handleApiRoute(req, res) {
       }
 
       const body = await parseJsonBody(req);
-      const rawUsername = body.username;
-      const rawPassword = body.password;
-
-      if (!rawUsername || typeof rawUsername !== 'string') {
-        sendJson(res, 400, { success: false, message: 'Username is required.' });
+      const checked = validateNewCredentials(body.username, body.password);
+      if (checked.error) {
+        sendJson(res, 400, { success: false, message: checked.error });
         return true;
       }
-
-      const trimmedUsername = rawUsername.trim();
-      if (!USERNAME_REGEX.test(trimmedUsername)) {
-        sendJson(res, 400, {
-          success: false,
-          message: 'Username must be 3-20 characters long and contain only letters, numbers, dots, underscores, or hyphens.'
-        });
-        return true;
-      }
-
-      if (!rawPassword || typeof rawPassword !== 'string' || rawPassword.length < MIN_PASSWORD_LENGTH) {
-        sendJson(res, 400, { success: false, message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.` });
-        return true;
-      }
-      if (rawPassword.length > MAX_PASSWORD_LENGTH) {
-        sendJson(res, 400, { success: false, message: `Password cannot exceed ${MAX_PASSWORD_LENGTH} characters.` });
-        return true;
-      }
-      if (rawPassword.toLowerCase() === trimmedUsername.toLowerCase()) {
-        sendJson(res, 400, { success: false, message: 'Password must not be the same as your username.' });
-        return true;
-      }
-
-      const existingUser = await db.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE').get(trimmedUsername);
-      if (existingUser) {
-        sendJson(res, 409, { success: false, message: `The username "${trimmedUsername}" is already taken. Please choose another.` });
-        return true;
-      }
-
+      const trimmedUsername = checked.username;
       const preview = sanitizePreviewSolves(body.previewSolves);
 
-      // Hash outside the DB transaction (async, off the event-loop's critical path)
-      const userId = crypto.randomUUID();
-      const passwordHash = await hashPasswordSecure(rawPassword);
-      const createdAt = new Date().toISOString(); // Assigned ONCE and NEVER modified
-
-      // Both rows are written together or not at all (one atomic batch on every driver)
-      try {
-        await db.batch([
-          {
-            sql: `INSERT INTO users (id, username, salt, password_hash, created_at, role)
-                  VALUES (?, ?, '', ?, ?, 'user')`,
-            args: [userId, trimmedUsername, passwordHash, createdAt]
-          },
-          {
-            sql: `INSERT INTO player_progress (
-                    user_id, xp, coins, lives, max_lives,
-                    streak_current, streak_best, streak_last_play_date,
-                    total_bugs_fixed, total_time_played, perfect_solves, perfect_streak,
-                    iq_score, completed_missions, completed_lessons, completed_codeiq,
-                    completed_bosses, achievements, settings, updated_at
-                  ) VALUES (?, ?, ?, 5, 5, 0, 0, NULL, ?, 0, 0, 0, 0, ?, '[]', '[]', '[]', '[]', ?, ?)`,
-            args: [
-              userId, preview.xp, 50 + preview.coins, preview.ids.length, JSON.stringify(preview.ids),
-              JSON.stringify({ sound: true, animations: true, codeTheme: 'dark' }), createdAt
-            ]
-          }
-        ]);
-      } catch (err) {
-        if (String(err.message).includes('UNIQUE constraint failed')) {
-          sendJson(res, 409, { success: false, message: `The username "${trimmedUsername}" is already taken.` });
-          return true;
-        }
-        throw err;
-      }
+      const { userId, createdAt } = await createUserRecord(trimmedUsername, body.password, preview);
 
       const session = await createSession(userId, clientIp(req), req.headers['user-agent'] || '');
       const progress = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(userId);
+      await logAuthEvent(userId, trimmedUsername, 'signup', req.headers['user-agent']);
 
       sendJson(res, 201, {
         success: true,
@@ -349,7 +420,7 @@ export async function handleApiRoute(req, res) {
       }
 
       const user = await db.prepare(`
-        SELECT id, username, salt, password_hash, created_at, role, is_banned
+        SELECT id, username, salt, password_hash, created_at, role, is_banned, is_disabled
         FROM users
         WHERE username = ? COLLATE NOCASE
       `).get(trimmedUsername);
@@ -369,6 +440,11 @@ export async function handleApiRoute(req, res) {
         sendJson(res, 403, { success: false, message: 'This account has been suspended.' });
         return true;
       }
+      // Only someone who knows the password learns the account is switched off
+      if (user.is_disabled) {
+        sendJson(res, 403, { success: false, message: 'Account disabled by administrator' });
+        return true;
+      }
 
       await clearFailedLogins(trimmedUsername);
       await upgradePasswordHashIfNeeded(user.id, rawPassword, user.password_hash);
@@ -378,6 +454,7 @@ export async function handleApiRoute(req, res) {
 
       const session = await createSession(user.id, clientIp(req), req.headers['user-agent'] || '');
       const progress = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(user.id);
+      await logAuthEvent(user.id, user.username, 'login', req.headers['user-agent']);
 
       sendJson(res, 200, {
         success: true,
@@ -535,6 +612,140 @@ export async function handleApiRoute(req, res) {
     }
 
     // -------------------------------------------------------------
+    // AUTH: Change password (POST /api/change-password, also reachable as /api/auth/change-password)
+    // -------------------------------------------------------------
+    if ((pathname === '/api/change-password' || pathname === '/api/auth/change-password') && req.method === 'POST') {
+      const sessionUser = await requireSession(req, res);
+      if (!sessionUser) return true;
+
+      // Someone holding a stolen session token must not be able to guess the current password at speed
+      const limited = rateLimit(`chpw:${sessionUser.user_id}`, CHANGE_PASSWORD_LIMIT.limit, CHANGE_PASSWORD_LIMIT.windowMs);
+      if (!limited.allowed) {
+        sendJson(res, 429, { success: false, message: `Too many attempts. Try again in ${limited.retryAfterSec}s.` }, { 'Retry-After': String(limited.retryAfterSec) });
+        return true;
+      }
+
+      const body = await parseJsonBody(req);
+      const { currentPassword, newPassword, confirmPassword } = body;
+      if (typeof currentPassword !== 'string' || !currentPassword || typeof newPassword !== 'string') {
+        sendJson(res, 400, { success: false, message: 'Current password and new password are required.' });
+        return true;
+      }
+      if (confirmPassword !== undefined && confirmPassword !== newPassword) {
+        sendJson(res, 400, { success: false, message: 'The new passwords do not match.' });
+        return true;
+      }
+      const ruleError = validatePasswordRules(newPassword, sessionUser.username);
+      if (ruleError) {
+        sendJson(res, 400, { success: false, message: ruleError });
+        return true;
+      }
+
+      const record = await db.prepare('SELECT id, salt, password_hash FROM users WHERE id = ?').get(sessionUser.user_id);
+      const matches = record && currentPassword.length <= MAX_PASSWORD_LENGTH
+        ? await verifyPasswordRecord(currentPassword, record)
+        : await verifyDummyPassword(currentPassword);
+      if (!record || !matches) {
+        sendJson(res, 401, { success: false, message: 'Your current password is incorrect.' });
+        return true;
+      }
+      if (newPassword === currentPassword) {
+        sendJson(res, 400, { success: false, message: 'Your new password must be different from the current one.' });
+        return true;
+      }
+
+      const newHash = await hashPasswordSecure(newPassword);
+      await db.prepare("UPDATE users SET password_hash = ?, salt = '' WHERE id = ?").run(newHash, sessionUser.user_id);
+      await clearFailedLogins(sessionUser.username);
+      // Every other device is signed out; this one keeps working
+      await db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?')
+        .run(sessionUser.user_id, hashToken(getAuthToken(req)));
+
+      sendJson(res, 200, { success: true, message: 'Password updated. Other devices have been signed out.' });
+      return true;
+    }
+
+    // -------------------------------------------------------------
+    // ADMIN (/api/admin/*): only the verified Shoeb_095 session. Everyone else gets 403, whatever the path.
+    // -------------------------------------------------------------
+    if (pathname.startsWith('/api/admin/')) {
+      const admin = await requireAdmin(req, res);
+      if (!admin) return true;
+
+      if (pathname === '/api/admin/users' && req.method === 'GET') {
+        const rows = await db.prepare(`
+          SELECT u.id, u.username, u.created_at, u.last_login_at, u.is_disabled,
+                 COALESCE(p.xp, 0) AS xp, COALESCE(p.total_bugs_fixed, 0) AS solved_count
+          FROM users u
+          LEFT JOIN player_progress p ON p.user_id = u.id
+          ORDER BY COALESCE(p.xp, 0) DESC, u.created_at ASC
+          LIMIT 1000
+        `).all();
+        const logs = await db.prepare(`
+          SELECT id, user_id, username, event_type, user_agent, created_at
+          FROM login_logs ORDER BY id DESC LIMIT ${ADMIN_LOG_LIMIT}
+        `).all();
+        sendJson(res, 200, {
+          success: true,
+          users: rows.map(adminUserView),
+          login_logs: logs
+        });
+        return true;
+      }
+
+      if (pathname === '/api/admin/create-user' && req.method === 'POST') {
+        const body = await parseJsonBody(req);
+        const checked = validateNewCredentials(body.username, body.password);
+        if (checked.error) {
+          sendJson(res, 400, { success: false, message: checked.error });
+          return true;
+        }
+        const { userId, createdAt } = await createUserRecord(checked.username, body.password);
+        await logAuthEvent(userId, checked.username, 'signup', 'Created by administrator');
+        sendJson(res, 201, {
+          success: true,
+          message: `Account "${checked.username}" created.`,
+          user: adminUserView({ id: userId, username: checked.username, created_at: createdAt, last_login_at: null, is_disabled: 0, xp: 0, solved_count: 0 })
+        });
+        return true;
+      }
+
+      if (pathname === '/api/admin/toggle-user' && req.method === 'POST') {
+        const body = await parseJsonBody(req);
+        const target = await adminTarget(body.userId ?? body.id, res);
+        if (!target) return true;
+        const disabled = target.is_disabled ? 0 : 1;
+        await db.prepare('UPDATE users SET is_disabled = ? WHERE id = ?').run(disabled, target.id);
+        if (disabled) await deleteUserSessions(target.id); // a disabled account is signed out immediately
+        sendJson(res, 200, {
+          success: true,
+          message: `"${target.username}" is now ${disabled ? 'disabled' : 'active'}.`,
+          user: { id: target.id, username: target.username, is_disabled: disabled }
+        });
+        return true;
+      }
+
+      if (pathname === '/api/admin/delete-user' && req.method === 'DELETE') {
+        let body = {};
+        try { body = await parseJsonBody(req); } catch { /* the id may come in the query string instead */ }
+        const target = await adminTarget(body.userId ?? body.id ?? url.searchParams.get('id'), res);
+        if (!target) return true;
+        await db.batch([
+          { sql: 'DELETE FROM sessions WHERE user_id = ?', args: [target.id] },
+          { sql: 'DELETE FROM login_logs WHERE user_id = ?', args: [target.id] },
+          { sql: 'DELETE FROM player_progress WHERE user_id = ?', args: [target.id] },
+          { sql: 'DELETE FROM login_attempts WHERE username = ? COLLATE NOCASE', args: [target.username] },
+          { sql: 'DELETE FROM users WHERE id = ?', args: [target.id] }
+        ]);
+        sendJson(res, 200, { success: true, message: `"${target.username}" and all of their data were deleted.`, id: target.id });
+        return true;
+      }
+
+      sendJson(res, 404, { success: false, message: 'API endpoint not found.' });
+      return true;
+    }
+
+    // -------------------------------------------------------------
     // LEADERBOARD: Shared Leaderboard (registered hunters only): top 3 + own row unmasked, the rest star-masked
     // -------------------------------------------------------------
     if (pathname === '/api/leaderboard' && req.method === 'GET') {
@@ -550,7 +761,7 @@ export async function handleApiRoute(req, res) {
           p.completed_missions
         FROM users u
         JOIN player_progress p ON u.id = p.user_id
-        WHERE u.is_banned = 0
+        WHERE u.is_banned = 0 AND u.is_disabled = 0
         ORDER BY p.xp DESC, p.total_bugs_fixed DESC, u.created_at ASC
         LIMIT 100
       `).all();
@@ -589,7 +800,7 @@ export async function handleApiRoute(req, res) {
             p.completed_missions
           FROM users u
           JOIN player_progress p ON u.id = p.user_id
-          WHERE u.id = ? AND u.is_banned = 0
+          WHERE u.id = ? AND u.is_banned = 0 AND u.is_disabled = 0
         `).get(currentSession.user_id);
 
         if (myRow) {
@@ -597,7 +808,7 @@ export async function handleApiRoute(req, res) {
             SELECT COUNT(*) AS cnt
             FROM users u
             JOIN player_progress p ON u.id = p.user_id
-            WHERE u.is_banned = 0 AND (
+            WHERE u.is_banned = 0 AND u.is_disabled = 0 AND (
               p.xp > ? OR
               (p.xp = ? AND p.total_bugs_fixed > ?) OR
               (p.xp = ? AND p.total_bugs_fixed = ? AND u.created_at < ?)

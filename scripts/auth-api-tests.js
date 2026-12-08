@@ -297,6 +297,174 @@ test('Quick Preview: sign-up credits only the 4 valid preview solves, validated 
   assert.strictEqual(login.json.progress.xp, 0);
 });
 
+// ---------------------------------------------------------------------------------------------------------
+// Change password + administrator
+// ---------------------------------------------------------------------------------------------------------
+const loginAs = (username, password = PASSWORD) => call('POST', '/api/auth/login', { username, password });
+const registerAs = async (username, password = PASSWORD) => {
+  const r = await call('POST', '/api/auth/register', { username, password });
+  assert.strictEqual(r.status, 201, `${username}: ${JSON.stringify(r.json)}`);
+  return r.json;
+};
+
+/** Sign in as the administrator, whatever state the temp database was left in. */
+async function adminSession() {
+  const { hashPasswordSecure } = await import('../server/auth.js');
+  const existing = await db.prepare("SELECT id FROM users WHERE username = 'Shoeb_095' COLLATE NOCASE").get();
+  if (existing) {
+    await db.prepare("UPDATE users SET password_hash = ?, salt = '', is_disabled = 0 WHERE id = ?").run(await hashPasswordSecure(PASSWORD), existing.id);
+  } else {
+    await registerAs('Shoeb_095');
+  }
+  const r = await loginAs('Shoeb_095');
+  assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+  return r.json;
+}
+
+test('POST /api/change-password validates the current password and updates it cleanly', async () => {
+  resetRateLimits();
+  const u = await registerAs('Pw_Changer');
+  const other = await loginAs('Pw_Changer'); // a second device
+  assert.strictEqual(other.status, 200);
+  const change = body => call('POST', '/api/change-password', body, u.token);
+
+  assert.strictEqual((await call('POST', '/api/change-password', { currentPassword: PASSWORD, newPassword: 'brand-new-pass-1' })).status, 401, 'needs a session');
+  assert.strictEqual((await change({ currentPassword: 'wrong-password-1', newPassword: 'brand-new-pass-1' })).status, 401, 'wrong current password');
+  assert.strictEqual((await change({ currentPassword: PASSWORD, newPassword: 'brand-new-pass-1', confirmPassword: 'something-else-1' })).status, 400, 'confirmation mismatch');
+  assert.strictEqual((await change({ currentPassword: PASSWORD, newPassword: 'short' })).status, 400, 'same minimum length as sign-up');
+  assert.strictEqual((await change({ currentPassword: PASSWORD, newPassword: 'x'.repeat(129) })).status, 400, 'same maximum length as sign-up');
+  assert.strictEqual((await change({ currentPassword: PASSWORD, newPassword: 'pw_changer' })).status, 400, 'not the username');
+  assert.strictEqual((await change({ currentPassword: PASSWORD, newPassword: PASSWORD })).status, 400, 'must differ from the current one');
+  assert.strictEqual((await change({ newPassword: 'brand-new-pass-1' })).status, 400, 'current password required');
+  assert.strictEqual((await change({ currentPassword: 12345678, newPassword: 'brand-new-pass-1' })).status, 400, 'non-string input');
+  assert.strictEqual((await loginAs('Pw_Changer')).status, 200, 'nothing changed after the rejected attempts');
+
+  const ok = await change({ currentPassword: PASSWORD, newPassword: 'brand-new-pass-1', confirmPassword: 'brand-new-pass-1' });
+  assert.strictEqual(ok.status, 200, JSON.stringify(ok.json));
+  const row = await db.prepare("SELECT password_hash FROM users WHERE username = 'Pw_Changer'").get();
+  assert(!row.password_hash.includes('brand-new-pass-1'), 'stored as a hash, never plaintext');
+
+  assert.strictEqual((await loginAs('Pw_Changer', PASSWORD)).status, 401, 'old password no longer works');
+  assert.strictEqual((await loginAs('Pw_Changer', 'brand-new-pass-1')).status, 200, 'new password works');
+  assert.strictEqual((await call('GET', '/api/auth/me', undefined, u.token)).status, 200, 'this device stays signed in');
+  assert.strictEqual((await call('GET', '/api/auth/me', undefined, other.json.token)).status, 401, 'other devices are signed out');
+});
+
+test('admin: every account except Shoeb_095 gets 403 on /api/admin/*, anonymous gets 401', async () => {
+  resetRateLimits();
+  const decoys = [await registerAs('Shoeb_091'), await registerAs('Shoaib_091'), await registerAs('Shoeb_0950')];
+  const before = await db.prepare('SELECT COUNT(*) AS n FROM users').get();
+  const victim = await registerAs('Not_An_Admin_Target');
+
+  for (const d of decoys) {
+    const t = d.token;
+    assert.strictEqual((await call('GET', '/api/admin/users', undefined, t)).status, 403, `${d.user.username} list`);
+    assert.strictEqual((await call('POST', '/api/admin/create-user', { username: 'Sneaky_One', password: PASSWORD }, t)).status, 403);
+    assert.strictEqual((await call('POST', '/api/admin/toggle-user', { userId: victim.user.id }, t)).status, 403);
+    assert.strictEqual((await call('DELETE', '/api/admin/delete-user', { userId: victim.user.id }, t)).status, 403);
+    assert.strictEqual((await call('GET', '/api/admin/anything-else', undefined, t)).status, 403, 'even unknown admin paths');
+  }
+  for (const [method, route] of [['GET', '/api/admin/users'], ['POST', '/api/admin/create-user'], ['POST', '/api/admin/toggle-user'], ['DELETE', '/api/admin/delete-user']]) {
+    assert.strictEqual((await call(method, route, method === 'GET' ? undefined : {})).status, 401, `${method} ${route} anonymous`);
+  }
+  const after = await db.prepare('SELECT COUNT(*) AS n FROM users').get();
+  assert.strictEqual(after.n, before.n + 1, 'no user was created by a non-admin (only the victim registered)');
+  const still = await db.prepare('SELECT is_disabled FROM users WHERE id = ?').get(victim.user.id);
+  assert.strictEqual(still.is_disabled, 0, 'a non-admin could not disable anyone');
+  assert.strictEqual((await loginAs('Shoeb_091')).status, 200, 'regular accounts keep working normally');
+});
+
+test('admin: Shoeb_095 lists full usernames, creates, disables and deletes users, but never itself', async () => {
+  resetRateLimits();
+  const admin = await adminSession();
+  const t = admin.token;
+
+  // enough users that ranks 4+ would be masked on the public leaderboard
+  const list = await call('GET', '/api/admin/users', undefined, t);
+  assert.strictEqual(list.status, 200, JSON.stringify(list.json));
+  const names = list.json.users.map(u => u.username);
+  for (const n of ['Shoeb_091', 'Shoaib_091', 'Alice_99', 'Shoeb_095']) assert(names.includes(n), `full username ${n} is listed`);
+  assert(!names.some(n => n.includes('*')), 'no masked names in the admin list');
+  const row = list.json.users.find(u => u.username === 'Alice_99');
+  for (const k of ['id', 'username', 'xp', 'solved_count', 'level', 'is_disabled', 'created_at', 'last_login']) assert(k in row, `field ${k}`);
+  assert(list.json.login_logs.length > 0 && list.json.login_logs.length <= 50, 'at most 50 recent log rows');
+  assert(!/password|salt|hash|token/i.test(JSON.stringify(list.json)), 'no credentials in the admin payload');
+
+  // create
+  const created = await call('POST', '/api/admin/create-user', { username: 'Dummy_One', password: 'dummy-pass-123' }, t);
+  assert.strictEqual(created.status, 201, JSON.stringify(created.json));
+  const dummyId = created.json.user.id;
+  assert.strictEqual((await call('POST', '/api/admin/create-user', { username: 'dummy_one', password: 'dummy-pass-123' }, t)).status, 409, 'case-insensitive uniqueness');
+  assert.strictEqual((await call('POST', '/api/admin/create-user', { username: 'Dummy_Two', password: 'short' }, t)).status, 400, 'same password rules');
+  assert.strictEqual((await call('POST', '/api/admin/create-user', { username: 'no spaces', password: 'dummy-pass-123' }, t)).status, 400, 'same username rules');
+  const dummyLogin = await loginAs('Dummy_One', 'dummy-pass-123');
+  assert.strictEqual(dummyLogin.status, 200, 'the created account can sign in');
+
+  // disable: no login, session killed, off the leaderboard; enable: everything back
+  const inBoard = async () => (await call('GET', '/api/leaderboard', undefined, t)).json.leaderboard.some(e => e.username === 'Dummy_One' || /^D\*+ne$/.test(e.username));
+  assert.strictEqual(await inBoard(), true, 'active user is on the leaderboard');
+  const off = await call('POST', '/api/admin/toggle-user', { userId: dummyId }, t);
+  assert.strictEqual(off.status, 200);
+  assert.strictEqual(off.json.user.is_disabled, 1);
+  const blocked = await loginAs('Dummy_One', 'dummy-pass-123');
+  assert.strictEqual(blocked.status, 403);
+  assert.strictEqual(blocked.json.message, 'Account disabled by administrator');
+  assert.strictEqual((await loginAs('Dummy_One', 'wrong-password-9')).status, 401, 'a wrong password still looks like any wrong password');
+  assert.strictEqual((await call('GET', '/api/auth/me', undefined, dummyLogin.json.token)).status, 401, 'existing session ended');
+  assert.strictEqual(await inBoard(), false, 'disabled users are excluded from the leaderboard');
+  const flagged = (await call('GET', '/api/admin/users', undefined, t)).json.users.find(u => u.id === dummyId);
+  assert.strictEqual(flagged.is_disabled, 1);
+  assert.strictEqual((await call('POST', '/api/admin/toggle-user', { userId: dummyId }, t)).json.user.is_disabled, 0);
+  assert.strictEqual((await loginAs('Dummy_One', 'dummy-pass-123')).status, 200, 'enabled again');
+
+  // the administrator account is untouchable, by id
+  const myId = admin.user.id;
+  const selfToggle = await call('POST', '/api/admin/toggle-user', { userId: myId }, t);
+  assert.strictEqual(selfToggle.status, 403);
+  const selfDelete = await call('DELETE', '/api/admin/delete-user', { userId: myId }, t);
+  assert.strictEqual(selfDelete.status, 403);
+  const me = await db.prepare('SELECT is_disabled FROM users WHERE id = ?').get(myId);
+  assert(me && me.is_disabled === 0, 'Shoeb_095 still exists and is enabled');
+
+  // bad targets
+  assert.strictEqual((await call('POST', '/api/admin/toggle-user', {}, t)).status, 400);
+  assert.strictEqual((await call('POST', '/api/admin/toggle-user', { userId: "x'; DROP TABLE users;--" }, t)).status, 400);
+  assert.strictEqual((await call('DELETE', '/api/admin/delete-user', { userId: crypto.randomUUID() }, t)).status, 404);
+
+  // delete removes the account and everything attached to it
+  const del = await call('DELETE', '/api/admin/delete-user', { userId: dummyId }, t);
+  assert.strictEqual(del.status, 200, JSON.stringify(del.json));
+  for (const [table, col] of [['users', 'id'], ['player_progress', 'user_id'], ['sessions', 'user_id'], ['login_logs', 'user_id']]) {
+    const left = await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${col} = ?`).get(dummyId);
+    assert.strictEqual(left.n, 0, `${table} rows for the deleted user are gone`);
+  }
+  assert.strictEqual((await loginAs('Dummy_One', 'dummy-pass-123')).status, 401, 'deleted user cannot sign in');
+  assert(!(await call('GET', '/api/admin/users', undefined, t)).json.users.some(u => u.id === dummyId));
+  assert.strictEqual((await call('GET', '/api/admin/users', undefined, t)).status, 200, 'the administrator is unaffected');
+});
+
+test('login logs record logins and sign-ups with the browser, newest 200 only', async () => {
+  resetRateLimits();
+  await db.prepare('DELETE FROM login_logs').run();
+  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0 Safari/537.36';
+  const res = await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': ua }, body: JSON.stringify({ username: 'Log_Subject', password: PASSWORD }) });
+  assert.strictEqual(res.status, 201);
+  await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': ua }, body: JSON.stringify({ username: 'Log_Subject', password: PASSWORD }) });
+  assert.strictEqual((await loginAs('Log_Subject', 'wrong-password-9')).status, 401);
+  const rows = await db.prepare('SELECT username, event_type, user_agent FROM login_logs ORDER BY id').all();
+  assert.deepStrictEqual(rows.map(r => r.event_type), ['signup', 'login'], 'successful events only (failed logins are not logged)');
+  assert(rows.every(r => r.username === 'Log_Subject' && r.user_agent === ua));
+
+  // the table never grows past 200 rows
+  const now = new Date().toISOString();
+  for (let i = 0; i < 230; i++) await db.prepare("INSERT INTO login_logs (user_id, username, event_type, user_agent, created_at) VALUES ('x', 'filler', 'login', '', ?)").run(now);
+  assert.strictEqual((await loginAs('Log_Subject')).status, 200);
+  const count = await db.prepare('SELECT COUNT(*) AS n FROM login_logs').get();
+  assert.strictEqual(count.n, 200);
+  const newest = await db.prepare('SELECT username FROM login_logs ORDER BY id DESC LIMIT 1').get();
+  assert.strictEqual(newest.username, 'Log_Subject', 'the newest event is the one kept');
+});
+
 test('reset wipes progress (and only through its own endpoint)', async () => {
   const r = await call('POST', '/api/player/reset', {}, alice.token);
   assert.strictEqual(r.status, 200, JSON.stringify(r.json));

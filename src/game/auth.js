@@ -35,6 +35,15 @@ export function getAuthUser() {
 }
 
 /**
+ * Whether the signed-in account is the administrator. This only decides what the UI shows: the real check is
+ * server-side (every /api/admin/* call verifies the session and answers 403 to anyone else).
+ */
+export function isAdminUser() {
+  const auth = getAuthUser();
+  return Boolean(auth && typeof auth.username === 'string' && auth.username.toLowerCase() === 'shoeb_095');
+}
+
+/**
  * Attempt to login or register against the persistent shared database.
  * Any state left over from a previous account is wiped before the new account is adopted,
  * so one user's progress can never leak into another's session.

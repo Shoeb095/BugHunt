@@ -228,7 +228,7 @@ export async function validateSession(token) {
 
   const digest = hashToken(token);
   const result = await db.prepare(`
-    SELECT s.token, s.expires_at, u.id as user_id, u.username, u.created_at, u.role, u.is_banned
+    SELECT s.token, s.expires_at, u.id as user_id, u.username, u.created_at, u.role, u.is_banned, u.is_disabled
     FROM sessions s
     JOIN users u ON s.user_id = u.id
     WHERE s.token = ?
@@ -236,7 +236,7 @@ export async function validateSession(token) {
 
   if (!result) return null;
 
-  if (new Date(result.expires_at).getTime() < Date.now() || result.is_banned) {
+  if (new Date(result.expires_at).getTime() < Date.now() || result.is_banned || result.is_disabled) {
     await db.prepare('DELETE FROM sessions WHERE token = ?').run(digest);
     return null;
   }

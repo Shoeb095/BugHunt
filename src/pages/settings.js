@@ -1,6 +1,6 @@
 import { getPlayer, updateSettings, savePlayer } from '../game/player.js';
 import { navigate } from '../router.js';
-import { apiResetProgress, apiGetMe } from '../utils/api.js';
+import { apiResetProgress, apiGetMe, apiChangePassword } from '../utils/api.js';
 import { mergeServerProgress } from '../game/player.js';
 import { showToast, escapeHtml } from '../utils/helpers.js';
 
@@ -47,6 +47,15 @@ export function render(params) {
       .setting-input { width: 250px; }
       .setting-control-col { display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; }
       .setting-input-locked, .setting-input-locked:focus { opacity: 0.55; cursor: not-allowed; border-color: rgba(255,255,255,0.1); }
+      .pw-form { display: flex; flex-direction: column; gap: 0.85rem; padding-top: 1.25rem; margin-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.05); max-width: 420px; }
+      .pw-title { margin: 0; font-size: 1rem; color: var(--text-heading); font-family: var(--font-display); }
+      .pw-form label { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.85rem; font-weight: bold; color: var(--text-primary); }
+      .pw-form .setting-input { width: 100%; box-sizing: border-box; }
+      .pw-feedback { min-height: 1.2rem; font-size: 0.85rem; line-height: 1.35; }
+      .pw-feedback.ok { color: var(--accent-primary); }
+      .pw-feedback.err { color: var(--accent-danger, #ffb4ab); }
+      .pw-btn { align-self: flex-start; background: var(--accent-primary); color: #002113; border: none; border-radius: var(--radius-sm); padding: 0.55rem 1.25rem; font-weight: 700; cursor: pointer; }
+      .pw-btn:disabled { opacity: 0.6; cursor: wait; }
       .setting-note { font-size: 0.72rem; color: var(--text-secondary, #8b949e); max-width: 250px; text-align: right; }
       @media (max-width: 480px) { .setting-control-col { align-items: stretch; } .setting-input, .setting-note { width: 100%; max-width: 100%; text-align: left; } }
       
@@ -88,6 +97,21 @@ export function render(params) {
               <small class="setting-note" id="username-note">Username is permanent and cannot be changed once created.</small>
             </div>
           </div>
+
+          <form class="pw-form" id="change-password-form" autocomplete="off" novalidate>
+            <h3 class="pw-title">🔑 Change Password</h3>
+            <label>Current Password
+              <input type="password" class="setting-input" id="pw-current" autocomplete="current-password" maxlength="128" required>
+            </label>
+            <label>New Password
+              <input type="password" class="setting-input" id="pw-new" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Min. 8 characters" required>
+            </label>
+            <label>Confirm New Password
+              <input type="password" class="setting-input" id="pw-confirm" autocomplete="new-password" minlength="8" maxlength="128" required>
+            </label>
+            <div class="pw-feedback" id="pw-feedback" role="status" aria-live="polite"></div>
+            <button type="submit" class="pw-btn" id="pw-submit">Update Password</button>
+          </form>
         </div>
         
         <div class="settings-section">
@@ -274,6 +298,41 @@ export function init(params) {
       fontSize: document.getElementById('set-font').value
     };
     updateSettings(newSettings);
+  }
+
+  // Change password (the server re-checks everything; these checks just save a round trip)
+  const pwForm = document.getElementById('change-password-form');
+  if (pwForm) {
+    const feedback = document.getElementById('pw-feedback');
+    const submit = document.getElementById('pw-submit');
+    const field = id => document.getElementById(id);
+    const say = (message, ok) => { feedback.textContent = message; feedback.className = `pw-feedback ${ok ? 'ok' : 'err'}`; };
+
+    pwForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const current = field('pw-current').value;
+      const next = field('pw-new').value;
+      const confirm = field('pw-confirm').value;
+      if (!current) return say('Enter your current password.', false);
+      if (next.length < 8) return say('The new password must be at least 8 characters.', false);
+      if (next !== confirm) return say('The new passwords do not match.', false);
+      if (next === current) return say('The new password must be different from the current one.', false);
+
+      submit.disabled = true;
+      say('Updating…', true);
+      try {
+        const res = await apiChangePassword(current, next, confirm);
+        if (res.ok && res.success) {
+          pwForm.reset();
+          say(res.message || 'Password updated.', true);
+          showToast('Password updated', 'success');
+        } else {
+          say(res.message || 'Could not update the password.', false);
+        }
+      } finally {
+        submit.disabled = false;
+      }
+    });
   }
 
   // Export
