@@ -51,3 +51,7 @@ Twenty bosses (5 each for C, C++, Java, Python), assembled in `src/data/boss-dat
 ## Challenge content
 
 `src/data/challenges.js` = original missions; `challenges-extra.js` adds more (ids like `c-bv-01`) and exports `extraChallengeIdsByZone`, which `zones.js` splices into each zone. At load every mission gets `altSolutions` (`challenge-alternatives.js`) and a `diagnostic` built from a spec (`challenge-diagnostics.js`, line numbers computed from `buggyCode`; new missions carry an inline `diag`). Verification is token-based (`src/game/verifier.js`), so `correctCode` plus formatting variants and `altSolutions` pass. `scripts/challenge-tests.js` checks all of this and executes the Python references.
+
+## Interview Vault
+
+`#/interviews` (`src/pages/interviews.js`, content in `src/data/interview-{vault,viva,debug}.js`). Tab A = 28 MCQ flashcards (+15 XP), Tab B = 16 multi-line debugging rounds (+35 XP, checked by the token verifier, nothing executes). Company labels are interview *patterns*, not claims about real papers. First solves are stored in `player.completedInterviews` and synced through `/api/player/progress` (migration `006`, union-merged like other ID lists). `scripts/interview-vault-tests.js` executes the Python references and the Big-O `model`s; C/C++/Java items are hand-traced and structurally checked only (no compilers here), so re-trace by hand when editing them. The desktop header only fits eight nav links from 1360px (`polish.css`); below that the hamburger is shown, because `index.css` `.hidden !important` overrides Tailwind's `lg:flex`.

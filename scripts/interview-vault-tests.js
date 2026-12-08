@@ -1,0 +1,247 @@
+// interview-vault-tests.js — verifies every Interview Vault item (#/interviews). Plain script: `node scripts/interview-vault-tests.js`.
+//
+// What is proven, and how:
+//  * schema     every item has a valid company, tier, language, non-empty code, answer/solution and explanation
+//  * Big-O      each flashcard with a `model` is EXECUTED in Python; the growth of its operation count must match the Big-O
+//               class named by the correct option
+//  * outputs    each flashcard with a `port` is executed in Python; its printed output must equal the correct option
+//  * Python bugs every Python debugging challenge is executed: the starter must produce exactly the documented wrong results,
+//               the reference fix exactly the expected ones, and the O(n^2) item must be much slower than its fix
+//  * grading    the in-app verifier accepts the reference fix and every alternative, tolerates formatting changes, and rejects
+//               the untouched starter, a comment-only edit and an empty editor
+//  * C/C++/Java no compiler is installed here, so those items are hand-traced and structurally checked (balanced tokens),
+//               not executed. This is stated plainly rather than implied.
+import assert from 'node:assert';
+import { spawnSync } from 'node:child_process';
+import {
+  vivaItems, debugItems, allInterviewItems, COMPANIES, TIERS, LANGUAGES, VIVA_XP, DEBUG_XP, validateInterviewItem, filterItems
+} from '../src/data/interview-vault.js';
+import { verifySubmission, tokenize, checkStructure } from '../src/game/verifier.js';
+
+console.log('--- RUNNING INTERVIEW VAULT SUITE ---\n');
+
+let total = 0;
+let passed = 0;
+const failures = [];
+function test(name, fn) {
+  total++;
+  try { fn(); passed++; } catch (err) {
+    failures.push(`${name}: ${err.message}`);
+    console.error(`✗ FAIL: ${name}\n  ${err.message}`);
+  }
+}
+
+// ---------------------------------------------------------------- inventory
+test('content volume: 24+ flashcards and 16+ debugging challenges', () => {
+  assert.ok(vivaItems.length >= 24, `only ${vivaItems.length} flashcards`);
+  assert.ok(debugItems.length >= 16, `only ${debugItems.length} debugging challenges`);
+  assert.ok(allInterviewItems.length >= 40);
+  assert.strictEqual(new Set(allInterviewItems.map(i => i.id)).size, allInterviewItems.length, 'duplicate ids');
+});
+
+test('XP values: +15 per flashcard, +35 per debugging challenge', () => {
+  assert.strictEqual(VIVA_XP, 15);
+  assert.strictEqual(DEBUG_XP, 35);
+  vivaItems.forEach(i => assert.strictEqual(i.xp, 15));
+  debugItems.forEach(i => assert.strictEqual(i.xp, 35));
+});
+
+test('every company appears in both tabs, every language in both tabs', () => {
+  for (const [name, items] of [['flashcards', vivaItems], ['debugging', debugItems]]) {
+    for (const c of COMPANIES) assert.ok(items.some(i => i.company === c.id), `${name}: no ${c.label} item`);
+    for (const l of LANGUAGES) {
+      const n = items.filter(i => i.language === l.id).length;
+      assert.ok(n >= (name === 'flashcards' ? 6 : 4), `${name}: only ${n} ${l.label} items`);
+    }
+    for (const t of TIERS) assert.ok(items.some(i => i.tier === t.id), `${name}: no ${t.label} item`);
+  }
+});
+
+test('the default filter (Fresher / Campus) is rich enough in both tabs', () => {
+  assert.ok(filterItems(vivaItems, { tier: 'fresher' }).length >= 12);
+  assert.ok(filterItems(debugItems, { tier: 'fresher' }).length >= 6);
+  assert.ok(filterItems(debugItems, { tier: 'experienced' }).length >= 6);
+});
+
+test('flashcard answers are spread over all four positions', () => {
+  const counts = [0, 0, 0, 0];
+  vivaItems.forEach(i => counts[i.correctIndex]++);
+  counts.forEach((n, p) => assert.ok(n >= 4, `position ${p} used only ${n} times (${counts.join('/')})`));
+});
+
+test('the spec topics are all present', () => {
+  const hay = vivaItems.map(i => `${i.topic} ${i.title}`.toLowerCase()).join('|');
+  for (const need of ['time complexity', 'array boundaries', 'pointer', 'java oop', 'python runtime']) assert.ok(hay.includes(need), `no ${need} flashcard`);
+  const bigOs = new Set(vivaItems.filter(i => i.bigO).map(i => i.bigO));
+  for (const b of ['O(log n)', 'O(n)', 'O(n log n)', 'O(n²)']) assert.ok(bigOs.has(b), `no ${b} flashcard`);
+  const dbg = debugItems.map(i => `${i.topic} ${i.title}`.toLowerCase()).join('|');
+  for (const need of ['off-by-one', 'overflow', 'string ==', 'nullpointer', 'mutable default', 'dangling', 'uninitialized', 'buffer', 'shift', 'o(n²)']) {
+    assert.ok(dbg.includes(need), `no "${need}" debugging challenge`);
+  }
+});
+
+for (const item of allInterviewItems) {
+  test(`${item.id} (${item.kind}/${item.language}/${item.company}/${item.tier}): schema`, () => {
+    assert.deepStrictEqual(validateInterviewItem(item), []);
+  });
+}
+
+// ---------------------------------------------------------------- python harness
+function findPython() {
+  for (const cmd of ['python', 'python3', 'py']) {
+    const r = spawnSync(cmd, ['--version'], { encoding: 'utf8' });
+    if (!r.error && r.status === 0) return cmd;
+  }
+  return null;
+}
+const python = findPython();
+const runPy = (code, input) => spawnSync(python, ['-I', '-c', code], {
+  encoding: 'utf8', timeout: 60000, input, env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
+});
+const norm = s => String(s).replace(/\r\n/g, '\n').trim().replace(/\s+/g, ' ');
+
+if (!python) {
+  console.log('(python not found: skipping execution checks)\n');
+} else {
+  // ---- Big-O models
+  const CLASS_OF = { 'O(1)': 'const', 'O(log n)': 'log', 'O(n)': 'linear', 'O(n log n)': 'nlogn', 'O(n²)': 'quad', 'O(2ⁿ)': 'exp' };
+  const SIZES = n => (n === 'exp' ? [20, 30] : [1024, 4096]);
+  const modelItems = vivaItems.filter(i => i.model);
+  const payload = modelItems.map(i => ({ id: i.id, src: i.model, sizes: SIZES(CLASS_OF[i.bigO]) }));
+  const driver = `
+import json, sys
+jobs = json.load(sys.stdin)
+out = {}
+for job in jobs:
+    ns = {}
+    exec(job['src'], ns)
+    out[job['id']] = [ns['ops'](n) for n in job['sizes']]
+print(json.dumps(out))
+`;
+  const modelRun = runPy(driver, JSON.stringify(payload));
+  let counts = {};
+  try { counts = JSON.parse(modelRun.stdout); } catch (e) { /* reported below */ }
+
+  const classify = (kind, a, b) => {
+    const r = b / a;
+    switch (kind) {
+      case 'const': return r < 1.05;
+      case 'log': return r > 1.05 && r < 1.6;
+      case 'linear': return r > 3.6 && r < 4.4;
+      case 'nlogn': return r > 4.4 && r < 5.6;
+      case 'quad': return r > 14 && r < 18;
+      case 'exp': return r > 50;
+      default: return false;
+    }
+  };
+
+  test('Big-O models ran without errors', () => {
+    assert.strictEqual(modelRun.status, 0, modelRun.stderr);
+    assert.strictEqual(Object.keys(counts).length, modelItems.length);
+  });
+  test('at least 10 flashcards are backed by an executed Big-O model', () => assert.ok(modelItems.length >= 10, `${modelItems.length}`));
+
+  for (const item of modelItems) {
+    test(`${item.id}: measured growth matches ${item.bigO}`, () => {
+      assert.strictEqual(item.options[item.correctIndex].replace(/^Time\s*/i, '').split(',')[0].trim(), item.bigO, 'correct option does not name the modelled class');
+      const kind = CLASS_OF[item.bigO];
+      assert.ok(kind, `unknown class ${item.bigO}`);
+      const [a, b] = counts[item.id];
+      assert.ok(classify(kind, a, b), `ops grew ${a} -> ${b} (x${(b / a).toFixed(2)}), which is not ${item.bigO}`);
+      // and it must NOT look like any other class
+      for (const other of Object.keys(CLASS_OF).filter(k => CLASS_OF[k] !== kind)) {
+        const k2 = CLASS_OF[other];
+        if (k2 === 'exp') continue;
+        assert.ok(!classify(k2, a, b), `growth also matches ${other}`);
+      }
+    });
+  }
+
+  // ---- printed outputs
+  for (const item of vivaItems.filter(i => i.port)) {
+    test(`${item.id}: Python port prints the marked answer`, () => {
+      const r = runPy(item.port);
+      assert.strictEqual(r.status, 0, r.stderr);
+      assert.strictEqual(norm(r.stdout), norm(item.options[item.correctIndex]));
+      item.options.forEach((o, i) => { if (i !== item.correctIndex) assert.notStrictEqual(norm(o), norm(r.stdout), `distractor ${i} is also correct`); });
+    });
+  }
+
+  // ---- python debugging challenges are really executed
+  for (const item of debugItems.filter(i => i.language === 'python')) {
+    const calls = item.tests.filter(t => t.call);
+    const runAll = code => runPy(`${code}\n\n${calls.map(t => `print(repr(${t.call}))`).join('\n')}\n`);
+    const lines = r => r.stdout.replace(/\r\n/g, '\n').trim().split('\n');
+
+    test(`${item.id}: every test has a call`, () => assert.strictEqual(calls.length, item.tests.length));
+    test(`${item.id}: reference fix produces the expected results`, () => {
+      const r = runAll(item.correctCode);
+      assert.strictEqual(r.status, 0, r.stderr);
+      assert.deepStrictEqual(lines(r), calls.map(t => t.expected));
+    });
+    test(`${item.id}: starter code produces exactly the documented wrong results`, () => {
+      const r = runAll(item.buggyCode);
+      assert.strictEqual(r.status, 0, r.stderr);
+      assert.deepStrictEqual(lines(r), calls.map(t => t.buggy));
+      assert.ok(calls.some((t, i) => lines(r)[i] !== t.expected) || calls.some(t => t.slow), 'the starter is not actually wrong');
+    });
+    for (const [n, alt] of item.altSolutions.entries()) {
+      test(`${item.id}: alternative solution #${n + 1} produces the expected results`, () => {
+        const r = runAll(alt);
+        assert.strictEqual(r.status, 0, r.stderr);
+        assert.deepStrictEqual(lines(r), calls.map(t => t.expected));
+      });
+    }
+    for (const t of calls.filter(c => c.slow)) {
+      test(`${item.id}: the starter is far slower than the fix ("${t.name}")`, () => {
+        const timeIt = code => {
+          const r = runPy(`${code}\nimport time\n_t = time.perf_counter()\n${t.call}\nprint(time.perf_counter() - _t)\n`);
+          assert.strictEqual(r.status, 0, r.stderr);
+          return parseFloat(r.stdout.trim());
+        };
+        const slow = timeIt(item.buggyCode);
+        const fast = timeIt(item.correctCode);
+        assert.ok(slow > fast * 10, `starter ${slow.toFixed(4)}s vs fix ${fast.toFixed(4)}s`);
+        for (const alt of item.altSolutions) assert.ok(timeIt(alt) < slow / 10, 'an alternative is not fast');
+      });
+    }
+  }
+}
+
+// ---------------------------------------------------------------- grading (all languages)
+for (const item of debugItems) {
+  const challenge = { language: item.language, buggyCode: item.buggyCode, correctCode: item.correctCode, altSolutions: item.altSolutions || [] };
+  const commentFor = item.language === 'python' ? '# reviewed' : '// reviewed';
+
+  test(`${item.id}: balanced, well-formed tokens in starter, fix and alternatives`, () => {
+    for (const [label, code] of [['starter', item.buggyCode], ['fix', item.correctCode], ...item.altSolutions.map((a, i) => [`alt ${i + 1}`, a])]) {
+      const { tokens, errors } = tokenize(code, item.language);
+      assert.deepStrictEqual([...errors, ...checkStructure(tokens, errors, item.language)].slice(0, 1), [], `${label} is malformed`);
+    }
+  });
+  test(`${item.id}: the starter carries no hint comments`, () => {
+    assert.ok(!/(bug|fixme|todo|wrong|broken|here is the problem)/i.test(item.buggyCode), 'starter mentions the bug');
+  });
+  test(`${item.id}: verifier accepts the reference fix and every alternative`, () => {
+    assert.ok(verifySubmission(challenge, item.correctCode).passed, 'reference fix rejected');
+    item.altSolutions.forEach((a, i) => assert.ok(verifySubmission(challenge, a).passed, `alternative ${i + 1} rejected`));
+  });
+  test(`${item.id}: verifier tolerates formatting-only changes of the fix`, () => {
+    assert.ok(verifySubmission(challenge, item.correctCode + '\n\n').passed, 'trailing blank lines');
+    assert.ok(verifySubmission(challenge, item.correctCode.replace(/\n/g, '\r\n')).passed, 'CRLF line endings');
+    assert.ok(verifySubmission(challenge, `${commentFor}\n${item.correctCode}\n${commentFor}`).passed, 'added comments');
+  });
+  test(`${item.id}: verifier rejects the untouched starter, a comment-only edit and an empty editor`, () => {
+    assert.ok(!verifySubmission(challenge, item.buggyCode).passed, 'starter accepted');
+    assert.ok(!verifySubmission(challenge, `${commentFor}\n${item.buggyCode}`).passed, 'comment-only edit accepted');
+    assert.ok(!verifySubmission(challenge, '   \n').passed, 'empty editor accepted');
+    assert.ok(!verifySubmission(challenge, item.correctCode.split('\n').slice(0, 6).join('\n')).passed, 'truncated program accepted');
+  });
+}
+
+console.log(`\n${passed}/${total} Interview Vault checks passed${python ? '' : ' (python execution skipped)'}.`);
+console.log('Note: C, C++ and Java items are hand-traced and structurally checked only (no compiler available here).');
+if (failures.length) {
+  console.error(`\n${failures.length} FAILED:\n- ${failures.join('\n- ')}`);
+  process.exit(1);
+}

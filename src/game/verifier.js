@@ -197,7 +197,8 @@ function prevIsLineBreakContext(src, idx) {
 export function checkStructure(tokens, errors, language) {
   const problems = [...errors];
   const stack = [];
-  const pairs = { ')': '(', ']': '[', '}': '{' };
+  // null-prototype lookup: an identifier such as `toString` or `constructor` must not look like a closing bracket
+  const pairs = Object.assign(Object.create(null), { ')': '(', ']': '[', '}': '{' });
   for (const t of tokens) {
     if (t === '(' || t === '[' || t === '{') stack.push(t);
     else if (pairs[t]) {

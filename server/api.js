@@ -573,7 +573,7 @@ export async function handleApiRoute(req, res) {
           streak_current = ?, streak_best = ?, streak_last_play_date = ?,
           total_bugs_fixed = ?, total_time_played = ?, perfect_solves = ?, perfect_streak = ?,
           iq_score = ?, completed_missions = ?, completed_lessons = ?, completed_codeiq = ?,
-          completed_bosses = ?, achievements = ?, settings = ?, updated_at = ?
+          completed_bosses = ?, completed_interviews = ?, achievements = ?, settings = ?, updated_at = ?
         WHERE user_id = ?
       `).run(
         xp, coins, lives, maxLives,
@@ -587,6 +587,7 @@ export async function handleApiRoute(req, res) {
         mergeIds(currentFormatted.completedLessons, body.completedLessons),
         mergeIds(currentFormatted.completedCodeIq, body.completedCodeIq),
         mergeIds(currentFormatted.completedBosses, body.completedBosses),
+        mergeIds(currentFormatted.completedInterviews, body.completedInterviews),
         mergeIds(currentFormatted.achievements, body.achievements),
         JSON.stringify(settings),
         new Date().toISOString(),
@@ -647,7 +648,7 @@ export async function handleApiRoute(req, res) {
           streak_current = 0, streak_best = 0, streak_last_play_date = NULL,
           total_bugs_fixed = 0, total_time_played = 0, perfect_solves = 0, perfect_streak = 0,
           iq_score = 0, completed_missions = '[]', completed_lessons = '[]', completed_codeiq = '[]',
-          completed_bosses = '[]', boss_solutions_viewed = '[]', achievements = '[]', updated_at = ?
+          completed_bosses = '[]', completed_interviews = '[]', boss_solutions_viewed = '[]', achievements = '[]', updated_at = ?
         WHERE user_id = ?
       `).run(new Date().toISOString(), sessionUser.user_id);
       const updated = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(sessionUser.user_id);
@@ -939,6 +940,7 @@ function formatProgressResponse(p) {
     completedLessons: safeJsonParse(p.completed_lessons, []),
     completedCodeIq: safeJsonParse(p.completed_codeiq, []),
     completedBosses: safeJsonParse(p.completed_bosses, []),
+    completedInterviews: safeJsonParse(p.completed_interviews, []),
     bossSolutionsViewed: safeJsonParse(p.boss_solutions_viewed, []),
     achievements: safeJsonParse(p.achievements, []),
     settings: safeJsonParse(p.settings, { sound: true, animations: true, codeTheme: 'dark' }),

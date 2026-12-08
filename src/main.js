@@ -18,6 +18,7 @@ import * as learn from './pages/learn.js';
 import * as errors from './pages/errors.js';
 import * as codeiq from './pages/codeiq.js';
 import * as boss from './pages/boss.js';
+import * as interviews from './pages/interviews.js';
 import * as results from './pages/results.js';
 import * as profile from './pages/profile.js';
 import * as achievements from './pages/achievements.js';
@@ -50,6 +51,7 @@ function createNavbar() {
     { label: 'Why It Failed', path: '/errors', hash: '#/errors' },
     { label: 'Code IQ', path: '/codeiq', hash: '#/codeiq' },
     { label: 'Boss Battles', path: '/boss', hash: '#/boss' },
+    { label: 'Interview Vault', path: '/interviews', hash: '#/interviews' },
     { label: 'Leaderboard', path: '/leaderboard', hash: '#/leaderboard' }
   ];
 
@@ -88,6 +90,7 @@ function createNavbar() {
         <a href="#/errors" class="nav-link">Why Did It Fail?</a>
         <a href="#/codeiq" class="nav-link">Code IQ Arena</a>
         <a href="#/boss" class="nav-link">Boss Battles</a>
+        <a href="#/interviews" class="nav-link">Interview Vault</a>
         <a href="#/leaderboard" class="nav-link">Leaderboard</a>
         <a href="#/profile" class="nav-link">Profile</a>
         <a href="#/achievements" class="nav-link">Achievements</a>
@@ -217,7 +220,7 @@ function attachDropdownListeners() {
 }
 
 // Protected routes that require login
-const PROTECTED_ROUTES = ['/dashboard', '/map', '/hunt', '/learn', '/errors', '/codeiq', '/boss', '/results', '/profile', '/achievements', '/settings'];
+const PROTECTED_ROUTES = ['/dashboard', '/map', '/hunt', '/learn', '/errors', '/codeiq', '/boss', '/interviews', '/results', '/profile', '/achievements', '/settings'];
 
 /**
  * Quick Preview: logged-out visitors can browse the map, see the results screen and play the one preview
@@ -738,6 +741,7 @@ async function initApp() {
   registerRoute('/errors', wrapPage(errors));
   registerRoute('/codeiq', wrapPage(codeiq));
   registerRoute('/boss', wrapPage(boss));
+  registerRoute('/interviews', wrapPage(interviews));
   registerRoute('/results', wrapPage(results));
   registerRoute('/profile', wrapPage(profile));
   registerRoute('/achievements', wrapPage(achievements));

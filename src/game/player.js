@@ -19,6 +19,7 @@ const DEFAULT_PLAYER = {
   completedLessons: [],
   completedCodeIq: [],
   completedBosses: [],
+  completedInterviews: [],
   bossSolutionsViewed: [],
   iqScore: 0,
   failedAttempts: {},
@@ -145,6 +146,7 @@ export function mergeServerProgress(serverProgress, user) {
   merged.completedLessons = union(serverProgress.completedLessons, keepLocal ? local.completedLessons : []);
   merged.completedCodeIq = union(serverProgress.completedCodeIq, keepLocal ? local.completedCodeIq : []);
   merged.completedBosses = union(serverProgress.completedBosses, keepLocal ? local.completedBosses : []);
+  merged.completedInterviews = union(serverProgress.completedInterviews, keepLocal ? local.completedInterviews : []);
   // Bosses whose solution was bought (server-owned list: it can only grow)
   merged.bossSolutionsViewed = union(serverProgress.bossSolutionsViewed, local.bossSolutionsViewed);
   const learnedPenalty = (Array.isArray(serverProgress.bossSolutionsViewed) ? serverProgress.bossSolutionsViewed : [])
@@ -193,6 +195,7 @@ export function markSynced(sent) {
     len(local.completedLessons) === len(sent.completedLessons) &&
     len(local.completedCodeIq) === len(sent.completedCodeIq) &&
     len(local.completedBosses) === len(sent.completedBosses) &&
+    len(local.completedInterviews) === len(sent.completedInterviews) &&
     len(local.achievements) === len(sent.achievements) &&
     (local.totalBugsFixed || 0) === (sent.totalBugsFixed || 0) &&
     ((local.streak && local.streak.current) || 0) === ((sent.streak && sent.streak.current) || 0);
@@ -321,6 +324,28 @@ export function completeCodeIq(itemId, points = 25) {
   return { firstTime: false, pointsEarned: 0, player };
 }
 
+/**
+ * Interview Vault: pay `xp` once per item (first correct solve) and remember the item. Returns
+ * { firstTime, xpEarned, leveledUp, newLevel, player }.
+ */
+export function completeInterview(itemId, xp) {
+  const player = getPlayer();
+  if (!Array.isArray(player.completedInterviews)) player.completedInterviews = [];
+  if (player.completedInterviews.includes(itemId)) return { firstTime: false, xpEarned: 0, leveledUp: false, newLevel: getLevelFromXP(player.xp).level, player };
+  const safeXp = Math.max(0, Math.min(500, Math.floor(Number(xp) || 0)));
+  const before = getLevelFromXP(player.xp);
+  player.completedInterviews.push(itemId);
+  player.xp += safeXp;
+  savePlayer(player);
+  const after = getLevelFromXP(player.xp);
+  return { firstTime: true, xpEarned: safeXp, leveledUp: after.level > before.level, newLevel: after.level, player };
+}
+
+export function hasCompletedInterview(itemId) {
+  const player = getPlayer();
+  return Array.isArray(player.completedInterviews) && player.completedInterviews.includes(itemId);
+}
+
 export function hasCompletedCodeIq(itemId) {
   const player = getPlayer();
   return player.completedCodeIq ? player.completedCodeIq.includes(itemId) : false;
@@ -388,6 +413,7 @@ export function getPlayerStats() {
     perfectSolves: player.perfectSolves,
     completedLessons: player.completedLessons ? player.completedLessons.length : 0,
     completedCodeIq: player.completedCodeIq ? player.completedCodeIq.length : 0,
+    completedInterviews: player.completedInterviews ? player.completedInterviews.length : 0,
     completedBosses: player.completedBosses ? player.completedBosses.length : 0,
     iqScore: player.iqScore || 0
   };

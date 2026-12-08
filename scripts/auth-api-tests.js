@@ -546,6 +546,29 @@ test('boss solution: a stale client cannot push its old XP back up, and reset cl
   assert.strictEqual(me.xp, 0);
 });
 
+test('interview vault: completed items persist, merge as a union, ignore junk ids, and reset clears them', async () => {
+  const { token } = await registerAs('Vault_Runner');
+  const first = await call('POST', '/api/player/progress', { xp: 50, completedInterviews: ['iv-v-01', 'iv-d-02'] }, token);
+  assert.strictEqual(first.status, 200, JSON.stringify(first.json));
+  assert.deepStrictEqual([...first.json.progress.completedInterviews].sort(), ['iv-d-02', 'iv-v-01']);
+
+  // a second device that only knows one item (plus junk) cannot remove or corrupt the list
+  const second = await call('POST', '/api/player/progress', {
+    xp: 50, completedInterviews: ['iv-v-03', '<script>alert(1)</script>', 'x'.repeat(200), 42, null]
+  }, token);
+  assert.deepStrictEqual([...second.json.progress.completedInterviews].sort(), ['iv-d-02', 'iv-v-01', 'iv-v-03']);
+
+  const stale = await call('POST', '/api/player/progress', { xp: 50, completedInterviews: [] }, token);
+  assert.strictEqual(stale.json.progress.completedInterviews.length, 3, 'an empty list from a stale client removes nothing');
+
+  const me = (await call('GET', '/api/auth/me', undefined, token)).json.progress;
+  assert.strictEqual(me.completedInterviews.length, 3, '/api/auth/me reports them too');
+
+  await call('POST', '/api/player/reset', {}, token);
+  const after = (await call('GET', '/api/auth/me', undefined, token)).json.progress;
+  assert.deepStrictEqual(after.completedInterviews, []);
+});
+
 test('reset wipes progress (and only through its own endpoint)', async () => {
   const r = await call('POST', '/api/player/reset', {}, alice.token);
   assert.strictEqual(r.status, 200, JSON.stringify(r.json));
