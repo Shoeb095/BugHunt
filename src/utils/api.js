@@ -73,8 +73,11 @@ async function apiRequest(endpoint, method = 'GET', data = null, opts = {}) {
   }
 }
 
-export async function apiRegister(username, password) {
-  const res = await apiRequest('/api/auth/register', 'POST', { username, password }, { token: null });
+export async function apiRegister(username, password, previewSolves = []) {
+  // Quick Preview carry-over: the guest's trial solves ride along; the server validates every id.
+  const payload = { username, password };
+  if (Array.isArray(previewSolves) && previewSolves.length) payload.previewSolves = previewSolves;
+  const res = await apiRequest('/api/auth/register', 'POST', payload, { token: null });
   if (res.ok && res.token) setSessionToken(res.token);
   return res;
 }

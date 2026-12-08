@@ -2,6 +2,8 @@
 import { load, save, KEYS } from '../utils/storage.js';
 import { apiLogin, apiRegister, apiFinalSyncAndLogout, apiGetLeaderboard, getSessionToken, clearSessionToken, discardPendingProgress } from '../utils/api.js';
 import { mergeServerProgress, clearPlayerState } from './player.js';
+import { getPreviewSolves, clearPreviewSolves } from './preview-store.js';
+import { showToast } from '../utils/helpers.js';
 
 export const LOGGED_OUT_EVENT = 'hunt:logged-out';
 
@@ -57,8 +59,9 @@ export async function login(username, password, isRegistration = false) {
     return { success: false, message: `Password cannot exceed ${MAX_PASSWORD_LENGTH} characters.` };
   }
 
+  // Quick Preview carry-over: a guest's trial solves are sent with sign-up only.
   const res = isRegistration
-    ? await apiRegister(trimmedUsername, password)
+    ? await apiRegister(trimmedUsername, password, getPreviewSolves())
     : await apiLogin(trimmedUsername, password);
 
   if (!res.ok || !res.success || !res.user) {
@@ -66,7 +69,9 @@ export async function login(username, password, isRegistration = false) {
     return { success: false, message: res.detail ? `${base} (${res.detail})` : base };
   }
 
-  // Fresh slate, then adopt the account's server-side state
+  // Fresh slate, then adopt the account's server-side state. The preview solves were either credited
+  // to this new account or belong to a different (returning) one, so they are cleared either way.
+  clearPreviewSolves();
   discardPendingProgress();
   clearPlayerState();
   save(KEYS.AUTH, {
@@ -82,7 +87,8 @@ export async function login(username, password, isRegistration = false) {
     success: true,
     message: isRegistration ? `Account created! Welcome, ${res.user.username}!` : `Welcome back, ${res.user.username}!`,
     isNewAccount: isRegistration,
-    user: res.user
+    user: res.user,
+    previewCredited: res.previewCredited || null
   };
 }
 
@@ -174,6 +180,7 @@ export function renderLoginModal() {
         </form>
         
         <div class="login-footer">
+          <button type="button" class="login-preview-btn" id="login-quick-preview">⚡ Quick Preview (No Login)</button>
           <p id="auth-toggle-prompt">Don't have an account? <a href="#" id="auth-toggle-link" class="text-primary hover:underline font-semibold">Create one here</a></p>
         </div>
       </div>
@@ -185,7 +192,7 @@ export function renderLoginModal() {
  * Attach event listeners to the login/register modal
  * @param {Function} onSuccess — callback after successful login: onSuccess(username, isNewAccount)
  */
-export function initLoginModal(onSuccess) {
+export function initLoginModal(onSuccess, options = {}) {
   // Work on the modal that was just added (the newest overlay) and never bind the same one twice:
   // duplicate listeners would make the eye toggle flip twice per click, i.e. appear to do nothing.
   const overlays = document.querySelectorAll('.login-overlay');
@@ -280,6 +287,17 @@ export function initLoginModal(onSuccess) {
   if (tabSignin) tabSignin.addEventListener('click', () => setMode(false));
   if (tabRegister) tabRegister.addEventListener('click', () => setMode(true));
   reattachToggle();
+  if (options.startInRegister) setMode(true);
+
+  // Quick Preview: try one mission per language without an account (nothing is written to the server)
+  const previewBtn = byId('login-quick-preview');
+  if (previewBtn) {
+    previewBtn.addEventListener('click', () => {
+      root.remove();
+      if (options.onQuickPreview) options.onQuickPreview();
+      else window.location.hash = '#/map';
+    });
+  }
 
   if (!form) return;
 
@@ -300,6 +318,10 @@ export function initLoginModal(onSuccess) {
 
       if (result.success) {
         if (errorBox) errorBox.style.display = 'none';
+        if (result.previewCredited) {
+          const c = result.previewCredited;
+          showToast(`Quick Preview carried over: ${c.count} mission${c.count === 1 ? '' : 's'}, +${c.xp} XP`, 'success', 4500);
+        }
         const overlay = root;
         if (overlay) {
           overlay.style.opacity = '0';
@@ -329,4 +351,20 @@ export function initLoginModal(onSuccess) {
       }
     }
   });
+}
+
+/**
+ * Open the sign-in / create-account modal on top of the current page.
+ * `register: true` starts on the Create Account tab (used by the "Sign up free" prompts in Quick Preview).
+ */
+export function openAuthModal({ register = false, onSuccess } = {}) {
+  const host = document.getElementById('app') || document.body;
+  document.querySelectorAll('.login-overlay').forEach(el => el.remove()); // never stack two modals
+  const wrap = document.createElement('div');
+  wrap.innerHTML = renderLoginModal();
+  host.appendChild(wrap.firstElementChild);
+  initLoginModal((username, isNewAccount) => {
+    if (onSuccess) onSuccess(username, isNewAccount);
+    else window.location.hash = '#/dashboard';
+  }, { startInRegister: register });
 }

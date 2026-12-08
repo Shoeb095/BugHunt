@@ -6,8 +6,7 @@ import { apiGetMe, getSessionToken, SESSION_EXPIRED_EVENT, PROGRESS_SYNCED_EVENT
 // Import game modules
 import { getPlayer, initPlayer, mergeServerProgress, markSynced, PLAYER_CHANGED_EVENT } from './game/player.js';
 import { getLevelFromXP, getRank } from './game/xp.js';
-import { getChallengeById } from './data/challenges.js';
-import { getZones } from './data/zones.js';
+import { isPreviewChallengeId } from './data/preview-challenges.js';
 import { isLoggedIn, getAuthUser, logout, renderLoginModal, initLoginModal } from './game/auth.js';
 
 // Import all pages
@@ -218,8 +217,8 @@ function attachDropdownListeners() {
 const PROTECTED_ROUTES = ['/dashboard', '/map', '/hunt', '/learn', '/errors', '/codeiq', '/boss', '/results', '/profile', '/achievements', '/settings'];
 
 /**
- * Logged-out visitors can try the game before signing up: the map, the results screen and the
- * missions of the first zone (Bug Village). Everything else asks them to sign in.
+ * Quick Preview: logged-out visitors can browse the map, see the results screen and play the one preview
+ * mission per language (src/data/preview-challenges.js). Everything else asks them to sign up.
  */
 function isGuestPlayable(hash) {
   if (hash.startsWith('/map') || hash.startsWith('/results')) return true;
@@ -227,9 +226,7 @@ function isGuestPlayable(hash) {
   if (!m) return false;
   let id;
   try { id = decodeURIComponent(m[1]); } catch (e) { return false; }
-  const challenge = getChallengeById(id);
-  const starterZone = getZones()[0];
-  return Boolean(challenge && starterZone && challenge.zone === starterZone.id);
+  return isPreviewChallengeId(id);
 }
 
 function isProtectedRoute(hash) {
@@ -558,6 +555,25 @@ function injectAuthStyles() {
       color: #6e7681;
       font-size: 0.75rem;
       margin: 0;
+    }
+
+    .login-preview-btn {
+      width: 100%;
+      margin-bottom: 0.85rem;
+      padding: 0.6rem 0.75rem;
+      background: transparent;
+      color: #4edea3;
+      border: 1px dashed rgba(78, 222, 163, 0.45);
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .login-preview-btn:hover {
+      background: rgba(78, 222, 163, 0.08);
+      border-color: #4edea3;
     }
 
     .login-modal.shake {

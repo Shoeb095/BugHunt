@@ -7,6 +7,9 @@ import { updateStreak } from './streaks.js';
 import { checkAchievements } from './achievements.js';
 import { calculateXPReward, getLevelFromXP } from './xp.js';
 import { verifySubmission } from './verifier.js';
+import { isLoggedIn } from './auth.js';
+import { recordPreviewSolve } from './preview-store.js';
+import { isPreviewChallengeId } from '../data/preview-challenges.js';
 
 const MAX_DRAFT_CHARS = 64 * 1024;
 
@@ -150,6 +153,11 @@ export function submitAnswer(userAnswer) {
   const newLevelInfo = getLevelFromXP(player.xp);
   savePlayer(player);
 
+  // Quick Preview (logged out): remember the solve in localStorage only. It is sent with the sign-up request
+  // and credited to the new account by the server; nothing about a guest is ever written to the database.
+  const isPreview = !isLoggedIn() && isPreviewChallengeId(challenge.id);
+  if (isPreview && isFirstCompletion) recordPreviewSolve(challenge.id, xpEarned);
+
   save(KEYS.CURRENT_MISSION, null);
 
   return {
@@ -158,6 +166,7 @@ export function submitAnswer(userAnswer) {
     checks: verdict.checks,
     summary: verdict.summary,
     isFirstCompletion,
+    isPreview,
     xpEarned,
     coinsEarned,
     timeTaken,

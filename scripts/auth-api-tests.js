@@ -254,6 +254,49 @@ test('usernames are permanent: API refuses any attempt to change one', async () 
   assert.strictEqual(ok.status, 200);
 });
 
+test('Quick Preview: sign-up credits only the 4 valid preview solves, validated server-side', async () => {
+  resetRateLimits();
+  const { sanitizePreviewSolves } = await import('../server/api.js');
+
+  // unit level: junk, unknown ids, duplicates and inflated XP are all neutralised
+  assert.deepStrictEqual(sanitizePreviewSolves(undefined), { ids: [], xp: 0, coins: 0 });
+  assert.deepStrictEqual(sanitizePreviewSolves('beginner-001'), { ids: [], xp: 0, coins: 0 }, 'not an array');
+  const mixed = sanitizePreviewSolves(['beginner-001', 'beginner-001', 'beginner-002', 'kernel-007', { id: 'cpp-001', xp: 99999 }, { id: 'java-001', xp: 30 }, null, 42, { id: '__proto__' }]);
+  assert.deepStrictEqual(mixed.ids, ['beginner-001', 'cpp-001', 'java-001'], 'only allowed preview ids, once each');
+  assert.strictEqual(mixed.xp, 100 + 100 + 30, 'reported XP is capped at the mission value');
+  assert.strictEqual(sanitizePreviewSolves(Array.from({ length: 500 }, () => 'beginner-011')).ids.length, 1);
+
+  // end to end: register with a payload, check the Turso/SQLite record and what the API returns
+  const reg = await call('POST', '/api/auth/register', {
+    username: 'Preview_Fan', password: PASSWORD,
+    previewSolves: [{ id: 'beginner-001', xp: 100 }, { id: 'java-001', xp: 30 }, 'kernel-007', 'beginner-001', { id: 'beginner-011', xp: 5000 }]
+  });
+  assert.strictEqual(reg.status, 201, JSON.stringify(reg.json));
+  assert.deepStrictEqual(reg.json.progress.completedMissions.sort(), ['beginner-001', 'beginner-011', 'java-001']);
+  assert.strictEqual(reg.json.progress.xp, 230);
+  assert.strictEqual(reg.json.progress.totalBugsFixed, 3);
+  assert.strictEqual(reg.json.progress.coins, 50 + 20 + 6 + 20, 'starter coins + preview coins');
+  assert.deepStrictEqual(reg.json.previewCredited, { count: 3, xp: 230, coins: 46 });
+  const row = await db.prepare('SELECT xp, total_bugs_fixed FROM player_progress WHERE user_id = ?').get(reg.json.user.id);
+  assert.strictEqual(row.xp, 230);
+  assert.strictEqual(row.total_bugs_fixed, 3);
+
+  // a plain sign-up is untouched, and so is one with an invalid payload type
+  const plain = await call('POST', '/api/auth/register', { username: 'Plain_Joe', password: PASSWORD });
+  assert.strictEqual(plain.status, 201);
+  assert.strictEqual(plain.json.progress.xp, 0);
+  assert.deepStrictEqual(plain.json.progress.completedMissions, []);
+  assert.strictEqual(plain.json.previewCredited, undefined);
+  const junk = await call('POST', '/api/auth/register', { username: 'Junk_Joe', password: PASSWORD, previewSolves: { id: 'beginner-001' } });
+  assert.strictEqual(junk.status, 201);
+  assert.strictEqual(junk.json.progress.xp, 0);
+
+  // logging in never grants preview credit (only the sign-up endpoint does)
+  const login = await call('POST', '/api/auth/login', { username: 'Plain_Joe', password: PASSWORD, previewSolves: ['beginner-001'] });
+  assert.strictEqual(login.status, 200);
+  assert.strictEqual(login.json.progress.xp, 0);
+});
+
 test('reset wipes progress (and only through its own endpoint)', async () => {
   const r = await call('POST', '/api/player/reset', {}, alice.token);
   assert.strictEqual(r.status, 200, JSON.stringify(r.json));

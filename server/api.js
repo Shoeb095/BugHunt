@@ -17,6 +17,7 @@ import {
   USERNAME_REGEX
 } from './auth.js';
 import crypto from 'node:crypto';
+import { PREVIEW_CHALLENGES, isPreviewChallengeId } from '../src/data/preview-challenges.js';
 
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_LIST_ITEMS = 500;
@@ -156,6 +157,28 @@ export function maskUsername(username) {
   return s[0] + '*'.repeat(s.length - 3) + s.slice(-2);
 }
 
+/**
+ * Quick Preview carry-over. A visitor who tried the guest trial sends their solves with the sign-up request.
+ * Nothing from the client is trusted beyond "which of the 4 preview missions did they finish": ids are checked
+ * against the preview table, duplicates and anything else are dropped, and the reward is capped at what that
+ * mission is worth (the client may report less XP than the maximum, e.g. after viewing the solution, never more).
+ */
+export function sanitizePreviewSolves(raw) {
+  const credited = { ids: [], xp: 0, coins: 0 };
+  if (!Array.isArray(raw)) return credited;
+  for (const entry of raw.slice(0, 20)) {
+    const id = typeof entry === 'string' ? entry : (entry && typeof entry === 'object' ? entry.id : null);
+    if (!isPreviewChallengeId(id) || credited.ids.includes(id)) continue;
+    const base = PREVIEW_CHALLENGES[id];
+    const reported = entry && typeof entry === 'object' ? Math.floor(Number(entry.xp)) : NaN;
+    const xp = Number.isFinite(reported) ? Math.max(0, Math.min(base.xp, reported)) : base.xp;
+    credited.ids.push(id);
+    credited.xp += xp;
+    credited.coins += Math.floor(base.coins * xp / base.xp);
+  }
+  return credited;
+}
+
 /** Usernames are permanent. Any write request that tries to set one is refused outright. */
 const USERNAME_FIELDS = ['username', 'newUsername', 'new_username', 'userName'];
 function refuseUsernameChange(body, res) {
@@ -239,6 +262,8 @@ export async function handleApiRoute(req, res) {
         return true;
       }
 
+      const preview = sanitizePreviewSolves(body.previewSolves);
+
       // Hash outside the DB transaction (async, off the event-loop's critical path)
       const userId = crypto.randomUUID();
       const passwordHash = await hashPasswordSecure(rawPassword);
@@ -259,8 +284,11 @@ export async function handleApiRoute(req, res) {
                     total_bugs_fixed, total_time_played, perfect_solves, perfect_streak,
                     iq_score, completed_missions, completed_lessons, completed_codeiq,
                     completed_bosses, achievements, settings, updated_at
-                  ) VALUES (?, 0, 50, 5, 5, 0, 0, NULL, 0, 0, 0, 0, 0, '[]', '[]', '[]', '[]', '[]', ?, ?)`,
-            args: [userId, JSON.stringify({ sound: true, animations: true, codeTheme: 'dark' }), createdAt]
+                  ) VALUES (?, ?, ?, 5, 5, 0, 0, NULL, ?, 0, 0, 0, 0, ?, '[]', '[]', '[]', '[]', ?, ?)`,
+            args: [
+              userId, preview.xp, 50 + preview.coins, preview.ids.length, JSON.stringify(preview.ids),
+              JSON.stringify({ sound: true, animations: true, codeTheme: 'dark' }), createdAt
+            ]
           }
         ]);
       } catch (err) {
@@ -280,7 +308,8 @@ export async function handleApiRoute(req, res) {
         token: session.token,
         expiresAt: session.expiresAt,
         user: { id: userId, username: trimmedUsername, created_at: createdAt, role: 'user' },
-        progress: formatProgressResponse(progress)
+        progress: formatProgressResponse(progress),
+        previewCredited: preview.ids.length ? { count: preview.ids.length, xp: preview.xp, coins: preview.coins } : undefined
       });
       return true;
     }

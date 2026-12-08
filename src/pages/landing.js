@@ -546,7 +546,10 @@ export function render(params) {
           ? `<button class="btn-hero-primary" id="btn-enter-workspace">Continue to Dashboard &rarr;</button>` 
           : `<button class="btn-hero-primary" id="btn-start-hunting">Start Debugging Free</button>`
         }
-        <a href="#/map" class="btn-hero-secondary">Explore 6 Zones</a>
+        ${isLoggedIn()
+          ? `<a href="#/map" class="btn-hero-secondary">Explore 6 Zones</a>`
+          : `<a href="#/map" class="btn-hero-secondary" id="btn-quick-preview">⚡ Quick Preview (No Login)</a>`
+        }
       </div>
 
       <!-- Live Interactive Compiler Showcase -->

@@ -10,6 +10,8 @@ import { zones } from '../src/data/zones.js';
 import { DIAGNOSTIC_SPECS, buildDiagnostic } from '../src/data/challenge-diagnostics.js';
 import { ALT_FIXES } from '../src/data/challenge-alternatives.js';
 import { verifySubmission } from '../src/game/verifier.js';
+import { PREVIEW_CHALLENGES, PREVIEW_CHALLENGE_IDS, isPreviewChallengeId } from '../src/data/preview-challenges.js';
+import { getRootCause, languageLabel } from '../src/game/explain.js';
 import { getFullSolution, getTotalHints, solutionXP, SOLUTION_XP_PERCENT } from '../src/game/hints.js';
 
 console.log('--- RUNNING HUNT CHALLENGE CONTENT SUITE ---\n');
@@ -157,6 +159,40 @@ for (const c of predicts) {
     assert(!verifySubmission(c, '').passed, 'empty answer accepted');
   });
 }
+
+// ---------- Quick Preview (guest trial) ----------
+test('Quick Preview: exactly one real, Easy, Bug Village mission per language, rewards match the table', () => {
+  assert.strictEqual(PREVIEW_CHALLENGE_IDS.length, 4);
+  assert.deepStrictEqual([...new Set(PREVIEW_CHALLENGE_IDS.map(id => PREVIEW_CHALLENGES[id].language))].sort(), ['c', 'cpp', 'java', 'python']);
+  for (const id of PREVIEW_CHALLENGE_IDS) {
+    const c = challenges.find(x => x.id === id);
+    assert(c, `${id} does not exist`);
+    assert.strictEqual(c.language, PREVIEW_CHALLENGES[id].language, `${id} language`);
+    assert.strictEqual(c.mode, 'bug-hunt', `${id} should be a bug-hunt mission`);
+    assert.strictEqual(c.difficulty, 'Easy', `${id} should be Easy`);
+    assert.strictEqual(c.zone, 'bug-village', `${id} should be in the starter zone`);
+    assert.strictEqual(c.xpReward, PREVIEW_CHALLENGES[id].xp, `${id} xp (the server credits from this table)`);
+    assert.strictEqual(c.coinReward, PREVIEW_CHALLENGES[id].coins, `${id} coins`);
+    assert(zones.find(z => z.id === c.zone).challenges.includes(id), `${id} listed in its zone`);
+  }
+  assert(isPreviewChallengeId('beginner-001') && !isPreviewChallengeId('beginner-002') && !isPreviewChallengeId('__proto__') && !isPreviewChallengeId(null));
+});
+
+// ---------- "Why This Bug Happened" ----------
+test('Why This Bug Happened: every mission yields 1-3 crisp sentences with a language label', () => {
+  assert.deepStrictEqual(['c', 'cpp', 'java', 'python'].map(languageLabel), ['C', 'C++', 'Java', 'Python']);
+  for (const c of challenges) {
+    const { language, text } = getRootCause(c);
+    assert.strictEqual(language, languageLabel(c.language), c.id);
+    assert(text.length >= 20 && text.length <= 420, `${c.id}: length ${text.length}`);
+    const sentences = (text.replace(/`[^`]*`/g, 'x').match(/[.!?](\s|$)/g) || []).length;
+    assert(sentences >= 1 && sentences <= 3, `${c.id}: ${sentences} sentences`);
+  }
+  // a long explanation is trimmed to three sentences without cutting inside inline code
+  const long = getRootCause({ language: 'python', explanation: 'First point here. Second `a.b(c)` point. Third point stays. Fourth is dropped. Fifth too.' });
+  assert.strictEqual(long.text, 'First point here. Second `a.b(c)` point. Third point stays.');
+  assert(getRootCause({ language: 'c' }).text.length > 20, 'falls back when a mission has no explanation');
+});
 
 // ---------- solution XP ----------
 test('viewing the solution awards a flat 30% of the mission XP as a whole number', () => {

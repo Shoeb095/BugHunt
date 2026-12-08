@@ -4,6 +4,9 @@ import { getPlayer } from '../game/player.js';
 import { getLevelFromXP } from '../game/xp.js';
 import { navigate } from '../router.js';
 import { hasCompletedMission } from '../game/player.js';
+import { isPreviewMode, isPreviewChallengeId, previewBannerHtml, PREVIEW_BANNER_CSS, unlockAllText } from '../game/preview.js';
+import { openAuthModal } from '../game/auth.js';
+import { escapeHtml } from '../utils/helpers.js';
 
 let activeLanguage = 'all';
 let activeDifficulty = 'all';
@@ -18,10 +21,15 @@ export function render(params) {
 
   const currentLevel = getLevelFromXP(player.xp);
   const zones = getZones();
+  const guest = isPreviewMode();
 
   return `
   <div class="mission-map-view">
     <style>
+      ${PREVIEW_BANNER_CSS}
+      .preview-banner { border: 1px solid rgba(78, 222, 163, 0.25); border-radius: var(--radius-md, 8px); margin-bottom: 1.25rem; }
+      .mission-item.preview-locked { opacity: 0.85; }
+      .btn-solve-bug.locked { background: transparent; color: var(--accent-warning, #ffb95f); border-color: rgba(255, 185, 95, 0.35); }
       .mission-map-view {
         box-sizing: border-box;
         width: 100%;
@@ -584,6 +592,7 @@ export function render(params) {
       }
     </style>
 
+    ${guest ? previewBannerHtml() : ''}
     <div class="map-topbar">
       <div class="map-title-area">
         <h1>Debugging Missions & Zones</h1>
@@ -687,9 +696,10 @@ export function render(params) {
             <button 
               class="btn-explore-zone" 
               data-zone-id="${z.id}"
-              ${isLocked ? 'disabled' : ''}
+              ${isLocked && !guest ? 'disabled' : ''}
+              ${isLocked && guest ? 'data-preview-signup' : ''}
             >
-              ${isLocked ? `🔒 Unlocks at Level ${z.requiredLevel}` : `Explore Challenges (${filteredMatches.length})`}
+              ${isLocked ? (guest ? '🔒 Sign up free to unlock' : `🔒 Unlocks at Level ${z.requiredLevel}`) : `Explore Challenges (${filteredMatches.length})`}
             </button>
           </div>
         </div>
@@ -794,6 +804,24 @@ export function init(params) {
       const rawLang = ch.language || 'c';
       const langLabel = rawLang === 'cpp' ? 'C++' : rawLang.toUpperCase();
       const diffClass = String(ch.difficulty || 'Medium').toLowerCase();
+      const previewing = isPreviewMode();
+      const open = !previewing || isPreviewChallengeId(ch.id);
+      if (!open) {
+        return `
+        <div class="mission-item preview-locked">
+          <div class="mission-item-info">
+            <div class="mission-item-title">
+              <span>🔒</span>
+              <span>${ch.title}</span>
+              <span class="lang-pill">${langLabel}</span>
+              <span class="diff-pill diff-${diffClass}">${ch.difficulty}</span>
+              ${ch.isBoss ? '<span class="boss-pill">Boss</span>' : ''}
+            </div>
+            <div class="mission-item-meta"><span class="preview-lock-badge">🔒 ${escapeHtml(unlockAllText())}</span></div>
+          </div>
+          <button class="btn-solve-bug locked" data-preview-signup>Sign up free</button>
+        </div>`;
+      }
       return `
         <div class="mission-item ${completed ? 'completed' : ''}">
           <div class="mission-item-info">
@@ -803,6 +831,7 @@ export function init(params) {
               <span class="lang-pill">${langLabel}</span>
               <span class="diff-pill diff-${diffClass}">${ch.difficulty}</span>
               ${ch.isBoss ? '<span class="boss-pill">Boss</span>' : ''}
+              ${previewing ? '<span class="preview-free-pill">Free preview</span>' : ''}
             </div>
             <div class="mission-item-meta">
               <span>${ch.description}</span>
@@ -821,7 +850,7 @@ export function init(params) {
     }).join('');
 
     // Attach click events to challenge buttons
-    challengesList.querySelectorAll('.btn-solve-bug').forEach(btn => {
+    challengesList.querySelectorAll('.btn-solve-bug:not([data-preview-signup])').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const chId = e.currentTarget.getAttribute('data-ch-id');
         overlay.classList.remove('active');
@@ -830,8 +859,18 @@ export function init(params) {
     });
   }
 
+  // Quick Preview: every "Sign up free" prompt (banner, locked zone, locked mission) opens Create Account
+  function askToSignUp() {
+    overlay.classList.remove('active');
+    openAuthModal({ register: true, onSuccess: () => navigate('/dashboard') });
+  }
+  document.querySelector('.mission-map-view').addEventListener('click', (e) => {
+    const trigger = e.target.closest('[data-preview-signup]');
+    if (trigger && !trigger.classList.contains('btn-explore-zone')) askToSignUp();
+  });
+
   function updateZoneCounts() {
-    document.querySelectorAll('.btn-explore-zone:not([disabled])').forEach(btn => {
+    document.querySelectorAll('.btn-explore-zone:not([disabled]):not([data-preview-signup])').forEach(btn => {
       const zone = getZones().find(z => z.id === btn.getAttribute('data-zone-id'));
       if (!zone) return;
       const count = zone.challenges
@@ -894,6 +933,7 @@ export function init(params) {
   // Open Zone buttons
   document.querySelectorAll('.btn-explore-zone').forEach(btn => {
     btn.addEventListener('click', (e) => {
+      if (btn.hasAttribute('data-preview-signup')) { askToSignUp(); return; }
       const zoneId = e.currentTarget.getAttribute('data-zone-id');
       activeZoneId = zoneId;
       renderDrawerChallenges(zoneId);

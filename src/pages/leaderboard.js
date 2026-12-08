@@ -3,6 +3,7 @@ import { getLevelFromXP } from '../game/xp.js';
 import { formatNumber, escapeHtml } from '../utils/helpers.js';
 import { getAuthUser } from '../game/auth.js';
 import { apiGetLeaderboard } from '../utils/api.js';
+import { shareText, leaderboardShareText } from '../utils/share.js';
 
 const SORTS = {
   xp: { label: 'XP', value: p => p.xp, text: p => `${formatNumber(p.xp)} XP` },
@@ -46,6 +47,7 @@ function podiumHtml(top3, sortKey) {
         <div class="podium-name" style="${p.isPlayer ? 'color: var(--accent-primary)' : ''}">
           ${escapeHtml(p.name)}${p.isPlayer ? ' <span class="you-tag">You</span>' : ''}
         </div>
+        ${p.isPlayer ? '<button type="button" class="share-btn" data-share-result title="Copy your result to share">📋 Share Result</button>' : ''}
         <div class="podium-score">${text(p)}</div>
         <div class="podium-meta">
           ${sortKey !== 'xp' ? `${formatNumber(p.xp)} XP · ` : ''}${p.bugsFixed} Bugs · Lvl ${p.level}
@@ -66,6 +68,7 @@ function rowsHtml(players, startRank, sortKey) {
           <div class="player-col">
             <div class="avatar-small">${escapeHtml(p.name.charAt(0).toUpperCase())}</div>
             <span class="lb-name">${escapeHtml(p.name)}${p.isPlayer ? ' <span class="you-tag">You</span>' : ''}</span>
+            ${p.isPlayer ? '<button type="button" class="share-btn" data-share-result title="Copy your result to share">📋 Share Result</button>' : ''}
           </div>
         </td>
         <td>${p.level}</td>
@@ -86,6 +89,25 @@ function skeletonRows(n = 4) {
       <td><div class="lb-skeleton-bar" style="width:2rem"></div></td>
       <td class="hide-mobile"><div class="lb-skeleton-bar" style="width:2rem"></div></td>
     </tr>`).join('');
+}
+
+/** The signed-in player's current standing from the board, for the Share Result text. */
+function myStanding() {
+  if (!state || state.loading) return null;
+  const sorted = sortPlayers(state.players, state.sort);
+  const idx = sorted.findIndex(p => p.isPlayer);
+  if (idx < 0) return null;
+  const me = sorted[idx];
+  const rank = (state.sort === 'xp' && me.serverRank) ? me.serverRank : idx + 1;
+  // The API lists at most the top 100 hunters, so only quote a total when it is the real count.
+  const total = sorted.length < 100 ? sorted.length : null;
+  return { rank, total, xp: me.xp, level: me.level, bugsFixed: me.bugsFixed };
+}
+
+function shareMyResult() {
+  const standing = myStanding();
+  if (!standing) return;
+  shareText(leaderboardShareText(standing));
 }
 
 /** Paint podium, table, counters and sticky bar from `state`. Safe to call repeatedly. */
@@ -219,6 +241,12 @@ export function render(params) {
         .lb-table th.hide-mobile, .lb-table td.hide-mobile { display: none; }
       }
       .lb-name { overflow-wrap: anywhere; }
+      .share-btn { background: transparent; color: var(--accent-primary); border: 1px solid rgba(78, 222, 163, 0.4); border-radius: 999px; padding: 0.15rem 0.65rem; font-size: 0.72rem; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 0.15s ease; }
+      .share-btn:hover { background: rgba(78, 222, 163, 0.12); }
+      .podium-info .share-btn { margin-top: 0.4rem; }
+      .player-col .share-btn { margin-left: auto; }
+      @media (max-width: 768px) { .podium-info .share-btn { display: none; } }
+      @media (max-width: 480px) { .player-col .share-btn { display: none; } }
       .you-tag { margin-left: 0.35rem; font-size: 0.65rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: rgba(78, 222, 163, 0.15); color: var(--accent-primary); border: 1px solid rgba(78, 222, 163, 0.35); text-transform: uppercase; letter-spacing: 0.05em; }
       .filter-btn { transition: background-color 0.18s ease, color 0.18s ease, transform 0.1s ease; }
       .filter-btn:active { transform: scale(0.97); }
@@ -268,9 +296,10 @@ export function render(params) {
             <span>${escapeHtml(me.name)} <span class="you-tag">You</span></span>
             <span class="sticky-badge">Rank # of …</span>
           </div>
-          <div class="sticky-stats hide-mobile">
-            <span style="color: var(--accent-xp); margin-right: 1rem;">${formatNumber(me.xp)} XP</span>
-            <span style="color: var(--accent-tertiary)">${me.bugsFixed} Bugs</span>
+          <div class="sticky-stats">
+            <span class="hide-mobile" style="color: var(--accent-xp); margin-right: 1rem;">${formatNumber(me.xp)} XP</span>
+            <span class="hide-mobile" style="color: var(--accent-tertiary); margin-right: 1rem;">${me.bugsFixed} Bugs</span>
+            <button type="button" class="share-btn" data-share-result>📋 Share Result</button>
           </div>
         ` : `
           <div class="sticky-rank">
@@ -301,6 +330,14 @@ export async function init(params) {
       paint();
     }, { signal });
   });
+
+  // One delegated listener covers the podium, the player's table row and the sticky bar (all re-rendered on paint)
+  document.querySelector('.container.page')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-share-result]')) shareMyResult();
+  }, { signal });
+  document.querySelector('.player-sticky')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-share-result]')) shareMyResult();
+  }, { signal });
 
   paint(); // skeleton
 

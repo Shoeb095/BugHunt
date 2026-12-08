@@ -11,6 +11,11 @@ import { getPlayer } from '../game/player.js';
 import { navigate } from '../router.js';
 import { escapeHtml, showToast } from '../utils/helpers.js';
 import { highlightCode } from '../utils/syntax.js';
+import { getRootCause, renderRootCauseText } from '../game/explain.js';
+import { getLevelFromXP } from '../game/xp.js';
+import { isPreviewMode, nextPreviewChallengeId, previewBannerHtml, PREVIEW_BANNER_CSS, unlockAllText } from '../game/preview.js';
+import { openAuthModal } from '../game/auth.js';
+import { shareText, challengeShareText, prefetchStanding, getCachedStanding } from '../utils/share.js';
 
 // Module-level handles so cleanup() can always release timers and listeners
 let timerInterval = null;
@@ -748,6 +753,15 @@ export function render(params) {
       @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
       @keyframes modalIn { from { opacity: 0; transform: translateY(14px) scale(0.97); } to { opacity: 1; transform: none; } }
       .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 1.1rem 1.25rem; border-bottom: 1px solid var(--border-color); flex-wrap: wrap; }
+      ${PREVIEW_BANNER_CSS}
+      .preview-banner { flex-shrink: 0; }
+      .why-callout { background: rgba(255, 185, 95, 0.08); border: 1px solid rgba(255, 185, 95, 0.35); border-left: 4px solid #ffb95f; border-radius: var(--radius-md); padding: 0.75rem 1rem; }
+      .why-callout h4 { margin: 0 0 0.3rem; display: flex; align-items: center; gap: 0.5rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #ffb95f; }
+      .why-callout .why-lang { margin-left: auto; font-size: 0.65rem; padding: 0.05rem 0.5rem; border-radius: 999px; border: 1px solid rgba(255, 185, 95, 0.4); color: #ffb95f; letter-spacing: 0.05em; }
+      .why-callout p { margin: 0; font-size: 0.9rem; line-height: 1.5; color: var(--text-primary); }
+      .why-callout code { background: rgba(0, 0, 0, 0.35); padding: 0.05rem 0.3rem; border-radius: 4px; font-family: var(--font-mono, monospace); font-size: 0.85em; }
+      .preview-signup-note { margin: 0; padding: 0.55rem 1.25rem; font-size: 0.8rem; color: #ffb95f; background: rgba(255, 185, 95, 0.08); border-bottom: 1px solid rgba(255, 185, 95, 0.25); }
+      .modal-foot { flex-wrap: wrap; }
       .modal-body { padding: 1.25rem; display: flex; flex-direction: column; gap: 0.8rem; overflow-y: auto; }
       .modal-foot { padding: 1rem 1.25rem; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 0.75rem; }
       .solution-xp-note { margin: 0.25rem 1.25rem 0; font-size: 0.75rem; color: var(--text-secondary, #8b949e); text-align: right; }
@@ -777,6 +791,7 @@ export function render(params) {
     </style>
 
     <!-- Top Sub-Bar -->
+    ${isPreviewMode() ? previewBannerHtml() : ''}
     <div class="hunt-subbar">
       <div class="subbar-left">
         <a href="#/map" class="btn-back-map">&larr; Map</a>
@@ -993,6 +1008,8 @@ export function init(params) {
   const abort = new AbortController();
   activeAbort = abort;
   const on = (el, type, fn, opts) => { if (el) el.addEventListener(type, fn, { signal: abort.signal, ...opts }); };
+  document.querySelectorAll('.hunt-workspace-root [data-preview-signup]').forEach(btn =>
+    on(btn, 'click', () => openAuthModal({ register: true, onSuccess: () => navigate('/dashboard') })));
 
   const mission = startMission(challengeId);
   const isPredict = challenge.mode === 'predict-output';
@@ -1341,6 +1358,17 @@ export function init(params) {
     const solutionNote = result.isFirstCompletion && result.solutionViewed
       ? `<p class="solution-xp-note">Solution viewed — ${result.solutionXpPercent}% XP awarded</p>`
       : '';
+    // Quick Preview: finish the free missions, then ask for a real account instead of walking into a locked one
+    const previewing = isPreviewMode();
+    const previewNextId = previewing ? nextPreviewChallengeId(challenge.id) : null;
+    const nextLabel = previewing
+      ? (previewNextId ? 'Next Free Preview' : 'Sign Up Free to Continue')
+      : (nextCh ? 'Next Mission' : 'Complete Zone');
+    const previewNote = previewing
+      ? `<p class="preview-signup-note">⚡ Quick Preview · ${escapeHtml(unlockAllText())}. Your XP carries over to your new account.</p>`
+      : '';
+    const rootCause = getRootCause(challenge);
+    prefetchStanding(); // so the Share Result click can copy synchronously with the player's rank
     const levelUp = result.leveledUp ? `<div class="levelup-chip">LEVEL UP → ${result.newLevel}</div>` : '';
     const achievements = (result.achievementsUnlocked || []).map(a => `<span class="ach-chip">${escapeHtml(a.icon || '🏆')} ${escapeHtml(a.name)}</span>`).join('');
 
@@ -1355,8 +1383,13 @@ export function init(params) {
             <span class="reward-chip">${escapeHtml(rewardChip)}</span>
           </div>
           ${solutionNote}
+          ${previewNote}
           <div class="modal-body">
             ${levelUp}${achievements ? `<div class="ach-row">${achievements}</div>` : ''}
+            <div class="why-callout" id="why-bug-callout">
+              <h4><span aria-hidden="true">💡</span> Why This Bug Happened <span class="why-lang">${escapeHtml(rootCause.language)}</span></h4>
+              <p>${renderRootCauseText(rootCause.text, escapeHtml)}</p>
+            </div>
             <div class="breakdown-card"><h4 class="text-primary">1. What was wrong?</h4><p>${escapeHtml(fivePoints.whatWasWrong)}</p></div>
             <div class="breakdown-card"><h4 class="text-tertiary">2. Why did the error occur?</h4><p>${escapeHtml(fivePoints.whyItOccurred)}</p></div>
             <div class="breakdown-card"><h4 class="text-secondary">3. Which programming concept is involved?</h4><p>${escapeHtml(fivePoints.conceptInvolved)}</p></div>
@@ -1365,7 +1398,8 @@ export function init(params) {
           </div>
           <div class="modal-foot">
             <button class="btn-modal-secondary" id="btn-back-map" type="button">Back to Map</button>
-            <button class="btn-modal-primary" id="btn-next-mission" type="button"><span>${nextCh ? 'Next Mission' : 'Complete Zone'}</span><span>&rarr;</span></button>
+            <button class="btn-modal-secondary" id="btn-share-result" type="button">📋 Share Result</button>
+            <button class="btn-modal-primary" id="btn-next-mission" type="button"><span>${nextLabel}</span><span>&rarr;</span></button>
           </div>
         </div>
       </div>
@@ -1373,7 +1407,25 @@ export function init(params) {
 
     const next = document.getElementById('btn-next-mission');
     on(document.getElementById('btn-back-map'), 'click', () => navigate('/map'));
-    on(next, 'click', () => navigate(nextCh ? `/hunt/${nextCh.id}` : '/map'));
+    on(document.getElementById('btn-share-result'), 'click', () => {
+      const player = getPlayer();
+      const standing = getCachedStanding();
+      shareText(challengeShareText({
+        challenge,
+        result,
+        stats: { level: getLevelFromXP(player.xp).level, bugsFixed: player.totalBugsFixed || 0 },
+        rank: standing && standing.rank,
+        total: standing && standing.total
+      }));
+    });
+    on(next, 'click', () => {
+      if (previewing) {
+        if (previewNextId) navigate(`/hunt/${previewNextId}`);
+        else openAuthModal({ register: true, onSuccess: () => navigate('/dashboard') });
+        return;
+      }
+      navigate(nextCh ? `/hunt/${nextCh.id}` : '/map');
+    });
     if (next) next.focus();
   };
 
