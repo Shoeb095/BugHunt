@@ -92,6 +92,54 @@ button:disabled { cursor: not-allowed; }
 @keyframes huntFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes huntModalIn { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: none; } }
 
+/* ---------- Cyber-Bug Hunter mascot (sign-in / create-account modal) ---------- */
+.cb-wrap { display: flex; justify-content: center; margin: 0 0 0.9rem; }
+.cb-svg { overflow: visible; filter: drop-shadow(0 0 8px rgba(34, 197, 94, 0.18)); }
+.cb-claw { transition: transform 0.38s cubic-bezier(0.3, 1.25, 0.5, 1); transform-origin: center; transform-box: fill-box; }
+.cb-pupil { transition: transform 0.28s ease-out; }
+.cb-glow { transition: opacity 0.3s ease, filter 0.3s ease; }
+.cb-bulb { animation: cbBlink 2.4s ease-in-out infinite; }
+@keyframes cbBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+/* raised claws sit above the lenses like brow plates */
+.cb-svg .cb-claw-l { transform: translateY(-30px) rotate(-9deg); }
+.cb-svg .cb-claw-r { transform: translateY(-30px) rotate(9deg); }
+.cb-svg[data-state="idle"] .cb-glow { opacity: 0.5; }
+.cb-svg[data-state="watching"] .cb-glow { opacity: 1; filter: drop-shadow(0 0 5px #22c55e); }
+
+/* password focused: both claws shut over the lenses */
+.cb-svg[data-state="covered"] .cb-claw-l,
+.cb-svg[data-state="covered"] .cb-claw-r,
+.cb-svg[data-state="peek"] .cb-claw-l { transform: none; }
+.cb-svg[data-state="covered"] .cb-glow { opacity: 0.2; }
+/* password revealed: the right claw lifts a little so one lens peers out */
+.cb-svg[data-state="peek"] .cb-claw-r { transform: translateY(-30px) rotate(16deg); }
+.cb-svg[data-state="peek"] #cb-lens-r .cb-glow { opacity: 1; filter: drop-shadow(0 0 5px #22c55e); }
+.cb-svg[data-state="peek"] #cb-lens-l .cb-glow { opacity: 0.2; }
+
+/* feedback: the claws lift so the flash is visible even if the password field had them shut */
+.cb-svg[data-flash] .cb-claw-l { transform: translateY(-30px) rotate(-9deg); }
+.cb-svg[data-flash] .cb-claw-r { transform: translateY(-30px) rotate(9deg); }
+/* feedback */
+.cb-svg[data-flash="error"] .cb-lens .cb-glow { opacity: 1; animation: cbErr 0.75s ease-in-out both; }
+.cb-svg[data-flash="error"] .cb-lens > circle:first-child { stroke: #f87171; }
+@keyframes cbErr {
+  0%, 100% { filter: hue-rotate(-142deg) saturate(1.5) drop-shadow(0 0 3px #ef4444); }
+  25%, 75% { filter: hue-rotate(-142deg) saturate(1.8) drop-shadow(0 0 10px #ef4444); }
+  50% { filter: hue-rotate(-142deg) saturate(1.2) drop-shadow(0 0 2px #ef4444); }
+}
+.cb-svg[data-flash="success"] { animation: cbOk 0.9s ease-out both; }
+.cb-svg[data-flash="success"] .cb-glow { opacity: 1; }
+@keyframes cbOk {
+  0% { filter: drop-shadow(0 0 4px rgba(34, 197, 94, 0.3)); }
+  45% { filter: drop-shadow(0 0 22px rgba(74, 222, 128, 0.95)); }
+  100% { filter: drop-shadow(0 0 8px rgba(34, 197, 94, 0.35)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-bulb, .cb-svg[data-flash] { animation: none !important; }
+  .cb-svg[data-flash="success"] { filter: drop-shadow(0 0 16px rgba(74, 222, 128, 0.9)); }
+}
+
 /* ---------- Toasts ---------- */
 .toast { transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
 

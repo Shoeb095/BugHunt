@@ -4,6 +4,7 @@ import { apiLogin, apiRegister, apiFinalSyncAndLogout, apiGetLeaderboard, getSes
 import { mergeServerProgress, clearPlayerState } from './player.js';
 import { getPreviewSolves, clearPreviewSolves } from './preview-store.js';
 import { showToast } from '../utils/helpers.js';
+import { mascotMarkup, initMascot } from './auth-mascot.js';
 
 export const LOGGED_OUT_EVENT = 'hunt:logged-out';
 
@@ -146,6 +147,7 @@ export function renderLoginModal() {
             <span class="material-symbols-outlined text-primary text-2xl" data-icon="bug_report">bug_report</span>
             <span class="font-headline-md font-bold text-primary tracking-tight">BUG HUNT</span>
           </div>
+          ${mascotMarkup()}
           <h2 class="login-title" id="auth-modal-title">Sign In to HUNT</h2>
           <p class="login-subtitle" id="auth-modal-subtitle">Enter your Hunter credentials to resume your missions</p>
         </div>
@@ -223,6 +225,14 @@ export function initLoginModal(onSuccess, options = {}) {
 
   let isRegisterMode = false;
 
+  // Cyber-Bug Hunter mascot above the title: reacts to the focused field, the typed username, the eye toggle
+  // and the login result.
+  const mascot = initMascot(root, {
+    usernameInput: byId('login-username'),
+    passwordInput: byId('login-password'),
+    eyeBtn: byId('login-password-toggle')
+  });
+
   // Show / hide password (one button serves both the Sign In and Create Account tabs)
   const passwordInput = byId('login-password');
   const eyeBtn = byId('login-password-toggle');
@@ -235,6 +245,7 @@ export function initLoginModal(onSuccess, options = {}) {
     const label = visible ? 'Hide password' : 'Show password';
     eyeBtn.setAttribute('aria-label', label);
     eyeBtn.title = label;
+    mascot.update();
   }
 
   if (eyeBtn) {
@@ -333,12 +344,13 @@ export function initLoginModal(onSuccess, options = {}) {
         }
         const overlay = root;
         if (overlay) {
-          overlay.style.opacity = '0';
-          overlay.style.pointerEvents = 'none';
+          mascot.flash('success');
+          overlay.style.pointerEvents = 'none'; // no second submit while the glow plays
+          setTimeout(() => { overlay.style.opacity = '0'; }, 450);
           setTimeout(() => {
             overlay.remove();
             if (onSuccess) onSuccess(username.trim(), result.isNewAccount);
-          }, 300);
+          }, 750);
         } else {
           if (onSuccess) onSuccess(username.trim(), result.isNewAccount);
         }
@@ -347,6 +359,7 @@ export function initLoginModal(onSuccess, options = {}) {
           errorBox.textContent = result.message;
           errorBox.style.display = 'block';
         }
+        mascot.flash('error');
         const modal = root.querySelector('.login-modal');
         if (modal) {
           modal.classList.add('shake');
