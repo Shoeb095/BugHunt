@@ -507,6 +507,36 @@ export function render(params) {
         color: var(--text-muted);
         font-family: var(--font-code);
       }
+
+      .footer-credit {
+        font-size: 0.9rem;
+        color: var(--text-secondary);
+        margin: 1.25rem 0 0.35rem;
+      }
+
+      .footer-credit a {
+        color: var(--accent-primary, #4edea3);
+        font-weight: 600;
+        text-decoration: none;
+        border-bottom: 1px solid transparent;
+        transition: border-color 0.15s ease;
+      }
+
+      .footer-credit a:hover { border-bottom-color: currentColor; }
+
+      .footer-copy {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        margin: 0 0 0.35rem;
+      }
+
+      .footer-tagline {
+        font-size: 0.72rem;
+        letter-spacing: 0.14em;
+        color: var(--text-muted);
+        font-family: var(--font-code);
+        margin: 0;
+      }
     </style>
 
     <!-- Top Navigation -->
@@ -712,6 +742,9 @@ ${DEMO_SNIPPETS.c.diagBug}
     <footer class="landing-footer">
       <p class="footer-quote">"Every mistake is an opportunity to learn."</p>
       <p class="footer-sub">BUG HUNT · Gamified Programming Learning & Debugging Platform · Zero Cost · Client-Side Execution</p>
+      <p class="footer-credit">Designed &amp; Developed by <a href="https://github.com/Shoeb095" target="_blank" rel="noopener noreferrer">Mohammed Shoeb ↗</a></p>
+      <p class="footer-copy">© 2026 Bug Hunter. An independent multi-language debugging arena.</p>
+      <p class="footer-tagline">READ THE CODE. SPOT THE FLAW. SHIP THE FIX.</p>
     </footer>
   </div>
   `;

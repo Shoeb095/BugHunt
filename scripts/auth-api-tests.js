@@ -465,6 +465,87 @@ test('login logs record logins and sign-ups with the browser, newest 200 only', 
   assert.strictEqual(newest.username, 'Log_Subject', 'the newest event is the one kept');
 });
 
+// ---------------------------------------------------------------------------------------------------------
+// Boss solutions: -100 XP, once per boss, never below 0, and not undoable by a stale client
+// ---------------------------------------------------------------------------------------------------------
+test('boss solution: costs exactly 100 XP once per boss and records the boss as viewed', async () => {
+  const { token } = await registerAs('Boss_Buyer');
+  await call('POST', '/api/player/progress', { xp: 450, coins: 50 }, token);
+  const before = (await call('GET', '/api/auth/me', undefined, token)).json.progress;
+  assert.strictEqual(before.xp, 450);
+  assert.deepStrictEqual(before.bossSolutionsViewed, []);
+
+  const first = await call('POST', '/api/player/boss-solution', { bossId: 'boss-c-inventory' }, token);
+  assert.strictEqual(first.status, 200, JSON.stringify(first.json));
+  assert.strictEqual(first.json.charged, 100);
+  assert.strictEqual(first.json.progress.xp, 350);
+  assert.deepStrictEqual(first.json.progress.bossSolutionsViewed, ['boss-c-inventory']);
+
+  const again = await call('POST', '/api/player/boss-solution', { bossId: 'boss-c-inventory' }, token);
+  assert.strictEqual(again.json.charged, 0, 'the same boss is never charged twice');
+  assert.strictEqual(again.json.progress.xp, 350);
+
+  const other = await call('POST', '/api/player/boss-solution', { bossId: 'boss-py-cache' }, token);
+  assert.strictEqual(other.json.progress.xp, 250, 'a different boss costs another 100 XP');
+  assert.deepStrictEqual(other.json.progress.bossSolutionsViewed.sort(), ['boss-c-inventory', 'boss-py-cache']);
+});
+
+test('boss solution: XP is clamped at 0 and never goes negative', async () => {
+  const { token } = await registerAs('Boss_Broke');
+  await call('POST', '/api/player/progress', { xp: 40, coins: 50 }, token);
+  const r = await call('POST', '/api/player/boss-solution', { bossId: 'boss-java-ledger' }, token);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.progress.xp, 0);
+  assert.strictEqual(r.json.charged, 40, 'only the XP the player actually had is taken');
+
+  const zero = await call('POST', '/api/player/boss-solution', { bossId: 'boss-cpp-raii' }, token);
+  assert.strictEqual(zero.json.progress.xp, 0);
+  const row = await db.prepare('SELECT p.xp FROM player_progress p JOIN users u ON u.id = p.user_id WHERE u.username = ?').get('Boss_Broke');
+  assert.ok(row.xp >= 0, 'the database value is never negative');
+});
+
+test('boss solution: needs a session and a real boss id', async () => {
+  assert.strictEqual((await call('POST', '/api/player/boss-solution', { bossId: 'boss-c-inventory' })).status, 401);
+  const { token } = await registerAs('Boss_Prober');
+  await call('POST', '/api/player/progress', { xp: 300, coins: 50 }, token);
+  for (const bossId of ['boss-does-not-exist', '', 42, null, undefined, '../../etc', 'boss-village-elder']) {
+    const r = await call('POST', '/api/player/boss-solution', { bossId }, token);
+    assert.strictEqual(r.status, 400, `bossId ${JSON.stringify(bossId)} must be rejected`);
+  }
+  assert.strictEqual((await call('GET', '/api/auth/me', undefined, token)).json.progress.xp, 300, 'rejected requests cost nothing');
+});
+
+test('boss solution: a defeated boss can be viewed for free', async () => {
+  const { token } = await registerAs('Boss_Winner');
+  await call('POST', '/api/player/progress', { xp: 900, coins: 50, completedBosses: ['boss-java-graph'] }, token);
+  const r = await call('POST', '/api/player/boss-solution', { bossId: 'boss-java-graph' }, token);
+  assert.strictEqual(r.json.charged, 0);
+  assert.strictEqual(r.json.progress.xp, 900);
+});
+
+test('boss solution: a stale client cannot push its old XP back up, and reset clears the list', async () => {
+  const { token } = await registerAs('Boss_Stale');
+  await call('POST', '/api/player/progress', { xp: 800, coins: 50 }, token);
+  await call('POST', '/api/player/boss-solution', { bossId: 'boss-cpp-threads' }, token);
+
+  // another tab still thinks the player has 800 XP and has never heard of the penalty
+  const stale = await call('POST', '/api/player/progress', { xp: 800, coins: 50, bossSolutionsViewed: [] }, token);
+  assert.strictEqual(stale.json.progress.xp, 700, 'the stale XP is ignored');
+
+  // a client that knows about the penalty may keep earning XP again
+  const informed = await call('POST', '/api/player/progress', { xp: 760, coins: 50, bossSolutionsViewed: ['boss-cpp-threads'] }, token);
+  assert.strictEqual(informed.json.progress.xp, 760);
+
+  // the client cannot tamper with the server-owned list
+  const tamper = await call('POST', '/api/player/progress', { xp: 760, bossSolutionsViewed: ['boss-c-ring', 'boss-cpp-threads'] }, token);
+  assert.deepStrictEqual(tamper.json.progress.bossSolutionsViewed, ['boss-cpp-threads']);
+
+  await call('POST', '/api/player/reset', {}, token);
+  const me = (await call('GET', '/api/auth/me', undefined, token)).json.progress;
+  assert.deepStrictEqual(me.bossSolutionsViewed, []);
+  assert.strictEqual(me.xp, 0);
+});
+
 test('reset wipes progress (and only through its own endpoint)', async () => {
   const r = await call('POST', '/api/player/reset', {}, alice.token);
   assert.strictEqual(r.status, 200, JSON.stringify(r.json));

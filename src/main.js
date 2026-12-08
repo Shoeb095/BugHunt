@@ -300,6 +300,7 @@ function wrapPage(pageModule) {
             <span>LLVM 17.0 COMPILER HOOKS CONNECTED</span>
           </div>
           <div class="hidden sm:flex items-center gap-4">
+            <span>Designed &amp; Developed by <a href="https://github.com/Shoeb095" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">Mohammed Shoeb ↗</a></span>
             <a href="#/settings" class="hover:text-on-surface transition-colors">Privacy Policy</a>
             <a href="#/errors" class="hover:text-on-surface transition-colors">Diagnostic Logs</a>
             <span class="font-code-sm text-on-surface-variant font-mono">BUG HUNT v2.4</span>

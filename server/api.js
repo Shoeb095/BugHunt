@@ -21,11 +21,13 @@ import {
 import crypto from 'node:crypto';
 import { PREVIEW_CHALLENGES, isPreviewChallengeId } from '../src/data/preview-challenges.js';
 import { getLevelFromXP } from '../src/game/xp.js';
+import { BOSS_IDS, BOSS_SOLUTION_PENALTY_XP } from '../src/data/boss-data.js';
 
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_LIST_ITEMS = 500;
 const MAX_ID_LENGTH = 64;
 const ID_REGEX = /^[a-zA-Z0-9_\-\.:]{1,64}$/;
+const BOSS_ID_SET = new Set(BOSS_IDS);
 
 // Per-IP limits (sliding window): generous for humans, hostile to scripts
 const LOGIN_IP_LIMIT = { limit: 30, windowMs: 10 * 60 * 1000 };
@@ -534,7 +536,13 @@ export async function handleApiRoute(req, res) {
         return Math.max(min, Math.min(max, n));
       };
 
-      const xp = Math.max(current.xp, int(body.xp, 0, 1000000, current.xp));
+      // A client that has not yet seen a boss-solution penalty must not push its older, higher XP back up.
+      const serverViewed = safeJsonParse(current.boss_solutions_viewed, []);
+      const clientViewed = Array.isArray(body.bossSolutionsViewed) ? body.bossSolutionsViewed : [];
+      const clientKnowsPenalties = serverViewed.every(id => clientViewed.includes(id));
+      const xp = clientKnowsPenalties
+        ? Math.max(current.xp, int(body.xp, 0, 1000000, current.xp))
+        : current.xp;
       const coins = int(body.coins, 0, 100000, current.coins);
       const maxLives = int(body.maxLives, 1, 10, current.max_lives);
       const lives = int(body.lives, 0, maxLives, current.lives);
@@ -591,6 +599,42 @@ export async function handleApiRoute(req, res) {
     }
 
     // -------------------------------------------------------------
+    // PLAYER: View a boss solution (POST /api/player/boss-solution { bossId })
+    // Costs BOSS_SOLUTION_PENALTY_XP (never below 0) and forfeits that boss's bounty. Charged once per boss,
+    // and not at all for a boss the player has already defeated. The viewed list is owned by the server.
+    // -------------------------------------------------------------
+    if (pathname === '/api/player/boss-solution' && req.method === 'POST') {
+      const sessionUser = await requireSession(req, res);
+      if (!sessionUser) return true;
+
+      const body = await parseJsonBody(req);
+      const bossId = typeof body.bossId === 'string' ? body.bossId : '';
+      if (!BOSS_ID_SET.has(bossId)) throw new HttpError(400, 'Unknown boss.');
+
+      const current = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(sessionUser.user_id);
+      const viewed = safeJsonParse(current.boss_solutions_viewed, []);
+      const defeated = safeJsonParse(current.completed_bosses, []).includes(bossId);
+      let charged = 0;
+
+      if (!defeated && !viewed.includes(bossId)) {
+        charged = Math.min(BOSS_SOLUTION_PENALTY_XP, current.xp);
+        viewed.push(bossId);
+        await db.prepare('UPDATE player_progress SET xp = ?, boss_solutions_viewed = ?, updated_at = ? WHERE user_id = ?')
+          .run(current.xp - charged, JSON.stringify(viewed), new Date().toISOString(), sessionUser.user_id);
+      }
+
+      const updated = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(sessionUser.user_id);
+      sendJson(res, 200, {
+        success: true,
+        charged,
+        penalty: BOSS_SOLUTION_PENALTY_XP,
+        alreadyViewed: charged === 0,
+        progress: formatProgressResponse(updated)
+      });
+      return true;
+    }
+
+    // -------------------------------------------------------------
     // PLAYER: Reset progress (explicit, session-authenticated; the merge rules in
     // /progress deliberately never lower values, so a reset needs its own endpoint)
     // -------------------------------------------------------------
@@ -603,7 +647,7 @@ export async function handleApiRoute(req, res) {
           streak_current = 0, streak_best = 0, streak_last_play_date = NULL,
           total_bugs_fixed = 0, total_time_played = 0, perfect_solves = 0, perfect_streak = 0,
           iq_score = 0, completed_missions = '[]', completed_lessons = '[]', completed_codeiq = '[]',
-          completed_bosses = '[]', achievements = '[]', updated_at = ?
+          completed_bosses = '[]', boss_solutions_viewed = '[]', achievements = '[]', updated_at = ?
         WHERE user_id = ?
       `).run(new Date().toISOString(), sessionUser.user_id);
       const updated = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(sessionUser.user_id);
@@ -895,6 +939,7 @@ function formatProgressResponse(p) {
     completedLessons: safeJsonParse(p.completed_lessons, []),
     completedCodeIq: safeJsonParse(p.completed_codeiq, []),
     completedBosses: safeJsonParse(p.completed_bosses, []),
+    bossSolutionsViewed: safeJsonParse(p.boss_solutions_viewed, []),
     achievements: safeJsonParse(p.achievements, []),
     settings: safeJsonParse(p.settings, { sound: true, animations: true, codeTheme: 'dark' }),
     updatedAt: p.updated_at

@@ -284,6 +284,17 @@ function sameTokens(a, b) {
   return true;
 }
 
+function countOccurrences(haystack, needle) {
+  if (!needle.length) return 0;
+  let n = 0;
+  for (let i = 0; i + needle.length <= haystack.length; i++) {
+    let k = 0;
+    while (k < needle.length && haystack[i + k] === needle[k]) k++;
+    if (k === needle.length) n++;
+  }
+  return n;
+}
+
 const analysisCache = new WeakMap();
 
 function analyse(challenge) {
@@ -298,7 +309,15 @@ function analyse(challenge) {
     const fixSeq = [...left, ...correct.slice(h.bStart, h.bEnd), ...right];
     const bugSeq = [...left, ...buggy.slice(h.aStart, h.aEnd), ...right];
     const bugIsLegitimateElsewhere = containsSequence(correct, bugSeq);
-    return { fixSeq, bugSeq, checkBug: !sameTokens(fixSeq, bugSeq) && !bugIsLegitimateElsewhere };
+    return {
+      fixSeq,
+      bugSeq,
+      checkBug: !sameTokens(fixSeq, bugSeq) && !bugIsLegitimateElsewhere,
+      // how often each pattern occurs in the reference (used by strict, count-based verification)
+      fixNeed: Math.max(1, countOccurrences(correct, fixSeq)),
+      bugAllowed: countOccurrences(correct, bugSeq),
+      differs: !sameTokens(fixSeq, bugSeq)
+    };
   });
   const result = { buggy, correct, alts, hunks };
   analysisCache.set(challenge, result);
@@ -380,9 +399,16 @@ export function verifyCode(challenge, userCode) {
     };
   }
 
-  const missing = hunks.filter(h => !containsSequence(tokens, h.fixSeq));
+  // `strictCounts` (multi-bug bosses): a fix pattern that also occurs elsewhere in the reference must occur that
+  // often in the submission, so repairing one of several look-alike places does not count for all of them.
+  const strict = !!challenge.strictCounts;
+  const missing = hunks.filter(h => strict
+    ? countOccurrences(tokens, h.fixSeq) < h.fixNeed
+    : !containsSequence(tokens, h.fixSeq));
   const fixOk = missing.length === 0;
-  const leftover = hunks.filter(h => h.checkBug && containsSequence(tokens, h.bugSeq));
+  const leftover = hunks.filter(h => strict
+    ? h.differs && countOccurrences(tokens, h.bugSeq) > h.bugAllowed
+    : h.checkBug && containsSequence(tokens, h.bugSeq));
   const regressionOk = leftover.length === 0;
   const retention = correct.length ? lcsLength(tokens, correct) / correct.length : 1;
   const retentionOk = retention >= MIN_RETENTION;
@@ -427,4 +453,92 @@ export function describeFixHunks(challenge) {
     fix: h.fixSeq.join(' '),
     bug: h.bugSeq.join(' ')
   }));
+}
+
+const regionCache = new WeakMap();
+const groupCache = new WeakMap();
+
+function countSequence(haystack, needle) {
+  if (!needle.length) return 0;
+  let n = 0;
+  for (let i = 0; i + needle.length <= haystack.length; i++) {
+    let k = 0;
+    while (k < needle.length && haystack[i + k] === needle[k]) k++;
+    if (k === needle.length) n++;
+  }
+  return n;
+}
+
+/**
+ * The single contiguous token region where a one-bug variant differs from the reference: its position in the
+ * reference (`from` .. `to`), the corrected and faulty tokens, and two tokens of context on each side.
+ */
+function analyseRegion(variant) {
+  if (regionCache.has(variant)) return regionCache.get(variant);
+  const a = tokenize(variant.buggyCode, variant.language).tokens;
+  const b = tokenize(variant.correctCode, variant.language).tokens;
+  let p = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  let s = 0;
+  while (s < a.length - p && s < b.length - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+  const result = {
+    reference: b,
+    from: p,
+    to: b.length - s,
+    left: a.slice(Math.max(0, p - CONTEXT_TOKENS), p),
+    right: a.slice(a.length - s, a.length - s + CONTEXT_TOKENS),
+    wideLeft: a.slice(Math.max(0, p - 5), p),
+    wideRight: a.slice(a.length - s, a.length - s + 5),
+    fixCore: b.slice(p, b.length - s),
+    bugCore: a.slice(p, a.length - s)
+  };
+  regionCache.set(variant, result);
+  return result;
+}
+
+/**
+ * Match patterns for every bug of an encounter. A fix is recognised by its corrected tokens plus two tokens of context
+ * on each side. When ANOTHER bug sits inside one of those context windows the neighbour's own fix would change that
+ * context, so the affected side is dropped for that bug. A pattern must occur at least as often as in the reference,
+ * because short fixes can legitimately appear in several places.
+ */
+function analyseGroup(variants) {
+  if (groupCache.has(variants)) return groupCache.get(variants);
+  const regions = variants.map(analyseRegion);
+  const list = regions.map((r, i) => {
+    const near = (lo, hi) => regions.some((o, j) => j !== i && o.from <= hi && o.to >= lo);
+    const leftNear = near(r.from - CONTEXT_TOKENS, r.from) && regions.some((o, j) => j !== i && o.from <= r.from && o.to >= r.from - CONTEXT_TOKENS);
+    const rightNear = regions.some((o, j) => j !== i && o.to >= r.to && o.from <= r.to + CONTEXT_TOKENS);
+    const patterns = [[...r.left, ...r.fixCore, ...r.right]];
+    if (leftNear && r.fixCore.length >= 1) patterns.push([...r.fixCore, ...r.right]);
+    if (rightNear && r.fixCore.length >= 1) patterns.push([...r.left, ...r.fixCore]);
+    if (leftNear && rightNear && r.fixCore.length >= 2) patterns.push([...r.fixCore]);
+    const bugSeq = [...r.left, ...r.bugCore, ...r.right];
+    const wideSeq = [...r.wideLeft, ...r.bugCore, ...r.wideRight];
+    return {
+      wideSeq,
+      wideAllowed: countSequence(r.reference, wideSeq),
+      patterns: patterns.map(seq => ({ seq, need: Math.max(1, countSequence(r.reference, seq)) })),
+      bugSeq,
+      bugAllowed: countSequence(r.reference, bugSeq),
+      checkBug: r.bugCore.length >= 1
+    };
+  });
+  groupCache.set(variants, list);
+  return list;
+}
+
+/**
+ * Per-bug progress for multi-bug encounters. `variants` holds one challenge per bug (the reference program with only
+ * that bug applied). A bug counts as repaired when its corrected token sequence is present in the player's code and
+ * its original faulty sequence has disappeared. One boolean per bug, in order.
+ */
+export function bugFixStates(variants, userCode) {
+  if (!Array.isArray(variants) || !variants.length) return [];
+  if (typeof userCode !== 'string' || userCode.length > MAX_SOURCE_CHARS) return variants.map(() => false);
+  const tokens = tokenize(userCode, variants[0].language).tokens;
+  return analyseGroup(variants).map(({ patterns, bugSeq, bugAllowed, checkBug, wideSeq, wideAllowed }) => {
+    const fixed = patterns.some(({ seq, need }) => countSequence(tokens, seq) >= need);
+    return fixed && countSequence(tokens, wideSeq) <= wideAllowed && (!checkBug || countSequence(tokens, bugSeq) <= bugAllowed);
+  });
 }

@@ -25,3 +25,6 @@ Thumbs.db
 
 # one-off browser-profile recovery utilities (contain local Windows paths; unrelated to the app)
 scripts/*.py
+
+__pycache__/
+*.pyc

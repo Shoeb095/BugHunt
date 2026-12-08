@@ -130,6 +130,10 @@ export function apiResetProgress() {
   return apiRequest('/api/player/reset', 'POST', {});
 }
 
+export function apiBossSolution(bossId) {
+  return apiRequest('/api/player/boss-solution', 'POST', { bossId });
+}
+
 export function apiChangePassword(currentPassword, newPassword, confirmPassword) {
   return apiRequest('/api/change-password', 'POST', { currentPassword, newPassword, confirmPassword });
 }

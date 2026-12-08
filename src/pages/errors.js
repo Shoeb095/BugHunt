@@ -271,7 +271,7 @@ export function render(params) {
         <div class="error-card" id="${err.id}">
           <div class="error-top">
             <div class="error-badges">
-              <span class="badge-cat">${err.language.toUpperCase()}</span>
+              <span class="badge-cat">${err.language === 'cpp' ? 'C++' : err.language.toUpperCase()}</span>
               <span class="badge-cat">${err.category}</span>
               <span class="badge-severity">${err.severity}</span>
             </div>

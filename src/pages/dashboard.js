@@ -213,20 +213,20 @@ export function render(params) {
                 <span class="material-symbols-outlined text-2xl" data-icon="menu_book">menu_book</span>
               </div>
               <span class="bg-surface-container-high text-on-surface-variant border border-outline-variant font-label-sm text-label-sm px-2 py-0.5 rounded font-semibold">
-                12 Lessons
+                ${allLessons.length} Lessons
               </span>
             </div>
             <h3 class="font-headline-md text-headline-md text-on-surface font-semibold mt-4 group-hover:text-tertiary transition-colors">
               Module 2 — Learn the Basics
             </h3>
             <p class="font-body-sm text-body-sm text-on-surface-variant mt-2 leading-relaxed">
-              12 bite-sized 2–5 min lessons from variables to pointers, memory management, and OOP fundamentals.
+              ${allLessons.length} bite-sized lessons across C, C++, Java and Python, from variables to recursion, memory, exceptions and concurrency.
             </p>
           </div>
           <div class="mt-6 pt-4 border-t border-outline-variant/60 flex items-center justify-between">
-            <span class="font-label-sm text-label-sm text-outline">${Math.round((completedLessons / 12) * 100)}% Completed</span>
+            <span class="font-label-sm text-label-sm text-outline">${Math.round((completedLessons / (allLessons.length || 1)) * 100)}% Completed</span>
             <a class="font-code-md text-code-md text-tertiary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/learn">
-              <span>Start Lessons (${completedLessons}/12)</span>
+              <span>Start Lessons (${completedLessons}/${allLessons.length})</span>
               <span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
             </a>
           </div>

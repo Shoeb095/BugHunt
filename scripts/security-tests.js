@@ -128,6 +128,53 @@ test('admin controls are shown for Shoeb_095 only, never for look-alike accounts
   assert.strictEqual(isAdminUser(), false, 'an expired session is not an admin');
 });
 
+// 7b. BOSS SOLUTION PENALTY (client side: the server enforces the -100 XP, see scripts/auth-api-tests.js)
+const playerModule = await import('../src/game/player.js');
+test('a boss whose solution was viewed is cleared for 0 XP / 0 coins; an untouched boss pays its bounty', () => {
+  memory.clear();
+  const player = playerModule.getPlayer();
+  player.xp = 500;
+  player.coins = 80;
+  player.bossSolutionsViewed = ['boss-c-ring'];
+  playerModule.savePlayer(player, { fromServer: true });
+
+  const forfeited = playerModule.completeBoss('boss-c-ring', 1300, 310, 9);
+  assert.strictEqual(forfeited.firstTime, true);
+  assert.strictEqual(forfeited.forfeited, true);
+  assert.strictEqual(forfeited.xpReward, 0);
+  assert.strictEqual(forfeited.coinReward, 0);
+  let after = playerModule.getPlayer();
+  assert.strictEqual(after.xp, 500, 'no XP for a bought solution');
+  assert.strictEqual(after.coins, 80, 'no coins for a bought solution');
+  assert.ok(after.completedBosses.includes('boss-c-ring'), 'the boss still counts as cleared');
+
+  const paid = playerModule.completeBoss('boss-c-text', 1100, 270, 9);
+  assert.strictEqual(paid.xpReward, 1100);
+  after = playerModule.getPlayer();
+  assert.strictEqual(after.xp, 1600);
+  assert.strictEqual(after.coins, 350);
+
+  const repeat = playerModule.completeBoss('boss-c-text', 1100, 270, 9);
+  assert.strictEqual(repeat.firstTime, false, 'a boss pays once');
+  assert.strictEqual(playerModule.getPlayer().xp, 1600);
+});
+
+test('a penalty applied on another device lowers local XP; without one, local progress is never lowered', () => {
+  memory.clear();
+  const player = playerModule.getPlayer();
+  player.xp = 900;
+  playerModule.savePlayer(player); // unsynced local change (dirty)
+  const merged = playerModule.mergeServerProgress({ xp: 800, coins: 50, bossSolutionsViewed: ['boss-java-graph'], completedBosses: [] }, null);
+  assert.strictEqual(merged.xp, 800, 'the server XP is authoritative once it carries a penalty this device has not seen');
+  assert.deepStrictEqual(merged.bossSolutionsViewed, ['boss-java-graph']);
+
+  const player2 = playerModule.getPlayer();
+  player2.xp = 950;
+  playerModule.savePlayer(player2);
+  const merged2 = playerModule.mergeServerProgress({ xp: 800, coins: 50, bossSolutionsViewed: ['boss-java-graph'], completedBosses: [] }, null);
+  assert.strictEqual(merged2.xp, 950, 'a known penalty does not wipe XP earned afterwards');
+});
+
 // 6. CHECKSUM INTEGRITY FORMULA
 test('State checksum reacts sensitively to stat changes', () => {
   function computeChecksum(p) {

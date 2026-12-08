@@ -1,7 +1,8 @@
 // player.js
 import { load, save, KEYS } from '../utils/storage.js';
 import { getLevelFromXP, getRank } from './xp.js';
-import { scheduleProgressSave } from '../utils/api.js';
+import { scheduleProgressSave, flushProgressSave, apiBossSolution } from '../utils/api.js';
+import { LESSON_XP, LESSON_CHECK_BONUS } from '../data/lessons.js';
 
 export const PLAYER_CHANGED_EVENT = 'hunt:player-changed';
 
@@ -18,6 +19,7 @@ const DEFAULT_PLAYER = {
   completedLessons: [],
   completedCodeIq: [],
   completedBosses: [],
+  bossSolutionsViewed: [],
   iqScore: 0,
   failedAttempts: {},
   hintsUsed: {},
@@ -143,10 +145,15 @@ export function mergeServerProgress(serverProgress, user) {
   merged.completedLessons = union(serverProgress.completedLessons, keepLocal ? local.completedLessons : []);
   merged.completedCodeIq = union(serverProgress.completedCodeIq, keepLocal ? local.completedCodeIq : []);
   merged.completedBosses = union(serverProgress.completedBosses, keepLocal ? local.completedBosses : []);
+  // Bosses whose solution was bought (server-owned list: it can only grow)
+  merged.bossSolutionsViewed = union(serverProgress.bossSolutionsViewed, local.bossSolutionsViewed);
+  const learnedPenalty = (Array.isArray(serverProgress.bossSolutionsViewed) ? serverProgress.bossSolutionsViewed : [])
+    .some(id => !(Array.isArray(local.bossSolutionsViewed) && local.bossSolutionsViewed.includes(id)));
   merged.achievements = union(serverProgress.achievements, keepLocal ? local.achievements : []);
 
   const localXp = keepLocal ? Number(local.xp) || 0 : 0;
-  merged.xp = Math.max(Number(serverProgress.xp) || 0, localXp);
+  // A boss-solution penalty applied elsewhere makes the server's XP authoritative; a stale local total must not undo it
+  merged.xp = learnedPenalty ? (Number(serverProgress.xp) || 0) : Math.max(Number(serverProgress.xp) || 0, localXp);
   merged.coins = keepLocal ? (Number(local.coins) || 0) : (Number(serverProgress.coins) || 0);
   merged.lives = keepLocal ? (local.lives ?? serverProgress.lives) : (serverProgress.lives ?? merged.lives);
   merged.maxLives = serverProgress.maxLives || merged.maxLives;
@@ -277,17 +284,22 @@ export function hasCompletedMission(challengeId) {
   return player.completedMissions ? player.completedMissions.includes(challengeId) : false;
 }
 
-export function completeLesson(lessonId, xpReward = 50) {
+/**
+ * Finishing a lesson pays LESSON_XP once, plus LESSON_CHECK_BONUS when its micro-check was answered
+ * correctly. The completed-lesson list is what the server stores, so the reward can never be repeated.
+ */
+export function completeLesson(lessonId, checkPassed = false) {
   const player = getPlayer();
   if (!player.completedLessons) player.completedLessons = [];
   if (!player.completedLessons.includes(lessonId)) {
+    const xpEarned = LESSON_XP + (checkPassed ? LESSON_CHECK_BONUS : 0);
     player.completedLessons.push(lessonId);
-    player.xp += xpReward;
+    player.xp += xpEarned;
     player.coins += 15;
     savePlayer(player);
-    return { firstTime: true, xpEarned: xpReward, player };
+    return { firstTime: true, xpEarned, bonus: checkPassed ? LESSON_CHECK_BONUS : 0, player };
   }
-  return { firstTime: false, xpEarned: 0, player };
+  return { firstTime: false, xpEarned: 0, bonus: 0, player };
 }
 
 export function hasCompletedLesson(lessonId) {
@@ -314,18 +326,46 @@ export function hasCompletedCodeIq(itemId) {
   return player.completedCodeIq ? player.completedCodeIq.includes(itemId) : false;
 }
 
-export function completeBoss(bossId, xpReward = 500, coinReward = 150) {
+export function completeBoss(bossId, xpReward = 500, coinReward = 150, bugCount = 3) {
   const player = getPlayer();
   if (!player.completedBosses) player.completedBosses = [];
   if (!player.completedBosses.includes(bossId)) {
+    // A boss whose solution was bought still counts as cleared, but pays no bounty
+    const forfeited = hasViewedBossSolution(bossId);
+    const xp = forfeited ? 0 : xpReward;
+    const coins = forfeited ? 0 : coinReward;
     player.completedBosses.push(bossId);
-    player.xp += xpReward;
-    player.coins += coinReward;
-    player.totalBugsFixed += 3;
+    player.xp += xp;
+    player.coins += coins;
+    player.totalBugsFixed += bugCount;
     savePlayer(player);
-    return { firstTime: true, xpReward, coinReward, player };
+    return { firstTime: true, xpReward: xp, coinReward: coins, forfeited, player };
   }
-  return { firstTime: false, xpReward: 0, coinReward: 0, player };
+  return { firstTime: false, xpReward: 0, coinReward: 0, forfeited: false, player };
+}
+
+export function hasViewedBossSolution(bossId) {
+  const player = getPlayer();
+  return Array.isArray(player.bossSolutionsViewed) && player.bossSolutionsViewed.includes(bossId);
+}
+
+/**
+ * Buy a boss solution. The server deducts the XP (clamped at 0), records the boss as solution-viewed and answers with
+ * the authoritative totals, which then replace the local ones. Already defeated or already viewed bosses are free.
+ * @returns {Promise<{ok:boolean, charged:number, error?:string}>}
+ */
+export async function viewBossSolution(bossId, penalty = 100) {
+  if (hasCompletedBoss(bossId) || hasViewedBossSolution(bossId)) return { ok: true, charged: 0 };
+  try { await flushProgressSave(); } catch (e) { /* the penalty endpoint is authoritative either way */ }
+  const res = await apiBossSolution(bossId);
+  if (!res.ok || !res.progress) {
+    return { ok: false, charged: 0, error: res.message || res.error || 'Could not reach the server. The solution stays locked.' };
+  }
+  const player = getPlayer();
+  player.xp = Number(res.progress.xp) || 0;
+  player.bossSolutionsViewed = Array.isArray(res.progress.bossSolutionsViewed) ? res.progress.bossSolutionsViewed : [...(player.bossSolutionsViewed || []), bossId];
+  savePlayer(player, { fromServer: true });
+  return { ok: true, charged: Number(res.charged) || 0, penalty };
 }
 
 export function hasCompletedBoss(bossId) {
