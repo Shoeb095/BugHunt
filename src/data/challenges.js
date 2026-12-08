@@ -1,152 +1,152 @@
-import { extraChallenges } from './challenges-extra.js';
+import { allExtraChallenges } from './challenges-extra.js';
 import { applyAlternatives } from './challenge-alternatives.js';
 import { attachDiagnostic } from './challenge-diagnostics.js';
 
 const baseChallenges = [
-  // =============== BUG VILLAGE (BEGINNER) ===============
+  // =============== BUG VILLAGE (EASY) ===============
   {
-    id: 'beginner-001', title: 'Semicolon', description: 'A junior developer wrote a simple C program, but it won\'t compile due to a missing syntax standard.', language: 'c', category: 'syntax', difficulty: 'beginner', zone: 'bug-village', mode: 'bug-hunt',
-    buggyCode: `#include <stdio.h>\n\nint main() {\n    printf("Hello, Bug Hunter!")\n    return 0;\n}`,
-    correctCode: `#include <stdio.h>\n\nint main() {\n    printf("Hello, Bug Hunter!");\n    return 0;\n}`,
-    expectedOutput: 'Hello, Bug Hunter!',
-    explanation: 'In C, every statement must end with a semicolon (;). The printf statement was missing its semicolon, causing a compilation error.',
-    hints: ['Look closely at the line ending inside the main function.', 'In C, almost every statement must end with a specific character.', 'Add a \';\' after the printf statement.'],
-    xpReward: 50, coinReward: 10, timeLimit: 300, tags: ['syntax', 'semicolon', 'c']
+    id: 'beginner-001', title: 'Bitwise Precedence Trap', description: 'Checking whether bit 1 is set in flags fails because == binds tighter than &.', language: 'c', category: 'logic', difficulty: 'Easy', zone: 'bug-village', mode: 'bug-hunt',
+    buggyCode: `#include <stdio.h>\n\nint main() {\n    int flags = 6;\n    if (flags & 2 == 2) {\n        printf("Bit 1 set\\n");\n    }\n    return 0;\n}`,
+    correctCode: `#include <stdio.h>\n\nint main() {\n    int flags = 6;\n    if ((flags & 2) == 2) {\n        printf("Bit 1 set\\n");\n    }\n    return 0;\n}`,
+    expectedOutput: 'Bit 1 set',
+    explanation: 'In C, == has higher precedence than &. `flags & 2 == 2` evaluates as `flags & (2 == 2)` which is `6 & 1 == 0`. Wrap `(flags & 2)` in parentheses.',
+    hints: ['Check C operator precedence between `&` and `==`.', '`2 == 2` evaluates first to `1`, then `6 & 1` is `0`.', 'Wrap `(flags & 2)` in parentheses before comparing with `== 2`.'],
+    xpReward: 100, coinReward: 20, timeLimit: 300, tags: ['precedence', 'bitwise', 'c']
   },
   {
-    id: 'beginner-002', title: 'Wrong Operator', description: 'The program is using an assignment operator inside an IF condition instead of a equality comparison operator.', language: 'c', category: 'syntax', difficulty: 'beginner', zone: 'bug-village', mode: 'bug-hunt',
+    id: 'beginner-002', title: 'Assignment in Condition', description: 'The program assigns 10 to x inside the if condition instead of comparing x to 10.', language: 'c', category: 'logic', difficulty: 'Easy', zone: 'bug-village', mode: 'bug-hunt',
     buggyCode: `#include <stdio.h>\n\nint main() {\n    int x = 5;\n    if (x = 10) {\n        printf("x is 10\\n");\n    }\n    return 0;\n}`,
     correctCode: `#include <stdio.h>\n\nint main() {\n    int x = 5;\n    if (x == 10) {\n        printf("x is 10\\n");\n    }\n    return 0;\n}`,
     expectedOutput: '',
     explanation: 'The = operator is for assignment, while == is for comparison. Using = inside the if statement assigns 10 to x, which evaluates to true.',
     hints: ['Check the operator inside the if condition.', 'Single \'=\' assigns a value. Double \'==\' checks for equality.'],
-    xpReward: 50, coinReward: 10, timeLimit: 300, tags: ['operators', 'c']
+    xpReward: 100, coinReward: 20, timeLimit: 300, tags: ['operators', 'c']
   },
   {
-    id: 'beginner-003', title: 'Undeclared Variable', description: 'The program tries to assign a value to `score` before declaring its data type.', language: 'c', category: 'syntax', difficulty: 'beginner', zone: 'bug-village', mode: 'bug-hunt',
-    buggyCode: `#include <stdio.h>\n\nint main() {\n    score = 100;\n    printf("Score: %d\\n", score);\n    return 0;\n}`,
-    correctCode: `#include <stdio.h>\n\nint main() {\n    int score = 100;\n    printf("Score: %d\\n", score);\n    return 0;\n}`,
-    expectedOutput: 'Score: 100',
-    explanation: 'C requires variable declaration with a type before usage. You must declare score as an int.',
-    hints: ['C requires variable declaration with a type before usage.', 'Add \'int\' before \'score = 100;\'.'],
-    xpReward: 50, coinReward: 10, timeLimit: 300, tags: ['variables', 'c']
+    id: 'beginner-003', title: 'Integer Division Percent', description: 'Computing 75 out of 100 as a percentage always outputs 0.0% because integer division runs before multiplication.', language: 'c', category: 'logic', difficulty: 'Easy', zone: 'bug-village', mode: 'bug-hunt',
+    buggyCode: `#include <stdio.h>\n\nint main() {\n    int done = 75;\n    int total = 100;\n    double pct = done / total * 100;\n    printf("Progress: %.1f%%\\n", pct);\n    return 0;\n}`,
+    correctCode: `#include <stdio.h>\n\nint main() {\n    int done = 75;\n    int total = 100;\n    double pct = (double)done / total * 100;\n    printf("Progress: %.1f%%\\n", pct);\n    return 0;\n}`,
+    expectedOutput: 'Progress: 75.0%',
+    explanation: '`done / total` divides two integers (`75 / 100`), truncating to `0` before multiplying by `100`. Cast `done` to `double` first.',
+    hints: ['What does `75 / 100` evaluate to when both operands are `int`?', 'Integer division truncates to `0` before `* 100` executes.', 'Cast `done` with `(double)done / total * 100`.'],
+    xpReward: 100, coinReward: 20, timeLimit: 300, tags: ['division', 'types', 'c']
   },
   {
-    id: 'beginner-004', title: 'Wrong Format Specifier', description: 'The program prints a floating-point number using an integer format specifier.', language: 'c', category: 'syntax', difficulty: 'beginner', zone: 'bug-village', mode: 'bug-hunt',
+    id: 'beginner-004', title: 'Wrong Format Specifier', description: 'The program prints a floating-point number using an integer format specifier, producing garbage bits.', language: 'c', category: 'types', difficulty: 'Easy', zone: 'bug-village', mode: 'bug-hunt',
     buggyCode: `#include <stdio.h>\n\nint main() {\n    float pi = 3.14;\n    printf("Pi is: %d\\n", pi);\n    return 0;\n}`,
     correctCode: `#include <stdio.h>\n\nint main() {\n    float pi = 3.14;\n    printf("Pi is: %f\\n", pi);\n    return 0;\n}`,
     expectedOutput: 'Pi is: 3.140000',
-    explanation: 'The %d specifier is for integers. To print a float, you must use %f.',
+    explanation: 'The %d specifier is for integers. To print a float/double promoted argument in printf, you must use %f.',
     hints: ['Check the specifier inside printf (%d vs %f).', 'Use \'%f\' to print floating-point numbers.'],
-    xpReward: 50, coinReward: 10, timeLimit: 300, tags: ['printf', 'c']
+    xpReward: 100, coinReward: 20, timeLimit: 300, tags: ['printf', 'c']
   },
   {
-    id: 'beginner-005', title: 'Missing Return', description: 'The main function is declared as returning an int, but no return statement is provided.', language: 'c', category: 'syntax', difficulty: 'beginner', zone: 'bug-village', mode: 'bug-hunt',
-    buggyCode: `#include <stdio.h>\n\nint main() {\n    printf("Done!");\n}`,
-    correctCode: `#include <stdio.h>\n\nint main() {\n    printf("Done!");\n    return 0;\n}`,
-    expectedOutput: 'Done!',
-    explanation: 'Functions with \'int\' return type should explicitly return a value.',
-    hints: ['Functions with \'int\' return type should explicitly return a value.', 'Add \'return 0;\' at the end of main.'],
-    xpReward: 50, coinReward: 10, timeLimit: 300, tags: ['functions', 'c']
+    id: 'beginner-005', title: 'Wrong Loop Update Direction', description: 'Counting down from 5 to 1 increments the counter instead of decrementing it.', language: 'c', category: 'logic', difficulty: 'Easy', zone: 'bug-village', mode: 'bug-hunt',
+    buggyCode: `#include <stdio.h>\n\nint main() {\n    for (int i = 5; i >= 1; i++) {\n        printf("%d\\n", i);\n    }\n    return 0;\n}`,
+    correctCode: `#include <stdio.h>\n\nint main() {\n    for (int i = 5; i >= 1; i--) {\n        printf("%d\\n", i);\n    }\n    return 0;\n}`,
+    expectedOutput: '5\n4\n3\n2\n1',
+    explanation: 'Starting at 5 and testing `i >= 1` while executing `i++` causes `i` to grow indefinitely until signed overflow. Use `i--` to count down.',
+    hints: ['Trace `i` after the first iteration: 5 becomes 6.', 'Which direction should `i` move to reach 1 from 5?', 'Change `i++` to `i--`.'],
+    xpReward: 100, coinReward: 20, timeLimit: 300, tags: ['loops', 'c']
   },
   {
-    id: 'beginner-006', title: 'Wrong Loop Condition', description: 'The loop condition causes an infinite loop because `i` is never increasing or condition is reversed.', language: 'c', category: 'syntax', difficulty: 'beginner', zone: 'bug-village', mode: 'bug-hunt',
+    id: 'beginner-006', title: 'Wrong Loop Condition', description: 'The loop condition `i > 5` is false on entry when `i` starts at 0, so nothing prints.', language: 'c', category: 'logic', difficulty: 'Easy', zone: 'bug-village', mode: 'bug-hunt',
     buggyCode: `#include <stdio.h>\n\nint main() {\n    for (int i = 0; i > 5; i++) {\n        printf("%d\\n", i);\n    }\n    return 0;\n}`,
     correctCode: `#include <stdio.h>\n\nint main() {\n    for (int i = 0; i < 5; i++) {\n        printf("%d\\n", i);\n    }\n    return 0;\n}`,
     expectedOutput: '0\n1\n2\n3\n4\n',
     explanation: 'The loop condition i > 5 is false from the start since i starts at 0. Changing > to < makes the loop run while i is less than 5.',
     hints: ['Check the comparison sign in the for loop.', 'Change \'>\' to \'<\' so the loop runs while i is less than 5.'],
-    xpReward: 50, coinReward: 10, timeLimit: 300, tags: ['loops', 'c']
+    xpReward: 100, coinReward: 20, timeLimit: 300, tags: ['loops', 'c']
   },
   {
-    id: 'beginner-007', title: 'Missing Braces', description: 'Without curly braces, the second statement inside the loop executes only once.', language: 'c', category: 'syntax', difficulty: 'beginner', zone: 'bug-village', mode: 'bug-hunt',
-    buggyCode: `#include <stdio.h>\n\nint main() {\n    for (int i = 0; i < 3; i++)\n        printf("Looping...\\n");\n        printf("Index: %d\\n", i);\n    return 0;\n}`,
-    correctCode: `#include <stdio.h>\n\nint main() {\n    for (int i = 0; i < 3; i++) {\n        printf("Looping...\\n");\n        printf("Index: %d\\n", i);\n    }\n    return 0;\n}`,
-    expectedOutput: 'Looping...\nIndex: 0\nLooping...\nIndex: 1\nLooping...\nIndex: 2\n',
-    explanation: 'Without braces {}, only the first printf is inside the loop. The second runs once after the loop ends.',
-    hints: ['Multiple lines inside a loop require block braces.', 'Wrap both printf statements in curly braces `{}`.'],
-    xpReward: 50, coinReward: 10, timeLimit: 300, tags: ['syntax', 'c']
+    id: 'beginner-007', title: 'Accumulator Reset in Loop', description: 'Summing array elements keeps returning only the last element because the accumulator resets on every iteration.', language: 'c', category: 'logic', difficulty: 'Easy', zone: 'bug-village', mode: 'bug-hunt',
+    buggyCode: `#include <stdio.h>\n\nint main() {\n    int nums[] = {4, 7, 9};\n    int sum = 0;\n    for (int i = 0; i < 3; i++) {\n        int sum = 0;\n        sum += nums[i];\n    }\n    printf("Sum: %d\\n", sum);\n    return 0;\n}`,
+    correctCode: `#include <stdio.h>\n\nint main() {\n    int nums[] = {4, 7, 9};\n    int sum = 0;\n    for (int i = 0; i < 3; i++) {\n        sum += nums[i];\n    }\n    printf("Sum: %d\\n", sum);\n    return 0;\n}`,
+    expectedOutput: 'Sum: 20',
+    explanation: 'Declaring `int sum = 0;` inside the loop shadows the outer `sum` variable and resets the inner copy on every iteration, leaving the outer `sum` at 0.',
+    hints: ['Notice how many `sum` variables exist in `main`.', 'Inner block `int sum = 0;` shadows the outer `sum`.', 'Remove the inner `int sum = 0;` declaration inside the loop.'],
+    xpReward: 100, coinReward: 20, timeLimit: 300, tags: ['scope', 'loops', 'c']
   },
   {
-    id: 'beginner-008', title: 'Wrong Data Type', description: 'Trying to store a decimal value into an integer type loses precision.', language: 'c', category: 'syntax', difficulty: 'beginner', zone: 'bug-village', mode: 'bug-hunt',
+    id: 'beginner-008', title: 'Truncating Float to Int', description: 'Storing a decimal value into an integer type loses the fraction before printing with %f.', language: 'c', category: 'types', difficulty: 'Easy', zone: 'bug-village', mode: 'bug-hunt',
     buggyCode: `#include <stdio.h>\n\nint main() {\n    int price = 19.99;\n    printf("Price: %f\\n", price);\n    return 0;\n}`,
     correctCode: `#include <stdio.h>\n\nint main() {\n    float price = 19.99;\n    printf("Price: %f\\n", price);\n    return 0;\n}`,
     expectedOutput: 'Price: 19.990000',
-    explanation: 'Integers cannot store decimal values. Use float to preserve the decimal portion.',
+    explanation: 'Integers cannot store decimal values and %f causes undefined behavior when passed an int. Use float to preserve the decimal portion.',
     hints: ['Integers cannot store decimal values.', 'Change \'int price\' to \'float price\'.'],
-    xpReward: 50, coinReward: 10, timeLimit: 300, tags: ['types', 'c']
+    xpReward: 100, coinReward: 20, timeLimit: 300, tags: ['types', 'c']
   },
   {
-    id: 'beginner-009', title: 'Uninitialized Variable', description: 'Adding a value to an uninitialized variable leads to unpredictable behavior.', language: 'c', category: 'syntax', difficulty: 'beginner', zone: 'bug-village', mode: 'bug-hunt',
+    id: 'beginner-009', title: 'Uninitialized Variable', description: 'Adding a value to an uninitialized local variable reads indeterminate stack garbage.', language: 'c', category: 'memory', difficulty: 'Easy', zone: 'bug-village', mode: 'bug-hunt',
     buggyCode: `#include <stdio.h>\n\nint main() {\n    int total;\n    total = total + 5;\n    printf("Total: %d\\n", total);\n    return 0;\n}`,
     correctCode: `#include <stdio.h>\n\nint main() {\n    int total = 0;\n    total = total + 5;\n    printf("Total: %d\\n", total);\n    return 0;\n}`,
     expectedOutput: 'Total: 5',
-    explanation: 'Variables contain garbage values if not initialized before use. Always initialize variables.',
-    hints: ['Variables contain garbage values if not initialized before use.', 'Set `total = 0` during declaration.'],
-    xpReward: 50, coinReward: 10, timeLimit: 300, tags: ['variables', 'c']
+    explanation: 'Local variables contain garbage values if not initialized before use. Always initialize accumulators to 0.',
+    hints: ['Local variables contain garbage values if not initialized before use.', 'Set `total = 0` during declaration.'],
+    xpReward: 100, coinReward: 20, timeLimit: 300, tags: ['variables', 'c']
   },
   {
-    id: 'beginner-010', title: 'Array Index Off-by-One', description: 'Accessing an array outside its valid bounds (0 to N-1).', language: 'c', category: 'syntax', difficulty: 'beginner', zone: 'bug-village', mode: 'bug-hunt',
+    id: 'beginner-010', title: 'Array Index Off-by-One', description: 'Accessing the last element of a 3-item array at index 3 reads past the end of the array.', language: 'c', category: 'logic', difficulty: 'Easy', zone: 'bug-village', mode: 'bug-hunt',
     buggyCode: `#include <stdio.h>\n\nint main() {\n    int arr[3] = {10, 20, 30};\n    printf("%d\\n", arr[3]);\n    return 0;\n}`,
     correctCode: `#include <stdio.h>\n\nint main() {\n    int arr[3] = {10, 20, 30};\n    printf("%d\\n", arr[2]);\n    return 0;\n}`,
     expectedOutput: '30',
     explanation: 'Array indexing starts at 0. An array of size 3 has valid indices 0, 1, 2.',
     hints: ['Array indexing starts at 0. An array of size 3 has valid indices 0, 1, 2.', 'Change `arr[3]` to `arr[2]`.'],
-    xpReward: 50, coinReward: 10, timeLimit: 300, tags: ['arrays', 'c']
+    xpReward: 100, coinReward: 20, timeLimit: 300, tags: ['arrays', 'c']
   },
   {
-    id: 'beginner-011', title: 'Indentation Error', description: 'Python relies on indentation levels to define code blocks.', language: 'python', category: 'syntax', difficulty: 'beginner', zone: 'bug-village', mode: 'bug-hunt',
-    buggyCode: `def greet():\nprint("Hello, Python!")\n\ngreet()`,
-    correctCode: `def greet():\n    print("Hello, Python!")\n\ngreet()`,
-    expectedOutput: 'Hello, Python!',
-    explanation: 'Python uses indentation (whitespace at the start of a line) to define blocks of code.',
-    hints: ['Python expects indented blocks after function definitions.', 'Add 4 spaces before print statement.'],
-    xpReward: 50, coinReward: 10, timeLimit: 300, tags: ['indentation', 'python']
+    id: 'beginner-011', title: 'Shallow List Copy Mutation', description: 'Backing up scores with `backup = scores` causes mutations on `scores` to overwrite the backup too.', language: 'python', category: 'logic', difficulty: 'Easy', zone: 'bug-village', mode: 'bug-hunt',
+    buggyCode: `scores = [10, 20, 30]\nbackup = scores\nscores.append(40)\nprint(len(backup))`,
+    correctCode: `scores = [10, 20, 30]\nbackup = scores.copy()\nscores.append(40)\nprint(len(backup))`,
+    expectedOutput: '3',
+    explanation: '`backup = scores` only copies the list reference, so both names point to the same list object. Use `scores.copy()` (or `scores[:]`) to make an independent shallow copy.',
+    hints: ['Does `backup = scores` create a new list or an alias?', 'Mutating `scores` also changes `backup` when they share the same list.', 'Use `scores.copy()` when creating `backup`.'],
+    xpReward: 100, coinReward: 20, timeLimit: 300, tags: ['lists', 'aliasing', 'python']
   },
   {
-    id: 'beginner-012', title: 'Wrong Comparison Python', description: 'Using assignment operator in Python conditional statement.', language: 'python', category: 'syntax', difficulty: 'beginner', zone: 'bug-village', mode: 'bug-hunt',
-    buggyCode: `status = "active"\nif status = "active":\n    print("Welcome!")`,
-    correctCode: `status = "active"\nif status == "active":\n    print("Welcome!")`,
-    expectedOutput: 'Welcome!',
-    explanation: 'In Python, = is for assignment, and == is for equality comparison.',
-    hints: ['Use `==` for comparison in Python conditional statements.'],
-    xpReward: 50, coinReward: 10, timeLimit: 300, tags: ['operators', 'python']
+    id: 'beginner-012', title: 'Boolean Precedence Bypass', description: 'Banned members are still allowed in because `and` binds tighter than `or`.', language: 'python', category: 'logic', difficulty: 'Easy', zone: 'bug-village', mode: 'bug-hunt',
+    buggyCode: `is_member = True\nis_admin = False\nis_banned = True\nif is_member or is_admin and not is_banned:\n    print("Allowed")\nelse:\n    print("Blocked")`,
+    correctCode: `is_member = True\nis_admin = False\nis_banned = True\nif (is_member or is_admin) and not is_banned:\n    print("Allowed")\nelse:\n    print("Blocked")`,
+    expectedOutput: 'Blocked',
+    explanation: 'In Python, `and` has higher precedence than `or`. Without parentheses, the condition evaluates `is_member or (is_admin and not is_banned)`, letting banned members pass.',
+    hints: ['Which binds tighter in Python: `or` or `and`?', 'Trace with `is_member=True` and `is_banned=True`.', 'Group `(is_member or is_admin)` in parentheses.'],
+    xpReward: 100, coinReward: 20, timeLimit: 300, tags: ['booleans', 'precedence', 'python']
   },
   {
-    id: 'beginner-013', title: 'Missing Colon', description: 'Python expects a colon after certain statements.', language: 'python', category: 'syntax', difficulty: 'beginner', zone: 'bug-village', mode: 'bug-hunt',
-    buggyCode: `for i in range(3)\n    print(i)`,
-    correctCode: `for i in range(3):\n    print(i)`,
-    expectedOutput: '0\n1\n2',
-    explanation: 'Control flow statements like if, for, while, and def must end with a colon (:).',
-    hints: ['Look at the end of the for loop line.', 'What punctuation mark is missing?', 'Add a colon (:) at the end of the for statement.'],
-    xpReward: 50, coinReward: 10, timeLimit: 300, tags: ['syntax', 'python']
+    id: 'beginner-013', title: 'Sort Returns None', description: 'Sorting a list assigns None instead of the sorted items.', language: 'python', category: 'logic', difficulty: 'Easy', zone: 'bug-village', mode: 'bug-hunt',
+    buggyCode: `nums = [3, 1, 2]\nordered = nums.sort()\nprint(ordered)`,
+    correctCode: `nums = [3, 1, 2]\nordered = sorted(nums)\nprint(ordered)`,
+    expectedOutput: '[1, 2, 3]',
+    explanation: '`list.sort()` sorts the list in-place and returns `None`. Use `sorted(nums)` when you need a new sorted list returned.',
+    hints: ['What does `nums.sort()` return?', 'In-place methods in Python return `None`.', 'Use `sorted(nums)` instead of `nums.sort()`.'],
+    xpReward: 100, coinReward: 20, timeLimit: 300, tags: ['lists', 'sorting', 'python']
   },
   {
-    id: 'beginner-014', title: 'String Concatenation', description: 'Trying to join a string and a number.', language: 'python', category: 'syntax', difficulty: 'beginner', zone: 'bug-village', mode: 'bug-hunt',
+    id: 'beginner-014', title: 'String Concatenation', description: 'Trying to join a string and an integer raises a TypeError.', language: 'python', category: 'types', difficulty: 'Easy', zone: 'bug-village', mode: 'bug-hunt',
     buggyCode: `age = 20\nprint("I am " + age + " years old")`,
     correctCode: `age = 20\nprint("I am " + str(age) + " years old")`,
     expectedOutput: 'I am 20 years old',
     explanation: 'In Python, you cannot directly concatenate strings and integers. You must convert the integer to a string first using str().',
     hints: ['Look at the print statement.', 'Can you add a string and an integer?', 'Wrap age in str().'],
-    xpReward: 50, coinReward: 10, timeLimit: 300, tags: ['types', 'python']
+    xpReward: 100, coinReward: 20, timeLimit: 300, tags: ['types', 'python']
   },
   {
-    id: 'beginner-015', title: 'Range Off-by-One', description: 'We want to print numbers from 1 to 5 inclusive.', language: 'python', category: 'syntax', difficulty: 'beginner', zone: 'bug-village', mode: 'bug-hunt',
+    id: 'beginner-015', title: 'Range Off-by-One', description: 'We want to print numbers from 1 to 5 inclusive.', language: 'python', category: 'logic', difficulty: 'Easy', zone: 'bug-village', mode: 'bug-hunt',
     buggyCode: `for i in range(1, 5):\n    print(i)`,
     correctCode: `for i in range(1, 6):\n    print(i)`,
     expectedOutput: '1\n2\n3\n4\n5',
     explanation: 'The range(start, stop) function in Python generates numbers up to, but NOT including, the stop value.',
     hints: ['Check the second argument to range().', 'Does range include the stop number?', 'Change 5 to 6.'],
-    xpReward: 50, coinReward: 10, timeLimit: 300, tags: ['loops', 'python']
+    xpReward: 100, coinReward: 20, timeLimit: 300, tags: ['loops', 'python']
   },
   {
-    id: 'beginner-boss', title: 'The Village Elder', description: 'This function has multiple bugs. Fix all 3 syntax errors to pass!', language: 'c', category: 'syntax', difficulty: 'boss', zone: 'bug-village', mode: 'bug-hunt',
-    buggyCode: `#include <stdio.h>\nint main() {\n    int sum = 0\n    for(int i = 0; i <= 3 i++) {\n        sum = sum + i;\n    }\n    printf("Sum is %f", sum);\n    return 0;\n}`,
-    correctCode: `#include <stdio.h>\nint main() {\n    int sum = 0;\n    for(int i = 0; i <= 3; i++) {\n        sum = sum + i;\n    }\n    printf("Sum is %d", sum);\n    return 0;\n}`,
-    expectedOutput: 'Sum is 6',
-    explanation: '1. Missing semicolon after int sum = 0. 2. Missing semicolon in the for loop signature. 3. Wrong format specifier %f used for an integer.',
-    hints: ['Look closely at line 3 for missing punctuation.', 'Check the punctuation separating the parts of the for loop.', 'Check the format specifier in printf.'],
-    xpReward: 500, coinReward: 100, timeLimit: 600, tags: ['boss', 'c']
+    id: 'beginner-boss', title: 'The Village Elder', description: 'This averaging utility hides 3 real bugs: an uninitialized accumulator, an off-by-one loop bound, and integer division truncation.', language: 'c', category: 'logic', difficulty: 'Medium', isBoss: true, zone: 'bug-village', mode: 'bug-hunt',
+    buggyCode: `#include <stdio.h>\nint main() {\n    int scores[] = {10, 20, 30, 50};\n    int sum;\n    for (int i = 0; i <= 4; i++) {\n        sum += scores[i];\n    }\n    double avg = sum / 4;\n    printf("Avg: %.1f\\n", avg);\n    return 0;\n}`,
+    correctCode: `#include <stdio.h>\nint main() {\n    int scores[] = {10, 20, 30, 50};\n    int sum = 0;\n    for (int i = 0; i < 4; i++) {\n        sum += scores[i];\n    }\n    double avg = (double)sum / 4;\n    printf("Avg: %.1f\\n", avg);\n    return 0;\n}`,
+    expectedOutput: 'Avg: 27.5',
+    explanation: '1. `sum` must be initialized to 0. 2. Loop bound `i <= 4` reads past `scores[3]`; use `i < 4`. 3. `sum / 4` performs integer division (27 instead of 27.5); cast `(double)sum / 4`.',
+    hints: ['What value does `sum` start with?', 'How many valid indices does `scores` have?', 'Does `sum / 4` keep the `.5` fraction?'],
+    xpReward: 150, coinReward: 30, timeLimit: 600, tags: ['boss', 'c']
   },
 
   // =============== LOGIC FOREST (INTERMEDIATE) ===============
@@ -286,13 +286,13 @@ const baseChallenges = [
     xpReward: 100, coinReward: 20, timeLimit: 300, tags: ['booleans', 'python']
   },
   {
-    id: 'intermediate-boss', title: 'The Forest Guardian', description: 'A complex function with multiple logic errors. Fix the bugs to pass.', language: 'python', category: 'logic', difficulty: 'boss', zone: 'logic-forest', mode: 'bug-hunt',
-    buggyCode: `def get_primes(n):\n    primes = []\n    for i in range(1, n):\n        is_prime = True\n        for j in range(2, i):\n            if i % j = 0:\n                is_prime = False\n                break\n        if is_prime:\n            primes.append(i)\n    return primes\n\nprint(get_primes(10))`,
-    correctCode: `def get_primes(n):\n    primes = []\n    for i in range(2, n):\n        is_prime = True\n        for j in range(2, i):\n            if i % j == 0:\n                is_prime = False\n                break\n        if is_prime:\n            primes.append(i)\n    return primes\n\nprint(get_primes(10))`,
+    id: 'intermediate-boss', title: 'The Forest Guardian', description: 'This prime sieve skips square roots and treats 1 as prime. Fix both logic defects.', language: 'python', category: 'logic', difficulty: 'Medium', isBoss: true, zone: 'logic-forest', mode: 'bug-hunt',
+    buggyCode: `def get_primes(n):\n    primes = []\n    for i in range(1, n):\n        is_prime = True\n        for j in range(2, int(i ** 0.5)):\n            if i % j == 0:\n                is_prime = False\n                break\n        if is_prime:\n            primes.append(i)\n    return primes\n\nprint(get_primes(10))`,
+    correctCode: `def get_primes(n):\n    primes = []\n    for i in range(2, n):\n        is_prime = True\n        for j in range(2, int(i ** 0.5) + 1):\n            if i % j == 0:\n                is_prime = False\n                break\n        if is_prime:\n            primes.append(i)\n    return primes\n\nprint(get_primes(10))`,
     expectedOutput: '[2, 3, 5, 7]',
-    explanation: '1. 1 is not a prime, so outer loop must start at 2. 2. Assignment instead of equality check `if i % j == 0`.',
-    hints: ['Is 1 considered a prime number?', 'Check the condition where you test for divisibility.', 'Change range(1, n) to start at 2, and fix = to ==.'],
-    xpReward: 500, coinReward: 100, timeLimit: 600, tags: ['boss', 'python']
+    explanation: '1. 1 is not prime, so the outer loop must start at 2. 2. `range(2, int(i ** 0.5))` stops before `sqrt(i)`, causing perfect squares like 4 and 9 to pass as prime. Use `int(i ** 0.5) + 1`.',
+    hints: ['Is 1 considered a prime number?', 'What does `get_primes(10)` return for 4 and 9?', 'Start outer loop at 2 and add `+ 1` to the inner range upper bound.'],
+    xpReward: 150, coinReward: 30, timeLimit: 600, tags: ['boss', 'python']
   },
 
   // =============== RUNTIME FACTORY (ADVANCED) ===============
@@ -315,13 +315,13 @@ const baseChallenges = [
     xpReward: 200, coinReward: 40, timeLimit: 300, tags: ['memory', 'c']
   },
   {
-    id: 'advanced-003', title: 'Memory Leak', description: 'Failing to free allocated memory.', language: 'c', category: 'memory', difficulty: 'advanced', zone: 'runtime-factory', mode: 'bug-hunt',
-    buggyCode: `#include <stdlib.h>\nvoid do_work() {\n    int *data = malloc(100 * sizeof(int));\n    // ...work...\n}`,
-    correctCode: `#include <stdlib.h>\nvoid do_work() {\n    int *data = malloc(100 * sizeof(int));\n    // ...work...\n    free(data);\n}`,
+    id: 'advanced-003', title: 'Leak on Early Error Return', description: 'When validation fails early, the heap buffer is leaked before returning an error code.', language: 'c', category: 'memory', difficulty: 'Hard', zone: 'runtime-factory', mode: 'bug-hunt',
+    buggyCode: `#include <stdlib.h>\nint process_packet(int len) {\n    char *buf = malloc(256);\n    if (!buf) return -1;\n    if (len <= 0 || len > 256) return -1;\n    free(buf);\n    return 0;\n}`,
+    correctCode: `#include <stdlib.h>\nint process_packet(int len) {\n    char *buf = malloc(256);\n    if (!buf) return -1;\n    if (len <= 0 || len > 256) {\n        free(buf);\n        return -1;\n    }\n    free(buf);\n    return 0;\n}`,
     expectedOutput: '',
-    explanation: 'Every malloc must be paired with a free to prevent memory leaks.',
-    hints: ['What happens to the memory when the function returns?', 'How do you release allocated memory?', 'Add free(data); at the end.'],
-    xpReward: 200, coinReward: 40, timeLimit: 300, tags: ['memory', 'c']
+    explanation: 'Returning `-1` on invalid `len` after `malloc` skips `free(buf)`, leaking 256 bytes on every rejected packet. Free `buf` on the error path (or validate `len` before allocating).',
+    hints: ['Trace what happens when `len <= 0`.', 'Is `buf` freed before the second `return -1;`?', 'Free `buf` inside the `if (len <= 0 || len > 256)` branch before returning.'],
+    xpReward: 250, coinReward: 50, timeLimit: 300, tags: ['memory', 'c']
   },
   {
     id: 'advanced-004', title: 'Dangling Pointer', description: 'Returning a pointer to a local variable.', language: 'c', category: 'memory', difficulty: 'advanced', zone: 'runtime-factory', mode: 'bug-hunt',
@@ -832,8 +832,79 @@ const baseChallenges = [
   }
 ];
 
-/** Every mission: original set first, then the extra missions. Each gets a diagnostic and any alternate fixes. */
-export const challenges = [...baseChallenges, ...extraChallenges].map(c => attachDiagnostic(applyAlternatives(c)));
+const DIFFICULTY_RANK = { Easy: 0, Medium: 1, Hard: 2 };
+const XP_BY_DIFFICULTY = { Easy: 100, Medium: 150, Hard: 250 };
+const COINS_BY_DIFFICULTY = { Easy: 20, Medium: 30, Hard: 50 };
+
+const DIFFICULTY_OVERRIDE = {
+  // C Easy (14)
+  'beginner-001': 'Easy', 'beginner-002': 'Easy', 'beginner-003': 'Easy', 'beginner-004': 'Easy', 'beginner-005': 'Easy',
+  'beginner-006': 'Easy', 'beginner-007': 'Easy', 'beginner-008': 'Easy', 'beginner-009': 'Easy', 'beginner-010': 'Easy',
+  'c-bv-01': 'Easy', 'c-bv-02': 'Easy', 'predict-001': 'Easy', 'predict-004': 'Easy',
+  // C Medium (20)
+  'intermediate-001': 'Medium', 'intermediate-002': 'Medium', 'intermediate-003': 'Medium', 'intermediate-004': 'Medium',
+  'intermediate-005': 'Medium', 'intermediate-006': 'Medium', 'intermediate-012': 'Medium', 'intermediate-013': 'Medium',
+  'c-lf-01': 'Medium', 'c-lf-02': 'Medium', 'beginner-boss': 'Medium', 'predict-006': 'Medium',
+  'advanced-001': 'Medium', 'advanced-002': 'Medium', 'advanced-006': 'Medium',
+  'dsa-002': 'Medium', 'dsa-005': 'Medium', 'c-mg-02': 'Medium', 'c-aa-01': 'Medium', 'c-aa-02': 'Medium',
+  // C Hard (14)
+  'advanced-003': 'Hard', 'advanced-004': 'Hard', 'advanced-005': 'Hard', 'advanced-boss': 'Hard',
+  'c-rf-01': 'Hard', 'c-rf-02': 'Hard', 'c-mg-01': 'Hard', 'dsa-003': 'Hard',
+  'kernel-004': 'Hard', 'c-kf-01': 'Hard', 'c-kf-02': 'Hard', 'algo-006': 'Hard', 'kernel-006': 'Hard', 'kernel-007': 'Hard',
+
+  // C++ Easy (existing 4)
+  'cpp-001': 'Easy', 'cpp-bv-01': 'Easy', 'cpp-bv-02': 'Easy', 'cpp-lf-01': 'Easy',
+  // C++ Medium (existing 5)
+  'cpp-002': 'Medium', 'cpp-lf-02': 'Medium', 'cpp-mg-01': 'Medium', 'cpp-mg-02': 'Medium', 'cpp-aa-02': 'Medium',
+  // C++ Hard (existing 9)
+  'cpp-003': 'Hard', 'cpp-004': 'Hard', 'cpp-005': 'Hard', 'cpp-rf-01': 'Hard', 'cpp-rf-02': 'Hard',
+  'cpp-aa-01': 'Hard', 'cpp-kf-01': 'Hard', 'cpp-kf-02': 'Hard', 'cpp-006': 'Hard',
+
+  // Java Easy (existing 6)
+  'java-001': 'Easy', 'java-bv-01': 'Easy', 'java-bv-02': 'Easy', 'java-lf-01': 'Easy', 'java-lf-02': 'Easy', 'java-rf-01': 'Easy',
+  // Java Medium (existing 5)
+  'java-002': 'Medium', 'java-mg-01': 'Medium', 'java-mg-02': 'Medium', 'java-aa-01': 'Medium', 'java-aa-02': 'Medium',
+  // Java Hard (existing 7)
+  'java-003': 'Hard', 'java-004': 'Hard', 'java-005': 'Hard', 'java-rf-02': 'Hard', 'java-kf-01': 'Hard', 'java-kf-02': 'Hard', 'java-006': 'Hard',
+
+  // Python Easy (existing 14)
+  'beginner-011': 'Easy', 'beginner-012': 'Easy', 'beginner-013': 'Easy', 'beginner-014': 'Easy', 'beginner-015': 'Easy',
+  'py-bv-01': 'Easy', 'py-bv-02': 'Easy', 'predict-002': 'Easy', 'predict-008': 'Easy', 'predict-005': 'Easy',
+  'intermediate-008': 'Easy', 'intermediate-010': 'Easy', 'intermediate-011': 'Easy', 'intermediate-015': 'Easy',
+  // Python Medium (existing 24)
+  'intermediate-007': 'Medium', 'intermediate-009': 'Medium', 'intermediate-014': 'Medium', 'intermediate-boss': 'Medium',
+  'advanced-007': 'Medium', 'advanced-008': 'Medium', 'advanced-009': 'Medium', 'advanced-010': 'Medium',
+  'predict-003': 'Medium', 'predict-007': 'Medium', 'predict-009': 'Medium', 'predict-010': 'Medium',
+  'py-lf-01': 'Medium', 'py-lf-02': 'Medium', 'py-rf-01': 'Medium', 'py-mg-01': 'Medium', 'py-mg-02': 'Medium',
+  'py-aa-01': 'Medium', 'py-aa-02': 'Medium', 'dsa-001': 'Medium', 'dsa-004': 'Medium', 'dsa-006': 'Medium', 'dsa-007': 'Medium', 'dsa-009': 'Medium',
+  // Python Hard (existing 16)
+  'py-rf-02': 'Hard', 'dsa-008': 'Hard', 'dsa-010': 'Hard', 'dsa-boss': 'Hard',
+  'algo-001': 'Hard', 'algo-002': 'Hard', 'algo-003': 'Hard', 'algo-004': 'Hard', 'algo-005': 'Hard', 'algo-007': 'Hard',
+  'kernel-001': 'Hard', 'kernel-002': 'Hard', 'kernel-003': 'Hard', 'kernel-005': 'Hard', 'py-kf-01': 'Hard', 'py-kf-02': 'Hard'
+};
+
+const BOSS_IDS = new Set([
+  'beginner-boss', 'intermediate-boss', 'advanced-boss', 'dsa-boss',
+  'algo-006', 'algo-007', 'kernel-006', 'kernel-007', 'cpp-006', 'java-006'
+]);
+
+function normalizeChallenge(raw) {
+  const legacyMap = { beginner: 'Easy', intermediate: 'Medium', advanced: 'Hard', boss: 'Hard' };
+  const difficulty = DIFFICULTY_OVERRIDE[raw.id] || legacyMap[raw.difficulty] || (DIFFICULTY_RANK[raw.difficulty] !== undefined ? raw.difficulty : 'Medium');
+  const isBoss = Boolean(raw.isBoss || raw.difficulty === 'boss' || BOSS_IDS.has(raw.id));
+  return {
+    ...raw,
+    difficulty,
+    isBoss,
+    xpReward: XP_BY_DIFFICULTY[difficulty],
+    coinReward: COINS_BY_DIFFICULTY[difficulty]
+  };
+}
+
+/** Every mission normalized to Easy/Medium/Hard, ordered progressively Easy -> Medium -> Hard. */
+export const challenges = [...baseChallenges, ...allExtraChallenges]
+  .map(c => attachDiagnostic(applyAlternatives(normalizeChallenge(c))))
+  .sort((a, b) => (DIFFICULTY_RANK[a.difficulty] ?? 9) - (DIFFICULTY_RANK[b.difficulty] ?? 9));
 
 export function getAllChallenges() {
   return challenges;
@@ -870,5 +941,5 @@ export function getNextChallenge(currentId, zoneId) {
 
 export function isBossChallenge(id) {
   const challenge = getChallengeById(id);
-  return challenge ? challenge.difficulty === 'boss' : false;
+  return challenge ? Boolean(challenge.isBoss) : false;
 }

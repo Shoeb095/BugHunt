@@ -43,28 +43,52 @@ function podiumHtml(top3, sortKey) {
       <div class="podium-avatar">${escapeHtml(p.name.charAt(0).toUpperCase())}</div>
       <div class="podium-medal">${medals[i]}</div>
       <div class="podium-info">
-        <div class="podium-name" style="${p.isPlayer ? 'color: var(--accent-primary)' : ''}">${escapeHtml(p.name)}</div>
+        <div class="podium-name" style="${p.isPlayer ? 'color: var(--accent-primary)' : ''}">
+          ${escapeHtml(p.name)}${p.isPlayer ? ' <span class="you-tag">You</span>' : ''}
+        </div>
         <div class="podium-score">${text(p)}</div>
-        <div class="podium-level">Lvl ${p.level}</div>
+        <div class="podium-meta">
+          ${sortKey !== 'xp' ? `${formatNumber(p.xp)} XP · ` : ''}${p.bugsFixed} Bugs · Lvl ${p.level}
+        </div>
       </div>
     </div>`).join('');
 }
 
-function rowsHtml(players, startRank) {
-  return players.map((p, i) => `
-    <tr class="lb-row ${p.isPlayer ? 'is-player' : ''}">
-      <td class="rank-col">#${startRank + i}</td>
-      <td>
-        <div class="player-col">
-          <div class="avatar-small">${escapeHtml(p.name.charAt(0).toUpperCase())}</div>
-          <span>${escapeHtml(p.name)}${p.isPlayer ? ' <span class="you-tag">you</span>' : ''}</span>
-        </div>
-      </td>
-      <td>${p.level}</td>
-      <td class="score-val">${formatNumber(p.xp)}</td>
-      <td class="bug-val hide-mobile">${p.bugsFixed}</td>
-      <td class="streak-val hide-mobile">${p.streak}</td>
-    </tr>`).join('');
+function rowsHtml(players, startRank, sortKey) {
+  return players.map((p, i) => {
+    const rank = (sortKey === 'xp' && p.serverRank && p.serverRank > startRank + i) ? p.serverRank : (startRank + i);
+    const isVisible = rank <= 3 || p.isPlayer;
+    if (!isVisible) {
+      return `
+        <tr class="lb-row lb-redacted" aria-label="Rank ${rank} hidden hunter">
+          <td class="rank-col">#${rank}</td>
+          <td>
+            <div class="player-col">
+              <div class="avatar-small lb-blur" aria-hidden="true">?</div>
+              <span class="lb-blur" aria-hidden="true">*****</span>
+            </div>
+          </td>
+          <td class="lb-blur" aria-hidden="true">--</td>
+          <td class="score-val lb-blur" aria-hidden="true">***</td>
+          <td class="bug-val hide-mobile lb-blur" aria-hidden="true">**</td>
+          <td class="streak-val hide-mobile lb-blur" aria-hidden="true">*</td>
+        </tr>`;
+    }
+    return `
+      <tr class="lb-row ${p.isPlayer ? 'is-player' : ''}">
+        <td class="rank-col">#${rank}</td>
+        <td>
+          <div class="player-col">
+            <div class="avatar-small">${escapeHtml(p.name.charAt(0).toUpperCase())}</div>
+            <span>${escapeHtml(p.name)}${p.isPlayer ? ' <span class="you-tag">You</span>' : ''}</span>
+          </div>
+        </td>
+        <td>${p.level}</td>
+        <td class="score-val">${formatNumber(p.xp)}</td>
+        <td class="bug-val hide-mobile">${p.bugsFixed}</td>
+        <td class="streak-val hide-mobile">${p.streak}</td>
+      </tr>`;
+  }).join('');
 }
 
 function skeletonRows(n = 4) {
@@ -107,12 +131,12 @@ function paint() {
     podium.style.display = hasPodium ? '' : 'none';
   }
   if (tableWrap) tableWrap.style.display = rest.length ? '' : 'none';
-  tbody.innerHTML = rest.length ? rowsHtml(rest, startRank) : '';
+  tbody.innerHTML = rest.length ? rowsHtml(rest, startRank, state.sort) : '';
 
   if (empty) {
     if (state.error) {
       empty.innerHTML = `<div class="lb-empty"><div class="lb-empty-icon">📡</div><h3>Couldn't reach the server</h3><p>${escapeHtml(state.error)} Showing your own stats for now.</p></div>`;
-    } else if (sorted.length < 5) {
+    } else if (sorted.length < 3) {
       const need = sorted.length <= 1
         ? 'You are the first hunter on the board. Invite friends to register and compete.'
         : `Only ${sorted.length} hunters have registered so far. The podium fills in as more join.`;
@@ -122,13 +146,21 @@ function paint() {
     }
   }
 
-  const rank = sorted.findIndex(p => p.isPlayer) + 1;
-  if (stickyBadge) stickyBadge.textContent = `Rank #${rank || '—'} of ${sorted.length}`;
+  const isLoggedIn = Boolean(getAuthUser());
+  const idx = sorted.findIndex(p => p.isPlayer);
+  const myEntry = idx >= 0 ? sorted[idx] : null;
+  const rank = (state.sort === 'xp' && myEntry && myEntry.serverRank) ? myEntry.serverRank : (idx + 1);
+  if (stickyBadge) {
+    stickyBadge.textContent = isLoggedIn
+      ? `Rank #${rank || '—'} of ${sorted.length}`
+      : `Guest View · ${sorted.length} Hunters`;
+  }
 }
 
 export function render(params) {
+  const isLoggedIn = Boolean(getAuthUser());
   const me = currentUserRow();
-  state = { players: [me], sort: 'xp', loading: true, error: '' };
+  state = { players: isLoggedIn ? [me] : [], sort: 'xp', loading: true, error: '' };
 
   return `
     <style>
@@ -163,7 +195,7 @@ export function render(params) {
       .podium-name { font-weight: bold; color: var(--text-heading); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .podium-score { color: var(--accent-xp); font-family: var(--font-display); font-size: 1.1rem; margin-top: 0.5rem; }
       .podium-1 .podium-score { font-size: 1.3rem; font-weight: bold; }
-      .podium-level { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem; }
+      .podium-level, .podium-meta { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem; }
       
       .lb-table-container { background: var(--bg-card); border-radius: var(--radius-lg); overflow: hidden; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 5rem; }
       .lb-table { width: 100%; border-collapse: collapse; text-align: left; }
@@ -171,7 +203,9 @@ export function render(params) {
       .lb-table td { padding: 1rem; border-top: 1px solid rgba(255,255,255,0.05); }
       .lb-row { transition: var(--transition-fast); }
       .lb-row:hover { background: var(--bg-card-hover); }
-      .lb-row.is-player { background: rgba(0, 255, 136, 0.05); border-left: 4px solid var(--accent-primary); }
+      .lb-row.is-player { background: rgba(78, 222, 163, 0.08); border-left: 4px solid var(--accent-primary); }
+      .lb-row.lb-redacted { opacity: 0.75; }
+      .lb-blur { filter: blur(5px); user-select: none; -webkit-user-select: none; pointer-events: none; display: inline-block; }
       
       .rank-col { width: 60px; text-align: center; font-weight: bold; color: var(--text-secondary); }
       .player-col { display: flex; align-items: center; gap: 1rem; font-weight: bold; color: var(--text-primary); }
@@ -191,6 +225,11 @@ export function render(params) {
       .lb-empty h3 { color: var(--text-heading); margin-bottom: 0.5rem; }
       .lb-player-count { background: rgba(0, 255, 136, 0.1); color: var(--accent-primary); padding: 0.3rem 1rem; border-radius: 20px; font-size: 0.85rem; font-weight: 600; border: 1px solid rgba(0, 255, 136, 0.2); }
       
+      .lb-table-container { overflow-x: auto; }
+      @media (max-width: 480px) {
+        .lb-table th, .lb-table td { padding: 0.65rem 0.45rem; }
+        .lb-table th { font-size: 0.7rem; letter-spacing: 0.5px; }
+      }
       @media (max-width: 768px) {
         .podium { align-items: flex-end; gap: 0.5rem; }
         .podium-place { width: 100px; }
@@ -239,15 +278,26 @@ export function render(params) {
 
     <div class="player-sticky">
       <div class="sticky-content">
-        <div class="sticky-rank">
-          <div class="avatar-small">${escapeHtml(me.name.charAt(0).toUpperCase())}</div>
-          <span>${escapeHtml(me.name)}</span>
-          <span class="sticky-badge">Rank # of …</span>
-        </div>
-        <div class="sticky-stats hide-mobile">
-          <span style="color: var(--accent-xp); margin-right: 1rem;">${formatNumber(me.xp)} XP</span>
-          <span style="color: var(--accent-tertiary)">${me.bugsFixed} Bugs</span>
-        </div>
+        ${isLoggedIn ? `
+          <div class="sticky-rank">
+            <div class="avatar-small">${escapeHtml(me.name.charAt(0).toUpperCase())}</div>
+            <span>${escapeHtml(me.name)} <span class="you-tag">You</span></span>
+            <span class="sticky-badge">Rank # of …</span>
+          </div>
+          <div class="sticky-stats hide-mobile">
+            <span style="color: var(--accent-xp); margin-right: 1rem;">${formatNumber(me.xp)} XP</span>
+            <span style="color: var(--accent-tertiary)">${me.bugsFixed} Bugs</span>
+          </div>
+        ` : `
+          <div class="sticky-rank">
+            <div class="avatar-small">?</div>
+            <span style="font-size: 0.95rem; color: var(--text-secondary);">Sign in to track your rank</span>
+            <span class="sticky-badge">Guest View</span>
+          </div>
+          <div class="sticky-stats">
+            <a href="#/" style="color: var(--accent-primary); font-weight: 700; text-decoration: none; font-size: 0.9rem;">Sign In &rarr;</a>
+          </div>
+        `}
       </div>
     </div>
   `;
@@ -279,9 +329,11 @@ export async function init(params) {
   if (signal.aborted || !state) return; // user navigated away while loading
 
   if (res && res.ok && Array.isArray(res.leaderboard)) {
+    const isLoggedIn = Boolean(getAuthUser());
     const me = currentUserRow();
     const players = res.leaderboard.map(u => ({
-      id: String(u.username).toLowerCase(),
+      id: String(u.username).toLowerCase() + ':' + String(u.rank || ''),
+      serverRank: Number(u.rank) || 0,
       name: String(u.username),
       xp: Number(u.xp) || 0,
       level: getLevelFromXP(Number(u.xp) || 0).level,
@@ -290,10 +342,11 @@ export async function init(params) {
       isPlayer: !!u.isCurrentUser
     }));
     // Show the signed-in user even if the request raced their very first save
-    if (!players.some(p => p.isPlayer)) players.push(me);
+    if (isLoggedIn && !players.some(p => p.isPlayer)) players.push(me);
     state = { players, sort: state.sort, loading: false, error: '' };
   } else {
-    state = { players: [currentUserRow()], sort: state.sort, loading: false, error: (res && res.message) || 'The server did not respond.' };
+    const isLoggedIn = Boolean(getAuthUser());
+    state = { players: isLoggedIn ? [currentUserRow()] : [], sort: state.sort, loading: false, error: (res && res.message) || 'The server did not respond.' };
   }
   paint();
 }

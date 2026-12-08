@@ -2,7 +2,7 @@ import { getPlayer, updateSettings, savePlayer } from '../game/player.js';
 import { navigate } from '../router.js';
 import { apiResetProgress, apiGetMe } from '../utils/api.js';
 import { mergeServerProgress } from '../game/player.js';
-import { showToast } from '../utils/helpers.js';
+import { showToast, escapeHtml } from '../utils/helpers.js';
 
 export function render(params) {
   const player = getPlayer();
@@ -45,6 +45,10 @@ export function render(params) {
       .setting-select, .setting-input { background: var(--bg-input); border: 1px solid rgba(255,255,255,0.1); color: var(--text-primary); padding: 0.5rem 1rem; border-radius: var(--radius-sm); font-family: var(--font-body); outline: none; }
       .setting-select:focus, .setting-input:focus { border-color: var(--accent-primary); }
       .setting-input { width: 250px; }
+      .setting-control-col { display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; }
+      .setting-input-locked, .setting-input-locked:focus { opacity: 0.55; cursor: not-allowed; border-color: rgba(255,255,255,0.1); }
+      .setting-note { font-size: 0.72rem; color: var(--text-secondary, #8b949e); max-width: 250px; text-align: right; }
+      @media (max-width: 480px) { .setting-control-col { align-items: stretch; } .setting-input, .setting-note { width: 100%; max-width: 100%; text-align: left; } }
       
       /* Buttons */
       .action-btn { background: var(--bg-tertiary); border: 1px solid rgba(255,255,255,0.1); color: var(--text-primary); padding: 0.5rem 1rem; border-radius: var(--radius-sm); cursor: pointer; transition: var(--transition-fast); font-weight: bold; }
@@ -76,12 +80,12 @@ export function render(params) {
           <h2 class="section-title">👤 Profile Settings</h2>
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-name">Player Name</div>
+              <div class="setting-name"><label for="set-player-name">Username</label></div>
               <div class="setting-desc">How you appear on the leaderboard</div>
             </div>
-            <div class="setting-control">
-              <input type="text" class="setting-input" id="set-player-name" value="${player.name}" maxlength="20">
-              <button class="action-btn primary" id="btn-save-name">Save</button>
+            <div class="setting-control setting-control-col">
+              <input type="text" class="setting-input setting-input-locked cursor-not-allowed" id="set-player-name" value="${escapeHtml(player.name)}" maxlength="20" readonly disabled aria-describedby="username-note">
+              <small class="setting-note" id="username-note">Username is permanent and cannot be changed once created.</small>
             </div>
           </div>
         </div>
@@ -242,25 +246,6 @@ export function render(params) {
 }
 
 export function init(params) {
-  // Save Name
-  const btnSaveName = document.getElementById('btn-save-name');
-  if (btnSaveName) {
-    btnSaveName.addEventListener('click', () => {
-      const newName = document.getElementById('set-player-name').value.trim();
-      if (newName) {
-        const player = getPlayer();
-        player.name = newName;
-        savePlayer(player);
-        btnSaveName.textContent = 'Saved!';
-        btnSaveName.style.background = 'var(--accent-secondary)';
-        setTimeout(() => {
-          btnSaveName.textContent = 'Save';
-          btnSaveName.style.background = 'var(--accent-primary)';
-        }, 2000);
-      }
-    });
-  }
-
   // Toggles and Selects
   const inputs = ['set-sound', 'set-animations', 'set-timer', 'set-compact'];
   inputs.forEach(id => {

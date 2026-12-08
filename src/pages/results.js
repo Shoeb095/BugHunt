@@ -114,6 +114,7 @@ export function render(params) {
         .stat-label { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; }
         .stat-value { font-size: 1.5rem; font-weight: bold; color: var(--text-heading); font-family: var(--font-code); }
         .stat-value.xp { color: var(--accent-xp); }
+        .solution-xp-note { display: block; margin-top: 0.35rem; font-size: 0.72rem; font-weight: 500; color: var(--text-secondary, #8b949e); letter-spacing: 0.01em; }
         .stat-value.coins { color: var(--accent-coin); }
 
         .achievements-section, .level-up-section {
@@ -214,6 +215,7 @@ export function render(params) {
                 <div class="stat-box">
                     <span class="stat-label">XP Earned</span>
                     <span class="stat-value xp">+${result.xpEarned}</span>
+                    ${result.solutionViewed && result.xpEarned > 0 ? `<span class="solution-xp-note">Solution viewed — ${result.solutionXpPercent}% XP awarded</span>` : ''}
                 </div>
                 <div class="stat-box">
                     <span class="stat-label">Coins Earned</span>

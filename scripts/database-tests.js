@@ -213,6 +213,19 @@ it('TEST 8: Brute-force lockout triggers after 5 failed login attempts', async (
 });
 
 // TEST 9 — DATABASE BACKUP & PERSISTENCE
+it('TEST 10: The database itself refuses to change a username (case changes included)', async () => {
+  await assert.rejects(async () => {
+    await db.prepare("UPDATE users SET username = 'Renamed_95' WHERE username = 'Shoeb_095' COLLATE NOCASE").run();
+  }, /Username cannot be changed once created/, 'rename must be aborted by the trigger');
+  await assert.rejects(async () => {
+    await db.prepare("UPDATE users SET username = 'SHOEB_095' WHERE username = 'Shoeb_095' COLLATE NOCASE").run();
+  }, /Username cannot be changed once created/, 'case change must be aborted too');
+  const row = await db.prepare("SELECT username FROM users WHERE username = 'Shoeb_095' COLLATE NOCASE").get();
+  assert.strictEqual(row.username, 'Shoeb_095');
+  // Updating other columns is unaffected
+  await db.prepare("UPDATE users SET last_login_at = ? WHERE username = 'Shoeb_095' COLLATE NOCASE").run(new Date().toISOString());
+});
+
 it('TEST 9: Database point-in-time backup succeeds and validates file existence', async () => {
   const backupFile = await backupDatabase();
   assert(backupFile, 'Backup file path must be returned');

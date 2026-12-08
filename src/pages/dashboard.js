@@ -5,6 +5,7 @@ import { getLevelFromXP } from '../game/xp.js';
 import { getStreakInfo } from '../game/streaks.js';
 import { getUnlockedAchievements } from '../game/achievements.js';
 import { getZones, getZoneProgress } from '../data/zones.js';
+import { getAllChallenges } from '../data/challenges.js';
 import { getAllLessons } from '../data/lessons.js';
 import { getCurrentMission } from '../game/engine.js';
 import { navigate } from '../router.js';
@@ -25,6 +26,7 @@ export function render(params) {
   const streakInfo = getStreakInfo(player);
   const achievements = getUnlockedAchievements(player);
   const zones = getZones();
+  const totalChallenges = getAllChallenges().length;
   const allLessons = getAllLessons();
   const completedLessons = player.completedLessons ? player.completedLessons.length : 0;
   const completedBugs = player.completedMissions ? player.completedMissions.length : 0;
@@ -190,11 +192,11 @@ export function render(params) {
               Module 1 — Bug Hunt
             </h3>
             <p class="font-body-sm text-body-sm text-on-surface-variant mt-2 leading-relaxed">
-              60+ broken C, C++, and Python code snippets across 6 system zones. Fix compiler and logic bugs.
+              ${totalChallenges} broken C, C++, Java, and Python code challenges across ${zones.length} system zones. Fix compiler and logic bugs.
             </p>
           </div>
           <div class="mt-6 pt-4 border-t border-outline-variant/60 flex items-center justify-between">
-            <span class="font-label-sm text-label-sm text-outline">${completedBugs} / 60 Solved</span>
+            <span class="font-label-sm text-label-sm text-outline">${completedBugs} / ${totalChallenges} Solved</span>
             <a class="font-code-md text-code-md text-primary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/map">
               <span>Enter Map (${completedBugs} solved)</span>
               <span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>

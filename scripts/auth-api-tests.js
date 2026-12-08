@@ -186,17 +186,51 @@ test('responses carry security headers and no wildcard CORS', async () => {
   assert(!r.headers.get('access-control-allow-origin'), 'no CORS header');
 });
 
-test('leaderboard lists real users, hides secrets and marks the current user', async () => {
+test('leaderboard lists real users, masks other usernames, hides secrets and marks the current user', async () => {
+  const { maskUsername } = await import('../server/api.js');
+  assert.strictEqual(maskUsername('Shoeb_091'), 'S******91');
+  assert.strictEqual(maskUsername('Bug_Hunter'), 'B*******er');
+  assert.strictEqual(maskUsername('abc'), 'a**');
+  assert.strictEqual(maskUsername('ab'), 'a**');
+
+  // Logged-in request: own username is unmasked, other usernames are masked
   const r = await call('GET', '/api/leaderboard', undefined, alice.token);
   assert.strictEqual(r.status, 200);
-  assert(Array.isArray(r.json.leaderboard) && r.json.leaderboard.length >= 1);
+  assert(Array.isArray(r.json.leaderboard) && r.json.leaderboard.length >= 2);
   const text = JSON.stringify(r.json);
   assert(!/password|salt|token/i.test(text), 'leaderboard must not leak credentials');
+  assert(!text.includes('lock_target'), 'other full usernames must never appear in API payload');
+  assert(!text.includes('legacy_user'), 'other full usernames must never appear in API payload');
   const me = r.json.leaderboard.find(u => u.username === 'Alice_99');
-  assert(me && me.isCurrentUser === true, 'current user flagged');
+  assert(me && me.isCurrentUser === true, 'current user flagged and unmasked');
+  assert(r.json.leaderboard.some(u => u.username === 'l********et' && u.isCurrentUser === false), 'other user is masked');
   for (let i = 1; i < r.json.leaderboard.length; i++) {
     assert(r.json.leaderboard[i - 1].xp >= r.json.leaderboard[i].xp, 'sorted by XP descending');
   }
+
+  // Logged-out request: ALL usernames are masked
+  const anon = await call('GET', '/api/leaderboard');
+  assert.strictEqual(anon.status, 200);
+  const anonText = JSON.stringify(anon.json);
+  assert(!anonText.includes('Alice_99'), 'logged-out leaderboard must mask all usernames');
+  assert(anon.json.leaderboard.some(u => u.username === 'A*****99' && u.isCurrentUser === false));
+});
+
+test('usernames are permanent: API refuses any attempt to change one', async () => {
+  for (const [method, path, body] of [
+    ['PUT', '/api/player/profile', { username: 'Hacker_1' }],
+    ['PUT', '/api/player/profile', { settings: { sound: true }, newUsername: 'Hacker_1' }],
+    ['POST', '/api/player/progress', { xp: 5, username: 'Hacker_1' }]
+  ]) {
+    const r = await call(method, path, body, alice.token);
+    assert.strictEqual(r.status, 403, `${method} ${path} must be refused`);
+    assert.strictEqual(r.json.message, 'Username cannot be changed once created');
+  }
+  const me = await call('GET', '/api/auth/me', undefined, alice.token);
+  assert.strictEqual(me.json.user.username, 'Alice_99', 'username is unchanged');
+  // A normal settings update still works
+  const ok = await call('PUT', '/api/player/profile', { settings: { sound: false } }, alice.token);
+  assert.strictEqual(ok.status, 200);
 });
 
 test('reset wipes progress (and only through its own endpoint)', async () => {

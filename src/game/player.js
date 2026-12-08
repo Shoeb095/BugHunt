@@ -21,6 +21,7 @@ const DEFAULT_PLAYER = {
   iqScore: 0,
   failedAttempts: {},
   hintsUsed: {},
+  solutionsViewed: {},
   achievements: [],
   totalBugsFixed: 0,
   totalTimePlayed: 0,

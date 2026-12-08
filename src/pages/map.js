@@ -6,8 +6,11 @@ import { navigate } from '../router.js';
 import { hasCompletedMission } from '../game/player.js';
 
 let activeLanguage = 'all';
+let activeDifficulty = 'all';
 let searchQuery = '';
 let activeZoneId = null;
+
+const DIFF_ORDER = { Easy: 0, Medium: 1, Hard: 2 };
 
 export function render(params) {
   const player = getPlayer();
@@ -20,11 +23,25 @@ export function render(params) {
   <div class="mission-map-view">
     <style>
       .mission-map-view {
+        box-sizing: border-box;
+        width: 100%;
         max-width: 1200px;
         margin: 0 auto;
         padding: 2rem 1.5rem 4rem;
         color: var(--text-primary);
         font-family: var(--font-body);
+      }
+
+      /* Phones (375px): nothing may be wider than the screen */
+      @media (max-width: 600px) {
+        .mission-map-view { padding: 1.25rem 0.75rem 3rem; min-width: 0; }
+        .map-topbar { align-items: stretch; gap: 1rem; margin-bottom: 1.25rem; }
+        .map-title-area h1 { font-size: 1.4rem; }
+        .map-stats-strip { flex-wrap: wrap; max-width: 100%; }
+        .map-controls-row { flex-direction: column; align-items: stretch; gap: 0.75rem; }
+        .lang-filter-group, .diff-filter-group { flex-wrap: wrap; justify-content: center; max-width: 100%; }
+        .lang-btn { padding: 0.4rem 0.65rem; }
+        .diff-btn { flex: 1 1 auto; padding: 0.45rem 0.5rem; }
       }
 
       .map-topbar {
@@ -121,6 +138,71 @@ export function render(params) {
         background: var(--bg-tertiary);
         color: var(--text-heading);
         border: 1px solid var(--border-color);
+      }
+
+      .diff-filter-group {
+        display: flex;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        padding: 3px;
+        gap: 2px;
+      }
+
+      .diff-btn {
+        background: transparent;
+        border: 1px solid transparent;
+        color: var(--text-secondary);
+        padding: 0.4rem 0.75rem;
+        font-size: 0.8rem;
+        font-weight: 600;
+        border-radius: var(--radius-sm);
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+
+      .diff-btn:hover {
+        color: var(--text-primary);
+        background: rgba(255, 255, 255, 0.05);
+      }
+
+      .diff-btn.active[data-diff="all"] {
+        background: var(--bg-tertiary);
+        color: var(--text-heading);
+        border-color: var(--border-color);
+      }
+      .diff-btn.active[data-diff="Easy"] {
+        background: rgba(78, 222, 163, 0.15);
+        color: #4edea3;
+        border-color: rgba(78, 222, 163, 0.4);
+      }
+      .diff-btn.active[data-diff="Medium"] {
+        background: rgba(255, 185, 95, 0.15);
+        color: #ffb95f;
+        border-color: rgba(255, 185, 95, 0.4);
+      }
+      .diff-btn.active[data-diff="Hard"] {
+        background: rgba(248, 113, 113, 0.15);
+        color: #f87171;
+        border-color: rgba(248, 113, 113, 0.4);
+      }
+
+      .drawer-diff-bar {
+        display: flex;
+        gap: 0.35rem;
+        padding: 0.65rem 1.5rem;
+        border-bottom: 1px solid var(--border-color);
+        background: var(--bg-primary);
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .drawer-diff-label {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-muted);
+        margin-right: 0.35rem;
+        font-weight: 600;
       }
 
       .map-search-input {
@@ -400,6 +482,14 @@ export function render(params) {
         transition: border-color 0.15s ease;
       }
 
+      /* Phones (375px): stack the card so the description gets the full width and the button stays on screen */
+      @media (max-width: 600px) {
+        .mission-item { flex-direction: column; align-items: stretch; padding: 0.8rem; gap: 0.7rem; }
+        .mission-item-meta > span:first-child { flex: 1 1 100%; }
+        .mission-item-meta > span:nth-child(2) { display: none; }
+        .btn-solve-bug { width: 100%; }
+      }
+
       .mission-item:hover {
         border-color: #444d56;
       }
@@ -410,6 +500,7 @@ export function render(params) {
 
       .mission-item-info {
         flex: 1;
+        min-width: 0;
       }
 
       .mission-item-title {
@@ -425,7 +516,8 @@ export function render(params) {
 
       .mission-item-meta {
         display: flex;
-        gap: 0.75rem;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.75rem;
         font-size: 0.75rem;
         color: var(--text-muted);
         align-items: center;
@@ -445,15 +537,26 @@ export function render(params) {
 
       .diff-pill {
         font-size: 0.7rem;
-        font-weight: 600;
+        font-weight: 700;
         text-transform: uppercase;
-        padding: 0.1rem 0.4rem;
-        border-radius: 3px;
+        letter-spacing: 0.04em;
+        padding: 0.15rem 0.5rem;
+        border-radius: 4px;
+        border: 1px solid transparent;
       }
-      .diff-beginner { color: var(--accent-primary); background: rgba(63, 185, 80, 0.1); }
-      .diff-intermediate { color: var(--accent-warning); background: rgba(210, 153, 34, 0.1); }
-      .diff-advanced { color: var(--accent-danger); background: rgba(248, 81, 73, 0.1); }
-      .diff-boss { color: #bc8cff; background: rgba(188, 140, 255, 0.15); }
+      .diff-easy { color: #4edea3; background: rgba(78, 222, 163, 0.14); border-color: rgba(78, 222, 163, 0.35); }
+      .diff-medium { color: #ffb95f; background: rgba(255, 185, 95, 0.14); border-color: rgba(255, 185, 95, 0.35); }
+      .diff-hard { color: #f87171; background: rgba(248, 113, 113, 0.14); border-color: rgba(248, 113, 113, 0.35); }
+      .boss-pill {
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        padding: 0.12rem 0.45rem;
+        border-radius: 4px;
+        color: #bc8cff;
+        background: rgba(188, 140, 255, 0.14);
+        border: 1px solid rgba(188, 140, 255, 0.35);
+      }
 
       .btn-solve-bug {
         background: var(--bg-tertiary);
@@ -513,6 +616,13 @@ export function render(params) {
         <button class="lang-btn ${activeLanguage === 'python' ? 'active' : ''}" data-lang="python">Python (3.12)</button>
       </div>
 
+      <div class="diff-filter-group" id="diff-filter-bar">
+        <button class="diff-btn ${activeDifficulty === 'all' ? 'active' : ''}" data-diff="all">All</button>
+        <button class="diff-btn ${activeDifficulty === 'Easy' ? 'active' : ''}" data-diff="Easy">Easy</button>
+        <button class="diff-btn ${activeDifficulty === 'Medium' ? 'active' : ''}" data-diff="Medium">Medium</button>
+        <button class="diff-btn ${activeDifficulty === 'Hard' ? 'active' : ''}" data-diff="Hard">Hard</button>
+      </div>
+
       <input 
         type="text" 
         class="map-search-input" 
@@ -529,11 +639,13 @@ export function render(params) {
         const progress = getZoneProgress(z.id, player.completedMissions) || { completed: 0, total: 1, percentage: 0 };
         const isCleared = progress.completed === progress.total && progress.total > 0;
         
-        // Count how many match the active language if set
+        // Count how many match the active language and difficulty
         const zoneChallengeObjs = z.challenges.map(id => getChallengeById(id)).filter(Boolean);
-        const langMatches = activeLanguage === 'all' 
-          ? zoneChallengeObjs 
-          : zoneChallengeObjs.filter(ch => (ch.language || 'c').toLowerCase() === activeLanguage.toLowerCase());
+        const filteredMatches = zoneChallengeObjs.filter(ch => {
+          const langOk = activeLanguage === 'all' || (ch.language || 'c').toLowerCase() === activeLanguage.toLowerCase();
+          const diffOk = activeDifficulty === 'all' || ch.difficulty === activeDifficulty;
+          return langOk && diffOk;
+        });
 
         return `
         <div class="zone-card ${isLocked ? 'locked' : ''}" data-zone-id="${z.id}">
@@ -577,7 +689,7 @@ export function render(params) {
               data-zone-id="${z.id}"
               ${isLocked ? 'disabled' : ''}
             >
-              ${isLocked ? `🔒 Unlocks at Level ${z.requiredLevel}` : `Explore Challenges (${langMatches.length})`}
+              ${isLocked ? `🔒 Unlocks at Level ${z.requiredLevel}` : `Explore Challenges (${filteredMatches.length})`}
             </button>
           </div>
         </div>
@@ -596,6 +708,14 @@ export function render(params) {
           <button class="btn-close-drawer" id="btn-close-drawer">✕</button>
         </div>
 
+        <div class="drawer-diff-bar" id="drawer-diff-bar">
+          <span class="drawer-diff-label">Difficulty:</span>
+          <button class="diff-btn ${activeDifficulty === 'all' ? 'active' : ''}" data-diff="all">All</button>
+          <button class="diff-btn ${activeDifficulty === 'Easy' ? 'active' : ''}" data-diff="Easy">Easy</button>
+          <button class="diff-btn ${activeDifficulty === 'Medium' ? 'active' : ''}" data-diff="Medium">Medium</button>
+          <button class="diff-btn ${activeDifficulty === 'Hard' ? 'active' : ''}" data-diff="Hard">Hard</button>
+        </div>
+
         <div class="drawer-body" id="drawer-challenges-list">
           <!-- Rendered dynamically -->
         </div>
@@ -610,11 +730,22 @@ export function init(params) {
   const closeBtn = document.getElementById('btn-close-drawer');
   const challengesList = document.getElementById('drawer-challenges-list');
   const langFilterBar = document.getElementById('lang-filter-bar');
+  const diffFilterBars = [
+    document.getElementById('diff-filter-bar'),
+    document.getElementById('drawer-diff-bar')
+  ].filter(Boolean);
   const searchInput = document.getElementById('map-search');
+
+  function syncDifficultyButtons() {
+    diffFilterBars.forEach(bar => {
+      bar.querySelectorAll('.diff-btn').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-diff') === activeDifficulty);
+      });
+    });
+  }
 
   function renderDrawerChallenges(zoneId) {
     if (!zoneId) return;
-    const player = getPlayer();
     const zone = getZones().find(z => z.id === zoneId);
     if (!zone) return;
 
@@ -631,6 +762,11 @@ export function init(params) {
       challenges = challenges.filter(c => (c.language || 'c').toLowerCase() === activeLanguage.toLowerCase());
     }
 
+    // Apply difficulty filter
+    if (activeDifficulty !== 'all') {
+      challenges = challenges.filter(c => c.difficulty === activeDifficulty);
+    }
+
     // Apply search query
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
@@ -641,10 +777,13 @@ export function init(params) {
       );
     }
 
+    // Always display strictly in progressive Easy -> Medium -> Hard order
+    challenges.sort((a, b) => (DIFF_ORDER[a.difficulty] ?? 9) - (DIFF_ORDER[b.difficulty] ?? 9));
+
     if (challenges.length === 0) {
       challengesList.innerHTML = `
         <div style="padding: 2.5rem; text-align: center; color: var(--text-muted);">
-          No missions found matching the current language (${activeLanguage.toUpperCase()}) or query.
+          No missions found matching the current filters (${activeLanguage.toUpperCase()} / ${activeDifficulty}).
         </div>
       `;
       return;
@@ -654,6 +793,7 @@ export function init(params) {
       const completed = hasCompletedMission(ch.id);
       const rawLang = ch.language || 'c';
       const langLabel = rawLang === 'cpp' ? 'C++' : rawLang.toUpperCase();
+      const diffClass = String(ch.difficulty || 'Medium').toLowerCase();
       return `
         <div class="mission-item ${completed ? 'completed' : ''}">
           <div class="mission-item-info">
@@ -661,7 +801,8 @@ export function init(params) {
               <span>${completed ? '✓' : '•'}</span>
               <span>${ch.title}</span>
               <span class="lang-pill">${langLabel}</span>
-              <span class="diff-pill diff-${ch.difficulty}">${ch.difficulty}</span>
+              <span class="diff-pill diff-${diffClass}">${ch.difficulty}</span>
+              ${ch.isBoss ? '<span class="boss-pill">Boss</span>' : ''}
             </div>
             <div class="mission-item-meta">
               <span>${ch.description}</span>
@@ -695,11 +836,30 @@ export function init(params) {
       if (!zone) return;
       const count = zone.challenges
         .map(id => getChallengeById(id))
-        .filter(ch => ch && (activeLanguage === 'all' || (ch.language || 'c').toLowerCase() === activeLanguage.toLowerCase()))
+        .filter(ch => {
+          if (!ch) return false;
+          const langOk = activeLanguage === 'all' || (ch.language || 'c').toLowerCase() === activeLanguage.toLowerCase();
+          const diffOk = activeDifficulty === 'all' || ch.difficulty === activeDifficulty;
+          return langOk && diffOk;
+        })
         .length;
       btn.textContent = `Explore Challenges (${count})`;
     });
   }
+
+  // Difficulty filter buttons (syncs main bar and drawer bar)
+  diffFilterBars.forEach(bar => {
+    bar.querySelectorAll('.diff-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        activeDifficulty = e.currentTarget.getAttribute('data-diff');
+        syncDifficultyButtons();
+        if (activeZoneId && overlay.classList.contains('active')) {
+          renderDrawerChallenges(activeZoneId);
+        }
+        updateZoneCounts();
+      });
+    });
+  });
 
   // Language filter tabs
   if (langFilterBar) {

@@ -6,6 +6,8 @@ import { apiGetMe, getSessionToken, SESSION_EXPIRED_EVENT, PROGRESS_SYNCED_EVENT
 // Import game modules
 import { getPlayer, initPlayer, mergeServerProgress, markSynced, PLAYER_CHANGED_EVENT } from './game/player.js';
 import { getLevelFromXP, getRank } from './game/xp.js';
+import { getChallengeById } from './data/challenges.js';
+import { getZones } from './data/zones.js';
 import { isLoggedIn, getAuthUser, logout, renderLoginModal, initLoginModal } from './game/auth.js';
 
 // Import all pages
@@ -139,6 +141,7 @@ function renderNavStats(player, levelInfo, rank, displayName) {
         <div class="user-dropdown" id="userDropdown" role="menu">
           <a href="#/profile" class="dropdown-item" role="menuitem"><span>👤</span> Profile</a>
           <a href="#/achievements" class="dropdown-item" role="menuitem"><span>🏆</span> Achievements</a>
+          <a href="#/leaderboard" class="dropdown-item" role="menuitem"><span>📊</span> Leaderboard</a>
           <a href="#/settings" class="dropdown-item" role="menuitem"><span>⚙️</span> Settings</a>
           <div class="dropdown-divider"></div>
           <button class="dropdown-item dropdown-logout" id="navLogoutBtn" role="menuitem"><span>🚪</span> Logout</button>
@@ -212,10 +215,26 @@ function attachDropdownListeners() {
 }
 
 // Protected routes that require login
-const PROTECTED_ROUTES = ['/dashboard', '/map', '/hunt', '/learn', '/errors', '/codeiq', '/boss', '/results', '/profile', '/achievements', '/leaderboard', '/settings'];
+const PROTECTED_ROUTES = ['/dashboard', '/map', '/hunt', '/learn', '/errors', '/codeiq', '/boss', '/results', '/profile', '/achievements', '/settings'];
+
+/**
+ * Logged-out visitors can try the game before signing up: the map, the results screen and the
+ * missions of the first zone (Bug Village). Everything else asks them to sign in.
+ */
+function isGuestPlayable(hash) {
+  if (hash.startsWith('/map') || hash.startsWith('/results')) return true;
+  const m = /^\/hunt\/([^/?#]+)/.exec(hash);
+  if (!m) return false;
+  let id;
+  try { id = decodeURIComponent(m[1]); } catch (e) { return false; }
+  const challenge = getChallengeById(id);
+  const starterZone = getZones()[0];
+  return Boolean(challenge && starterZone && challenge.zone === starterZone.id);
+}
 
 function isProtectedRoute(hash) {
-  return PROTECTED_ROUTES.some(r => hash.startsWith(r));
+  if (!PROTECTED_ROUTES.some(r => hash.startsWith(r))) return false;
+  return isLoggedIn() || !isGuestPlayable(hash);
 }
 
 function showLoginModal() {

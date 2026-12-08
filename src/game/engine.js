@@ -2,7 +2,7 @@
 import { load, save, KEYS } from '../utils/storage.js';
 import { getChallengeById } from '../data/challenges.js';
 import { getPlayer, savePlayer, loseLife } from './player.js';
-import { getHintCost, getHint, getTotalHints, getFullSolution, SOLUTION_XP_MULTIPLIER } from './hints.js';
+import { getHintCost, getHint, getTotalHints, getFullSolution, solutionXP, SOLUTION_XP_PERCENT } from './hints.js';
 import { updateStreak } from './streaks.js';
 import { checkAchievements } from './achievements.js';
 import { calculateXPReward, getLevelFromXP } from './xp.js';
@@ -93,14 +93,18 @@ export function submitAnswer(userAnswer) {
 
   const player = getPlayer();
   const isFirstCompletion = !player.completedMissions.includes(challenge.id);
-  const solutionViewed = !!mission.solutionViewed;
+  // Remembered per challenge, so skipping and re-entering a mission cannot shed the solution penalty.
+  const solutionViewed = !!mission.solutionViewed || !!(player.solutionsViewed && player.solutionsViewed[challenge.id]);
 
   // Full rewards only on the first solve, so repeating a mission cannot be farmed.
   let xpEarned = 0;
   let coinsEarned = 0;
   if (isFirstCompletion) {
-    xpEarned = calculateXPReward(challenge.xpReward, mission.hintsUsed, timeTaken, challenge.timeLimit);
-    if (solutionViewed) xpEarned = Math.min(xpEarned, Math.floor(challenge.xpReward * SOLUTION_XP_MULTIPLIER));
+    // Solution shown: a flat, predictable 30% of the mission's XP. Otherwise the usual hint/time maths
+    // (a clean, solution-free run earns the full amount).
+    xpEarned = solutionViewed
+      ? solutionXP(challenge.xpReward)
+      : calculateXPReward(challenge.xpReward, mission.hintsUsed, timeTaken, challenge.timeLimit);
     coinsEarned = solutionViewed ? Math.floor(challenge.coinReward / 2) : challenge.coinReward;
   }
   xpEarned = Math.max(0, Math.min(1000, Math.floor(xpEarned)));
@@ -159,6 +163,7 @@ export function submitAnswer(userAnswer) {
     timeTaken,
     hintsUsed: mission.hintsUsed,
     solutionViewed,
+    solutionXpPercent: SOLUTION_XP_PERCENT,
     explanation: challenge.explanation,
     achievementsUnlocked,
     streakInfo,
@@ -217,8 +222,8 @@ export function getUnlockedHints() {
 }
 
 /**
- * Reveal the complete solution. Free in coins, but the XP for this mission drops to 25%
- * and it no longer counts as a perfect solve.
+ * Reveal the complete solution. Free in coins, but the XP for this mission drops to 30%
+ * and it no longer counts as a perfect solve. The reveal is remembered per challenge.
  */
 export function revealSolution() {
   const mission = getCurrentMission();
@@ -226,6 +231,9 @@ export function revealSolution() {
   if (!mission.solutionViewed) {
     mission.solutionViewed = true;
     persistMission(mission);
+    const player = getPlayer();
+    player.solutionsViewed = { ...(player.solutionsViewed || {}), [mission.challenge.id]: true };
+    savePlayer(player);
   }
   return { success: true, solution: getFullSolution(mission.challenge) };
 }

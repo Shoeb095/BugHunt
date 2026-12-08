@@ -2,7 +2,13 @@
 export const MAX_HINT_LEVEL = 3;
 
 // XP multiplier once the full solution has been revealed (same as the heaviest hint)
-export const SOLUTION_XP_MULTIPLIER = 0.25;
+export const SOLUTION_XP_MULTIPLIER = 0.30;
+export const SOLUTION_XP_PERCENT = Math.round(SOLUTION_XP_MULTIPLIER * 100);
+
+/** XP for finishing a mission after the full solution was shown: a clean whole number. */
+export function solutionXP(xpReward) {
+  return Math.max(1, Math.round(Number(xpReward) * SOLUTION_XP_MULTIPLIER));
+}
 
 export function getHint(challenge, hintLevel) {
   // hintLevel: 1..3

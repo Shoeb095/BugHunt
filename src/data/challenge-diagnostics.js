@@ -96,25 +96,25 @@ export function buildDiagnostic(challenge, spec) {
 
 export const DIAGNOSTIC_SPECS = {
   // ---------------- Bug Village · C ----------------
-  'beginner-001': ['printf("Hello', 'e', "expected ';' before 'return'", 'end'],
+  'beginner-001': ['if (flags & 2 == 2)', 'w', "suggest parentheses around comparison in operand of '&' [-Wparentheses]", undefined,
+    'Expected output: Bit 1 set\nActual output:   (nothing)\n2 == 2 evaluates to 1 first, and (6 & 1) is 0.'],
   'beginner-002': ['if (x = 10)', 'w', 'suggest parentheses around assignment used as truth value [-Wparentheses]'],
-  'beginner-003': ['score = 100', 'e', "'score' undeclared (first use in this function)"],
+  'beginner-003': ['done / total * 100', 'x', 'Expected output: Progress: 75.0%\nActual output:   Progress: 0.0%\nint / int truncates 75/100 to 0 before multiplying by 100 ({loc}).'],
   'beginner-004': ['printf("Pi is', 'w', "format '%d' expects argument of type 'int', but argument 2 has type 'double' [-Wformat=]"],
-  'beginner-005': ['}', 'w', 'control reaches end of non-void function [-Wreturn-type]', undefined,
-    'note: in strict C89 mode main() must end with an explicit return 0;'],
+  'beginner-005': ['i >= 1; i++', 'x', 'Timeout / signed overflow: i starts at 5 and increments instead of decrementing ({loc}).'],
   'beginner-006': ['for (int i = 0; i > 5', 'x', 'Expected output:\n0\n1\n2\n3\n4\nActual output: (nothing)\nThe condition i > 5 is false on the very first check ({loc}).'],
-  'beginner-007': ['printf("Index', 'e', "'i' undeclared (first use in this function)", undefined,
-    "main.c:4:5: warning: this 'for' clause does not guard... [-Wmisleading-indentation]\nmain.c:6:9: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'"],
+  'beginner-007': ['int sum = 0;#2', 'w', "declaration of 'sum' shadows a previous local [-Wshadow]", undefined,
+    'Expected output: Sum: 20\nActual output:   Sum: 0\nThe inner sum resets on every iteration while outer sum stays 0.'],
   'beginner-008': ['printf("Price', 'w', "format '%f' expects argument of type 'double', but argument 2 has type 'int' [-Wformat=]"],
   'beginner-009': ['total = total + 5', 'w', "'total' is used uninitialized [-Wuninitialized]"],
   'beginner-010': ['arr[3])', 'w', "array subscript 3 is above array bounds of 'int[3]' [-Warray-bounds]"],
-  'beginner-boss': ['int sum = 0', 'e', "expected ',' or ';' before 'for'", 'end',
-    "main.c:4:26: error: expected ';' before 'i'\nmain.c:7:20: warning: format '%f' expects argument of type 'double', but argument 2 has type 'int' [-Wformat=]"],
+  'beginner-boss': ['sum += scores[i]', 'w', "'sum' may be used uninitialized [-Wuninitialized]", undefined,
+    'Expected output: Avg: 27.5\nActual: garbage/UB + out-of-bounds read scores[4] + integer division sum/4.'],
 
   // ---------------- Bug Village · Python ----------------
-  'beginner-011': ['print("Hello, Python!")', 'syn', 'IndentationError: expected an indented block after function definition on line 1'],
-  'beginner-012': ['if status = "active"', 'syn', "SyntaxError: invalid syntax. Maybe you meant '==' or ':=' instead of '='?"],
-  'beginner-013': ['for i in range(3)', 'syn', "SyntaxError: expected ':'", 'end'],
+  'beginner-011': ['backup = scores', 'x', 'Expected output: 3\nActual output:   4\nbackup and scores point to the same list object ({loc}).'],
+  'beginner-012': ['if is_member or is_admin', 'x', 'Expected output: Blocked\nActual output:   Allowed\n`and` binds tighter than `or`, bypassing the ban check ({loc}).'],
+  'beginner-013': ['ordered = nums.sort()', 'x', 'Expected output: [1, 2, 3]\nActual output:   None\nlist.sort() sorts in-place and returns None ({loc}).'],
   'beginner-014': ['print("I am "', 'py', 'TypeError: can only concatenate str (not "int") to str'],
   'beginner-015': ['range(1, 5)', 'x', 'Expected output: 1 2 3 4 5 (one per line)\nActual output:   1 2 3 4\nrange(1, 5) stops before 5 ({loc}).'],
 
@@ -136,13 +136,12 @@ export const DIAGNOSTIC_SPECS = {
   'intermediate-011': ['else:', 'x', 'Expected output: True\nActual output:   False\nThe function returns on the first loop iteration ({loc}).'],
   'intermediate-014': ["d['b']", 'py', "KeyError: 'b'"],
   'intermediate-015': ['if nums == False', 'x', 'Expected output: Empty\nActual output:   (nothing)\n[] == False is False in Python, so the branch never runs ({loc}).'],
-  'intermediate-boss': ['if i % j = 0', 'syn', "SyntaxError: invalid syntax. Maybe you meant '==' or ':=' instead of '='?", undefined,
-    'Next run: get_primes(10) prints [1, 2, 3, 5, 7]. range(1, n) also yields 1, which is not prime. Expected [2, 3, 5, 7].'],
+  'intermediate-boss': ['int(i ** 0.5)', 'x', 'Expected output: [2, 3, 5, 7]\nActual output:   [1, 2, 3, 4, 5, 7, 9]\n1 is not prime, and range(2, int(sqrt(i))) misses exact squares 4 and 9 ({loc}).'],
 
   // ---------------- Runtime Factory · C ----------------
   'advanced-001': ['printf("%d", *ptr)', 'r', "Segmentation fault (core dumped)\nAddressSanitizer: SEGV on unknown address 0x000000000000\n    #0 main {loc} (dereference of NULL pointer 'ptr')"],
   'advanced-002': ['strcpy(buffer', 'r', '*** stack smashing detected ***: terminated\nAddressSanitizer: stack-buffer-overflow\n    WRITE of size 12 into buffer[5] at {loc}'],
-  'advanced-003': ['int *data = malloc', 'r', 'LeakSanitizer: detected memory leaks\nDirect leak of 400 byte(s) in 1 object(s) allocated from:\n    #0 malloc\n    #1 do_work {loc}'],
+  'advanced-003': ['if (len <= 0', 'r', 'LeakSanitizer: detected memory leaks\nDirect leak of 256 byte(s) in 1 object(s) when process_packet(-5) returns early at {loc}'],
   'advanced-004': ['return &x', 'w', 'function returns address of local variable [-Wreturn-local-addr]'],
   'advanced-005': ['printf("%d", *p)', 'r', 'AddressSanitizer: heap-use-after-free on address 0x602000000010\n    READ of size 4 at {loc}: *p is read after free(p)'],
   'advanced-006': ['recurse();', 'r', 'AddressSanitizer: stack-overflow (call depth > 261000)\n    #0 recurse {loc}\nSegmentation fault (core dumped)'],

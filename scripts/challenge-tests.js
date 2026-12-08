@@ -10,7 +10,7 @@ import { zones } from '../src/data/zones.js';
 import { DIAGNOSTIC_SPECS, buildDiagnostic } from '../src/data/challenge-diagnostics.js';
 import { ALT_FIXES } from '../src/data/challenge-alternatives.js';
 import { verifySubmission } from '../src/game/verifier.js';
-import { getFullSolution, getTotalHints } from '../src/game/hints.js';
+import { getFullSolution, getTotalHints, solutionXP, SOLUTION_XP_PERCENT } from '../src/game/hints.js';
 
 console.log('--- RUNNING HUNT CHALLENGE CONTENT SUITE ---\n');
 
@@ -43,9 +43,13 @@ test('challenge ids are unique', () => {
 });
 
 test('every challenge has the fields the game needs', () => {
+  const validDiffs = new Set(['Easy', 'Medium', 'Hard']);
+  const expectedXp = { Easy: 100, Medium: 150, Hard: 250 };
   for (const c of challenges) {
     assert(c.id && c.title && c.description, `${c.id}: missing id/title/description`);
     assert(LANGS.has(c.language), `${c.id}: unknown language ${c.language}`);
+    assert(validDiffs.has(c.difficulty), `${c.id}: invalid difficulty ${c.difficulty}`);
+    assert.strictEqual(c.xpReward, expectedXp[c.difficulty], `${c.id}: XP ${c.xpReward} does not match ${c.difficulty}`);
     assert(c.zone, `${c.id}: no zone`);
     assert(Array.isArray(c.hints) && c.hints.length >= 1, `${c.id}: needs at least one hint`);
     assert(c.explanation && c.explanation.length > 20, `${c.id}: needs an explanation`);
@@ -153,6 +157,18 @@ for (const c of predicts) {
     assert(!verifySubmission(c, '').passed, 'empty answer accepted');
   });
 }
+
+// ---------- solution XP ----------
+test('viewing the solution awards a flat 30% of the mission XP as a whole number', () => {
+  assert.strictEqual(SOLUTION_XP_PERCENT, 30);
+  assert.strictEqual(solutionXP(100), 30);
+  assert.strictEqual(solutionXP(50), 15);
+  assert.strictEqual(solutionXP(75), 23);
+  for (const c of challenges) {
+    const xp = solutionXP(c.xpReward);
+    assert(Number.isInteger(xp) && xp >= 1 && xp < c.xpReward, `${c.id}: solution XP ${xp} out of range for ${c.xpReward}`);
+  }
+});
 
 // ---------- diagnostics table ----------
 test('every diagnostic spec belongs to a real bug-hunt and resolves its anchor', () => {

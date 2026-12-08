@@ -145,6 +145,28 @@ function publicUser(row) {
 }
 
 /**
+ * Mask a username for public leaderboard display:
+ * - Length <= 3: first character + "**" (e.g. "abc" -> "a**")
+ * - Length > 3:  first character + "*"*(len-3) + last 2 characters (e.g. "Shoeb_091" -> "S******91")
+ */
+export function maskUsername(username) {
+  const s = String(username || '').trim();
+  if (!s) return '***';
+  if (s.length <= 3) return s[0] + '**';
+  return s[0] + '*'.repeat(s.length - 3) + s.slice(-2);
+}
+
+/** Usernames are permanent. Any write request that tries to set one is refused outright. */
+const USERNAME_FIELDS = ['username', 'newUsername', 'new_username', 'userName'];
+function refuseUsernameChange(body, res) {
+  if (body && typeof body === 'object' && USERNAME_FIELDS.some(k => Object.prototype.hasOwnProperty.call(body, k))) {
+    sendJson(res, 403, { success: false, message: 'Username cannot be changed once created' });
+    return true;
+  }
+  return false;
+}
+
+/**
  * Handle all /api/* routes
  */
 export async function handleApiRoute(req, res) {
@@ -368,6 +390,7 @@ export async function handleApiRoute(req, res) {
 
       if (req.method === 'PUT') {
         const body = await parseJsonBody(req);
+        if (refuseUsernameChange(body, res)) return true;
         const settings = sanitizeSettings(body.settings);
         if (settings) {
           await db.prepare('UPDATE player_progress SET settings = ?, updated_at = ? WHERE user_id = ?')
@@ -395,6 +418,7 @@ export async function handleApiRoute(req, res) {
       if (!sessionUser) return true;
 
       const body = await parseJsonBody(req);
+      if (refuseUsernameChange(body, res)) return true;
       const current = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(sessionUser.user_id);
       const currentFormatted = formatProgressResponse(current);
 
@@ -482,7 +506,7 @@ export async function handleApiRoute(req, res) {
     }
 
     // -------------------------------------------------------------
-    // LEADERBOARD: Real Shared Leaderboard (registered hunters only)
+    // LEADERBOARD: Privacy-Masked Shared Leaderboard (registered hunters only)
     // -------------------------------------------------------------
     if (pathname === '/api/leaderboard' && req.method === 'GET') {
       const rows = await db.prepare(`
@@ -505,17 +529,60 @@ export async function handleApiRoute(req, res) {
       const currentSession = await validateSession(getAuthToken(req));
       const currentUsername = currentSession ? currentSession.username.toLowerCase() : null;
 
-      const leaderboard = rows.map((r, index) => ({
-        rank: index + 1,
-        username: r.username,
-        created_at: r.created_at,
-        xp: r.xp,
-        bugsFixed: r.total_bugs_fixed,
-        streak: r.streak_current,
-        perfectSolves: r.perfect_solves,
-        completedMissions: safeJsonParse(r.completed_missions, []).length,
-        isCurrentUser: currentUsername ? r.username.toLowerCase() === currentUsername : false
-      }));
+      const leaderboard = rows.map((r, index) => {
+        const isCurrentUser = currentUsername ? r.username.toLowerCase() === currentUsername : false;
+        return {
+          rank: index + 1,
+          username: isCurrentUser ? r.username : maskUsername(r.username),
+          xp: r.xp,
+          bugsFixed: r.total_bugs_fixed,
+          streak: r.streak_current,
+          perfectSolves: r.perfect_solves,
+          completedMissions: safeJsonParse(r.completed_missions, []).length,
+          isCurrentUser
+        };
+      });
+
+      // Ensure the authenticated user is included even if ranked beyond the top 100
+      if (currentSession && !leaderboard.some(entry => entry.isCurrentUser)) {
+        const myRow = await db.prepare(`
+          SELECT
+            u.username,
+            u.created_at,
+            p.xp,
+            p.total_bugs_fixed,
+            p.streak_current,
+            p.perfect_solves,
+            p.completed_missions
+          FROM users u
+          JOIN player_progress p ON u.id = p.user_id
+          WHERE u.id = ? AND u.is_banned = 0
+        `).get(currentSession.user_id);
+
+        if (myRow) {
+          const higher = await db.prepare(`
+            SELECT COUNT(*) AS cnt
+            FROM users u
+            JOIN player_progress p ON u.id = p.user_id
+            WHERE u.is_banned = 0 AND (
+              p.xp > ? OR
+              (p.xp = ? AND p.total_bugs_fixed > ?) OR
+              (p.xp = ? AND p.total_bugs_fixed = ? AND u.created_at < ?)
+            )
+          `).get(myRow.xp, myRow.xp, myRow.total_bugs_fixed, myRow.xp, myRow.total_bugs_fixed, myRow.created_at);
+
+          leaderboard.push({
+            rank: (higher ? Number(higher.cnt) : rows.length) + 1,
+            username: myRow.username,
+            xp: myRow.xp,
+            bugsFixed: myRow.total_bugs_fixed,
+            streak: myRow.streak_current,
+            perfectSolves: myRow.perfect_solves,
+            completedMissions: safeJsonParse(myRow.completed_missions, []).length,
+            isCurrentUser: true
+          });
+        }
+      }
 
       sendJson(res, 200, { success: true, totalHunters: leaderboard.length, leaderboard });
       return true;

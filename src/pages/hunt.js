@@ -55,7 +55,8 @@ export function render(params) {
   const initialCode = String(challenge.buggyCode || challenge.initialCode || '');
   const lineCount = initialCode.split('\n').length;
   const lineNumbers = Array.from({ length: Math.max(lineCount, 12) }, (_, i) => i + 1).join('\n');
-  const difficultyLabel = challenge.difficulty ? challenge.difficulty.charAt(0).toUpperCase() + challenge.difficulty.slice(1) : 'Beginner';
+  const difficultyLabel = challenge.difficulty ? challenge.difficulty.charAt(0).toUpperCase() + challenge.difficulty.slice(1) : 'Medium';
+  const diffClass = difficultyLabel.toLowerCase();
   const player = getPlayer();
   const totalHints = getTotalHints(challenge);
   const clue = challenge.diagnostic
@@ -85,6 +86,14 @@ export function render(params) {
         display: flex;
         align-items: center;
         gap: 0.75rem;
+      }
+
+      /* Phones (375px): let the breadcrumb and the timer / lives / skip row wrap instead of running off-screen */
+      @media (max-width: 640px) {
+        .hunt-subbar { height: auto; min-height: 44px; flex-wrap: wrap; padding: 0.5rem 0.75rem; gap: 0.4rem 0.75rem; }
+        .subbar-left { flex-wrap: wrap; min-width: 0; max-width: 100%; gap: 0.4rem 0.5rem; }
+        .subbar-right { flex-wrap: wrap; gap: 0.5rem 0.9rem; min-width: 0; }
+        .mission-header-title { font-size: 0.95rem; overflow-wrap: anywhere; }
       }
 
       .btn-back-map {
@@ -120,6 +129,23 @@ export function render(params) {
         color: var(--primary);
         border-color: rgba(78, 222, 163, 0.3);
       }
+
+      .diff-badge {
+        font-family: var(--font-code);
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        padding: 0.15rem 0.5rem;
+        border-radius: 4px;
+        border: 1px solid transparent;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+      }
+      .diff-badge.diff-easy { color: #4edea3; background: rgba(78, 222, 163, 0.14); border-color: rgba(78, 222, 163, 0.4); }
+      .diff-badge.diff-medium { color: #ffb95f; background: rgba(255, 185, 95, 0.14); border-color: rgba(255, 185, 95, 0.4); }
+      .diff-badge.diff-hard { color: #f87171; background: rgba(248, 113, 113, 0.14); border-color: rgba(248, 113, 113, 0.4); }
 
       .subbar-right {
         display: flex;
@@ -724,6 +750,7 @@ export function render(params) {
       .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 1.1rem 1.25rem; border-bottom: 1px solid var(--border-color); flex-wrap: wrap; }
       .modal-body { padding: 1.25rem; display: flex; flex-direction: column; gap: 0.8rem; overflow-y: auto; }
       .modal-foot { padding: 1rem 1.25rem; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 0.75rem; }
+      .solution-xp-note { margin: 0.25rem 1.25rem 0; font-size: 0.75rem; color: var(--text-secondary, #8b949e); text-align: right; }
       .reward-chip { background: rgba(255, 185, 95, 0.15); color: var(--accent-warning); border: 1px solid rgba(255, 185, 95, 0.35); font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: var(--radius-sm); }
       .levelup-chip { align-self: flex-start; background: rgba(78, 222, 163, 0.14); color: var(--primary); border: 1px solid rgba(78, 222, 163, 0.4); font-weight: 800; font-size: 0.78rem; padding: 0.25rem 0.7rem; border-radius: var(--radius-sm); letter-spacing: 0.06em; }
       .ach-row { display: flex; gap: 0.4rem; flex-wrap: wrap; }
@@ -756,6 +783,7 @@ export function render(params) {
         <span class="text-outline">/</span>
         <h2 class="mission-header-title">${escapeHtml(challenge.title)}</h2>
         <span class="pill-badge">${meta.label}</span>
+        <span class="diff-badge diff-${diffClass}">${difficultyLabel}</span>
         <span class="pill-badge pill-badge-xp">+${challenge.xpReward} XP</span>
       </div>
 
@@ -779,7 +807,7 @@ export function render(params) {
       <aside class="hunt-briefing-col">
         <div class="briefing-card-header">
           <span>MISSION BRIEFING</span>
-          <span class="diff-tag">☆ ${difficultyLabel}</span>
+          <span class="diff-badge diff-${diffClass}">${difficultyLabel}</span>
         </div>
 
         <div class="briefing-box font-code-sm">${escapeHtml(challenge.description)}</div>
@@ -814,7 +842,7 @@ export function render(params) {
             <div id="solution-locked">
               <p class="solution-warning">
                 Stuck? Reveal the complete working ${isPredict ? 'answer' : 'solution'}.
-                This mission's XP drops to <strong>25%</strong> and it won't count as a perfect solve.
+                You can still finish the mission for <strong>30% XP</strong>, but it won't count as a perfect solve.
               </p>
               <button class="btn-reveal-solution" id="btn-reveal-solution" type="button">
                 <span class="material-symbols-outlined text-base" data-icon="visibility">visibility</span>
@@ -1244,7 +1272,7 @@ export function init(params) {
     const r = revealSolution();
     if (!r.success) { showToast(r.message, 'warning'); return; }
     showSolution(r.solution);
-    showToast('Solution revealed. XP for this mission is reduced to 25%.', 'info');
+    showToast('Solution revealed. Finishing this mission now awards 30% XP.', 'info');
   });
   on(document.getElementById('btn-hide-solution'), 'click', () => {
     solOpen?.classList.add('hidden');
@@ -1310,6 +1338,9 @@ export function init(params) {
     const rewardChip = result.isFirstCompletion
       ? `+${result.xpEarned} XP · +${result.coinsEarned} coins`
       : 'Already solved · no repeat XP';
+    const solutionNote = result.isFirstCompletion && result.solutionViewed
+      ? `<p class="solution-xp-note">Solution viewed — ${result.solutionXpPercent}% XP awarded</p>`
+      : '';
     const levelUp = result.leveledUp ? `<div class="levelup-chip">LEVEL UP → ${result.newLevel}</div>` : '';
     const achievements = (result.achievementsUnlocked || []).map(a => `<span class="ach-chip">${escapeHtml(a.icon || '🏆')} ${escapeHtml(a.name)}</span>`).join('');
 
@@ -1323,6 +1354,7 @@ export function init(params) {
             </h3>
             <span class="reward-chip">${escapeHtml(rewardChip)}</span>
           </div>
+          ${solutionNote}
           <div class="modal-body">
             ${levelUp}${achievements ? `<div class="ach-row">${achievements}</div>` : ''}
             <div class="breakdown-card"><h4 class="text-primary">1. What was wrong?</h4><p>${escapeHtml(fivePoints.whatWasWrong)}</p></div>

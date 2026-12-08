@@ -5,6 +5,10 @@
 // (they become `altSolutions`, which the verifier always accepts).
 // `diag` is a compact diagnostic spec; see challenge-diagnostics.js.
 
+import { extraCppChallenges } from './challenges-cpp.js';
+import { extraJavaChallenges } from './challenges-java.js';
+import { extraPythonChallenges } from './challenges-python.js';
+
 const r = String.raw;
 const clean = s => String(s).replace(/^\r?\n/, '').replace(/\r?\n$/, '');
 
@@ -57,30 +61,34 @@ const kf = (lang, o) => mk('kernel-fortress', lang, o);
 
 export const extraChallenges = [
   // =====================================================================
-  // BUG VILLAGE — syntax and first-contact mistakes
+  // BUG VILLAGE — real core logic & subtle fundamentals
   // =====================================================================
   bv('c', {
-    id: 'c-bv-01', title: 'The Unclosed String',
-    desc: 'A greeting program refuses to compile. The compiler complains about a string that never ends.',
+    id: 'c-bv-01', title: 'Shift Precedence Trap',
+    desc: 'Computing `2^n + 1` produces `1 << (n + 1)` instead of `(1 << n) + 1` because `+` binds tighter than `<<`.',
     buggy: r`
 #include <stdio.h>
 
 int main() {
-    printf("Hello, World!);
+    int n = 3;
+    int val = 1 << n + 1;
+    printf("%d\n", val);
     return 0;
 }`,
     fixed: r`
 #include <stdio.h>
 
 int main() {
-    printf("Hello, World!");
+    int n = 3;
+    int val = (1 << n) + 1;
+    printf("%d\n", val);
     return 0;
 }`,
-    out: 'Hello, World!',
-    why: 'A string literal must start and end with a double quote. Without the closing quote the compiler keeps reading to the end of the line and reports a missing terminating character.',
-    hints: ['Look at the text inside printf. Does every opening quote have a partner?', 'The string "Hello, World! never ends.', 'Add the closing " before the closing parenthesis.'],
-    diag: ['printf("Hello', 'e', 'missing terminating " character'],
-    tags: ['c', 'strings', 'syntax']
+    out: '9',
+    why: 'In C, addition (+) has higher precedence than bitwise shift (<<), so `1 << n + 1` evaluates as `1 << 4` (16) instead of `(1 << 3) + 1` (9).',
+    hints: ['Check C operator precedence between `+` and `<<`.', 'Without parentheses, `n + 1` is computed before the bitshift.', 'Wrap `(1 << n)` in parentheses.'],
+    diag: ['1 << n + 1', 'w', "operator '<<' has lower precedence than '+'; '+' will be evaluated first [-Wshift-op-parentheses]"],
+    tags: ['c', 'precedence', 'bitwise']
   }),
   bv('c', {
     id: 'c-bv-02', title: 'Half an Average',
@@ -113,127 +121,126 @@ int main() {
     tags: ['c', 'types', 'division']
   }),
   bv('cpp', {
-    id: 'cpp-bv-01', title: 'The Forgotten Semicolon',
-    desc: 'A struct definition is followed directly by main, and the compiler is confused.',
+    id: 'cpp-bv-01', title: 'Integer Division in Average',
+    desc: 'Computing the average of two integer scores drops the `.5` even though the result type is `double`.',
     buggy: r`
 #include <iostream>
 
-struct Point {
-    int x;
-    int y;
-}
-
 int main() {
-    Point p{3, 4};
-    std::cout << p.x + p.y << std::endl;
+    int a = 5, b = 4;
+    double avg = (a + b) / 2;
+    std::cout << avg << std::endl;
     return 0;
 }`,
     fixed: r`
 #include <iostream>
 
-struct Point {
-    int x;
-    int y;
-};
-
 int main() {
-    Point p{3, 4};
-    std::cout << p.x + p.y << std::endl;
+    int a = 5, b = 4;
+    double avg = (a + b) / 2.0;
+    std::cout << avg << std::endl;
     return 0;
 }`,
-    out: '7',
-    why: 'In C and C++ a struct or class definition is a declaration, so it must end with a semicolon after the closing brace. Without it the compiler thinks main is part of the declaration.',
-    hints: ['The error is reported near the end of the struct. What does a type definition need after its closing brace?', 'struct Point { ... } is a declaration.', 'Write }; instead of }.'],
-    diag: ['}', 'e', 'expected \';\' after struct definition', 'end'],
-    tags: ['cpp', 'structs', 'syntax']
+    out: '4.5',
+    why: '`(a + b) / 2` divides an `int` by an `int`, performing integer division (4) before converting to `double`. Divide by `2.0` or `static_cast<double>(a + b)` to keep the fraction.',
+    hints: ['What are the operand types in `(a + b) / 2`?', 'Integer division truncates `9 / 2` to `4` before storing in `avg`.', 'Divide by `2.0` instead of `2`.'],
+    alts: [['(a + b) / 2.0', 'static_cast<double>(a + b) / 2'], ['(a + b) / 2.0', '(double)(a + b) / 2']],
+    diag: ['(a + b) / 2', 'x', 'Expected output: 4.5\nActual output:   4\nint / int truncates before conversion to double ({loc}).'],
+    tags: ['cpp', 'types', 'division']
   }),
   bv('cpp', {
-    id: 'cpp-bv-02', title: 'Letter Grade Mix-up',
-    desc: 'A single grade character is stored using the wrong kind of quotes.',
+    id: 'cpp-bv-02', title: 'Bitmask Precedence Trap',
+    desc: 'Checking a permissions bitmask fails because `==` binds tighter than `&`.',
     buggy: r`
 #include <iostream>
 
 int main() {
-    char grade = "A";
-    std::cout << "Grade: " << grade << std::endl;
+    int perms = 6; // READ(2) | WRITE(4)
+    if (perms & 4 == 4) {
+        std::cout << "Writable" << std::endl;
+    }
     return 0;
 }`,
     fixed: r`
 #include <iostream>
 
 int main() {
-    char grade = 'A';
-    std::cout << "Grade: " << grade << std::endl;
+    int perms = 6; // READ(2) | WRITE(4)
+    if ((perms & 4) == 4) {
+        std::cout << "Writable" << std::endl;
+    }
     return 0;
 }`,
-    out: 'Grade: A',
-    why: 'Double quotes create a string literal (a const char array), while a char holds one character written with single quotes. Assigning a string literal to a char is a type error.',
-    hints: ['A char holds one character. What quote style marks a single character?', '"A" is a string, not a char.', "Use 'A' with single quotes."],
-    diag: ['char grade = "A"', 'e', "invalid conversion from 'const char*' to 'char' [-fpermissive]"],
-    tags: ['cpp', 'types', 'char']
+    out: 'Writable',
+    why: 'In C++, `==` has higher precedence than `&`, so `perms & 4 == 4` parses as `perms & (4 == 4)`, which evaluates to `6 & 1` (`0`). Use `(perms & 4) == 4`.',
+    hints: ['Which operator runs first: `&` or `==`?', '`4 == 4` evaluates to `1`, and `6 & 1` is `0`.', 'Wrap `(perms & 4)` in parentheses.'],
+    diag: ['perms & 4 == 4', 'w', "suggest parentheses around comparison in operand of '&' [-Wparentheses]"],
+    tags: ['cpp', 'precedence', 'bitwise']
   }),
   bv('java', {
-    id: 'java-bv-01', title: 'Single Quote Shout',
-    desc: 'A Java greeting does not compile because the text uses the wrong kind of quotes.',
+    id: 'java-bv-01', title: 'Off-by-One Inclusive Sum',
+    desc: 'Summing numbers from 1 to `n` inclusive stops one step early and misses `n`.',
     buggy: r`
-public class Greeter {
-    public static void main(String[] args) {
-        String message = 'Hello, Hunter!';
-        System.out.println(message);
+public class Adder {
+    public static int sumTo(int n) {
+        int total = 0;
+        for (int i = 1; i < n; i++) {
+            total += i;
+        }
+        return total;
     }
 }`,
     fixed: r`
-public class Greeter {
-    public static void main(String[] args) {
-        String message = "Hello, Hunter!";
-        System.out.println(message);
-    }
-}`,
-    out: 'Hello, Hunter!',
-    why: 'In Java single quotes delimit a single char literal. Text of more than one character is a String and needs double quotes.',
-    hints: ['Which quote style does Java use for a String?', "Single quotes only work for one character such as 'A'.", 'Wrap Hello, Hunter! in double quotes.'],
-    diag: ["String message = 'Hello", 'e', 'unclosed character literal'],
-    tags: ['java', 'strings', 'syntax']
-  }),
-  bv('java', {
-    id: 'java-bv-02', title: 'Square Without an Answer',
-    desc: 'A method computes a square but never hands the answer back.',
-    buggy: r`
-public class MathUtil {
-    public static int square(int n) {
-        int result = n * n;
-    }
-}`,
-    fixed: r`
-public class MathUtil {
-    public static int square(int n) {
-        int result = n * n;
-        return result;
+public class Adder {
+    public static int sumTo(int n) {
+        int total = 0;
+        for (int i = 1; i <= n; i++) {
+            total += i;
+        }
+        return total;
     }
 }`,
     out: '',
-    why: 'A method declared to return int must return a value on every path. Computing the value into a local variable is not enough; the method has to return it.',
-    hints: ['What does a method with an int return type have to do before it ends?', 'result is computed but never used by the caller.', 'Add return result; after the calculation.'],
-    alts: [['return result;', 'return n * n;']],
-    diag: ['}', 'e', 'missing return statement'],
-    tags: ['java', 'methods', 'return']
+    why: 'Using `i < n` stops at `n - 1`, excluding `n` itself. To sum `1..n` inclusive, the loop condition must be `i <= n`.',
+    hints: ['Trace `sumTo(5)`: what is the last value of `i` added to `total`?', 'Strict `<` excludes `n`.', 'Change `i < n` to `i <= n`.'],
+    diag: ['i < n', 'x', 'assert Adder.sumTo(5) == 15 failed: got 10.\nLoop stops before adding n ({loc}).'],
+    tags: ['java', 'loops', 'off-by-one']
+  }),
+  bv('java', {
+    id: 'java-bv-02', title: 'String Concatenation Precedence',
+    desc: 'Printing `"Sum: " + a + b` concatenates the digits instead of adding the two numbers.',
+    buggy: r`
+public class Formatter {
+    public static String formatSum(int a, int b) {
+        return "Sum: " + a + b;
+    }
+}`,
+    fixed: r`
+public class Formatter {
+    public static String formatSum(int a, int b) {
+        return "Sum: " + (a + b);
+    }
+}`,
+    out: '',
+    why: 'The `+` operator evaluates left-to-right. `"Sum: " + a` creates a `String`, turning the second `+ b` into string concatenation (`"Sum: 34"` instead of `"Sum: 7"`). Parenthesize `(a + b)`.',
+    hints: ['Trace `"Sum: " + 3 + 4` from left to right.', 'Once the left side is a String, `+` performs concatenation instead of addition.', 'Wrap `(a + b)` in parentheses.'],
+    diag: ['"Sum: " + a + b', 'x', 'assert formatSum(3, 4).equals("Sum: 7") failed: got "Sum: 34".\nLeft-to-right + turned numeric addition into string concatenation ({loc}).'],
+    tags: ['java', 'strings', 'precedence']
   }),
   bv('python', {
-    id: 'py-bv-01', title: 'The Open Parenthesis',
-    desc: 'A print statement is missing something and Python reports an error on the wrong-looking line.',
+    id: 'py-bv-01', title: 'Operator Precedence in Power',
+    desc: 'Squaring -3 prints -9 instead of +9 because ** binds tighter than unary minus.',
     buggy: r`
-numbers = [1, 2, 3]
-print("Total:", sum(numbers)
-print("Done")`,
+val = -3 ** 2
+print(val)`,
     fixed: r`
-numbers = [1, 2, 3]
-print("Total:", sum(numbers))
-print("Done")`,
-    out: 'Total: 6\nDone',
-    why: 'Every opening parenthesis needs a closing one. Python keeps reading onto the next line looking for it, so the error points at the unclosed parenthesis.',
-    hints: ['Count the opening and closing parentheses on the second line.', 'print( and sum( are both opened, but only one is closed.', 'Add a second ) at the end of the print line.'],
-    diag: ['print("Total:"', 'syn', "SyntaxError: '(' was never closed"],
-    tags: ['python', 'syntax', 'parentheses']
+val = (-3) ** 2
+print(val)`,
+    out: '9',
+    why: 'In Python, exponentiation (`**`) has higher precedence than unary minus (`-`). So `-3 ** 2` means `-(3 ** 2)` = `-9`. Use `(-3) ** 2` to square the negative number.',
+    hints: ['Which binds tighter in Python: unary `-` or `**`?', '`-3 ** 2` is evaluated as `-(3 ** 2)`.', 'Wrap `(-3)` in parentheses.'],
+    diag: ['val = -3 ** 2', 'x', 'Expected output: 9\nActual output:   -9\n** binds tighter than unary minus ({loc}).'],
+    tags: ['python', 'precedence', 'math']
   }),
   bv('python', {
     id: 'py-bv-02', title: 'Immutable Hunter',
@@ -1416,8 +1423,15 @@ print(counter)`,
   })
 ];
 
+export const allExtraChallenges = [
+  ...extraChallenges,
+  ...extraCppChallenges,
+  ...extraJavaChallenges,
+  ...extraPythonChallenges
+];
+
 /** Zone id → ids of the extra missions, in authoring order (used by zones.js). */
-export const extraChallengeIdsByZone = extraChallenges.reduce((map, c) => {
+export const extraChallengeIdsByZone = allExtraChallenges.reduce((map, c) => {
   (map[c.zone] = map[c.zone] || []).push(c.id);
   return map;
 }, {});
