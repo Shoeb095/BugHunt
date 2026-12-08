@@ -506,7 +506,7 @@ export async function handleApiRoute(req, res) {
     }
 
     // -------------------------------------------------------------
-    // LEADERBOARD: Privacy-Masked Shared Leaderboard (registered hunters only)
+    // LEADERBOARD: Shared Leaderboard (registered hunters only): top 3 + own row unmasked, the rest star-masked
     // -------------------------------------------------------------
     if (pathname === '/api/leaderboard' && req.method === 'GET') {
       const rows = await db.prepare(`
@@ -529,11 +529,15 @@ export async function handleApiRoute(req, res) {
       const currentSession = await validateSession(getAuthToken(req));
       const currentUsername = currentSession ? currentSession.username.toLowerCase() : null;
 
+      // Public names: the podium (ranks #1-#3) and the caller's own row are shown in full; every
+      // other row gets the star-masked form (first character + stars + last two characters).
       const leaderboard = rows.map((r, index) => {
         const isCurrentUser = currentUsername ? r.username.toLowerCase() === currentUsername : false;
+        const showFull = isCurrentUser || index < 3;
         return {
           rank: index + 1,
-          username: isCurrentUser ? r.username : maskUsername(r.username),
+          username: showFull ? r.username : maskUsername(r.username),
+          masked: !showFull,
           xp: r.xp,
           bugsFixed: r.total_bugs_fixed,
           streak: r.streak_current,
@@ -574,6 +578,7 @@ export async function handleApiRoute(req, res) {
           leaderboard.push({
             rank: (higher ? Number(higher.cnt) : rows.length) + 1,
             username: myRow.username,
+            masked: false,
             xp: myRow.xp,
             bugsFixed: myRow.total_bugs_fixed,
             streak: myRow.streak_current,

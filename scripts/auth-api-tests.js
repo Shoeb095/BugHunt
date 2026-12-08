@@ -186,34 +186,55 @@ test('responses carry security headers and no wildcard CORS', async () => {
   assert(!r.headers.get('access-control-allow-origin'), 'no CORS header');
 });
 
-test('leaderboard lists real users, masks other usernames, hides secrets and marks the current user', async () => {
+test('leaderboard: top 3 and your own row are unmasked, everyone else is star-masked', async () => {
   const { maskUsername } = await import('../server/api.js');
   assert.strictEqual(maskUsername('Shoeb_091'), 'S******91');
   assert.strictEqual(maskUsername('Bug_Hunter'), 'B*******er');
+  assert.strictEqual(maskUsername('Atif_07'), 'A****07');
   assert.strictEqual(maskUsername('abc'), 'a**');
   assert.strictEqual(maskUsername('ab'), 'a**');
 
-  // Logged-in request: own username is unmasked, other usernames are masked
-  const r = await call('GET', '/api/leaderboard', undefined, alice.token);
-  assert.strictEqual(r.status, 200);
-  assert(Array.isArray(r.json.leaderboard) && r.json.leaderboard.length >= 2);
-  const text = JSON.stringify(r.json);
-  assert(!/password|salt|token/i.test(text), 'leaderboard must not leak credentials');
-  assert(!text.includes('lock_target'), 'other full usernames must never appear in API payload');
-  assert(!text.includes('legacy_user'), 'other full usernames must never appear in API payload');
-  const me = r.json.leaderboard.find(u => u.username === 'Alice_99');
-  assert(me && me.isCurrentUser === true, 'current user flagged and unmasked');
-  assert(r.json.leaderboard.some(u => u.username === 'l********et' && u.isCurrentUser === false), 'other user is masked');
-  for (let i = 1; i < r.json.leaderboard.length; i++) {
-    assert(r.json.leaderboard[i - 1].xp >= r.json.leaderboard[i].xp, 'sorted by XP descending');
+  // Five hunters well above Alice, so the board is: #1-#3 podium, #4-#5 masked, Alice further down
+  const now = new Date().toISOString();
+  const field = [['Zeta_Prime_One', 90000], ['Yankee_Two', 80000], ['varshinidonthula', 70000], ['Atif_07', 60000], ['Bug_Hunter', 50000]];
+  const ids = [];
+  for (const [name, xp] of field) {
+    const id = crypto.randomUUID(); ids.push(id);
+    await db.prepare("INSERT INTO users (id, username, salt, password_hash, created_at, role) VALUES (?, ?, 'salt', 'hash', ?, 'user')").run(id, name, now);
+    await db.prepare('INSERT INTO player_progress (user_id, xp, coins, updated_at) VALUES (?, ?, 5, ?)').run(id, xp, now);
   }
 
-  // Logged-out request: ALL usernames are masked
-  const anon = await call('GET', '/api/leaderboard');
-  assert.strictEqual(anon.status, 200);
-  const anonText = JSON.stringify(anon.json);
-  assert(!anonText.includes('Alice_99'), 'logged-out leaderboard must mask all usernames');
-  assert(anon.json.leaderboard.some(u => u.username === 'A*****99' && u.isCurrentUser === false));
+  try {
+    // Logged in as Alice (rank > 3): podium names in full, #4+ masked, her own row in full
+    const r = await call('GET', '/api/leaderboard', undefined, alice.token);
+    assert.strictEqual(r.status, 200);
+    const lb = r.json.leaderboard;
+    assert(Array.isArray(lb) && lb.length >= 6);
+    assert(!/password|salt|token|hash/i.test(JSON.stringify(r.json)), 'leaderboard must not leak credentials');
+    assert.deepStrictEqual(lb.slice(0, 3).map(u => u.username), ['Zeta_Prime_One', 'Yankee_Two', 'varshinidonthula'], 'podium shows full names');
+    assert(lb.slice(0, 3).every(u => u.masked === false), 'podium entries are flagged unmasked');
+    assert.strictEqual(lb[3].username, 'A****07');
+    assert.strictEqual(lb[4].username, 'B*******er');
+    assert(lb.slice(3).every(u => u.isCurrentUser || u.masked === true), 'rank 4+ are flagged masked unless it is the caller');
+    const text = JSON.stringify(lb);
+    assert(!text.includes('Atif_07') && !text.includes('Bug_Hunter'), 'ranks 4+ must never expose the full username');
+    assert(!text.includes('lock_target') && !text.includes('legacy_user'), 'other ranked-4+ usernames stay masked');
+    const me = lb.find(u => u.isCurrentUser);
+    assert(me && me.username === 'Alice_99' && me.masked === false && me.rank >= 6, 'own row is unmasked at any rank');
+    for (let i = 1; i < lb.length; i++) assert(lb[i - 1].xp >= lb[i].xp, 'sorted by XP descending');
+
+    // Logged out: same podium, everything else masked, including Alice
+    const anon = await call('GET', '/api/leaderboard');
+    assert.strictEqual(anon.status, 200);
+    assert.deepStrictEqual(anon.json.leaderboard.slice(0, 3).map(u => u.username), ['Zeta_Prime_One', 'Yankee_Two', 'varshinidonthula']);
+    assert(!JSON.stringify(anon.json).includes('Alice_99'), 'a logged-out viewer never sees ranks 4+ in full');
+    assert(anon.json.leaderboard.some(u => u.username === 'A*****99' && u.isCurrentUser === false));
+  } finally {
+    for (const id of ids) {
+      await db.prepare('DELETE FROM player_progress WHERE user_id = ?').run(id);
+      await db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    }
+  }
 });
 
 test('usernames are permanent: API refuses any attempt to change one', async () => {

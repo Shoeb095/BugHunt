@@ -55,37 +55,22 @@ function podiumHtml(top3, sortKey) {
 }
 
 function rowsHtml(players, startRank, sortKey) {
+  // Every row is rendered sharply. Names arrive from the API already star-masked (first character +
+  // stars + last two characters) unless the row is the signed-in player's own.
   return players.map((p, i) => {
     const rank = (sortKey === 'xp' && p.serverRank && p.serverRank > startRank + i) ? p.serverRank : (startRank + i);
-    const isVisible = rank <= 3 || p.isPlayer;
-    if (!isVisible) {
-      return `
-        <tr class="lb-row lb-redacted" aria-label="Rank ${rank} hidden hunter">
-          <td class="rank-col">#${rank}</td>
-          <td>
-            <div class="player-col">
-              <div class="avatar-small lb-blur" aria-hidden="true">?</div>
-              <span class="lb-blur" aria-hidden="true">*****</span>
-            </div>
-          </td>
-          <td class="lb-blur" aria-hidden="true">--</td>
-          <td class="score-val lb-blur" aria-hidden="true">***</td>
-          <td class="bug-val hide-mobile lb-blur" aria-hidden="true">**</td>
-          <td class="streak-val hide-mobile lb-blur" aria-hidden="true">*</td>
-        </tr>`;
-    }
     return `
       <tr class="lb-row ${p.isPlayer ? 'is-player' : ''}">
         <td class="rank-col">#${rank}</td>
         <td>
           <div class="player-col">
             <div class="avatar-small">${escapeHtml(p.name.charAt(0).toUpperCase())}</div>
-            <span>${escapeHtml(p.name)}${p.isPlayer ? ' <span class="you-tag">You</span>' : ''}</span>
+            <span class="lb-name">${escapeHtml(p.name)}${p.isPlayer ? ' <span class="you-tag">You</span>' : ''}</span>
           </div>
         </td>
         <td>${p.level}</td>
         <td class="score-val">${formatNumber(p.xp)}</td>
-        <td class="bug-val hide-mobile">${p.bugsFixed}</td>
+        <td class="bug-val">${p.bugsFixed}</td>
         <td class="streak-val hide-mobile">${p.streak}</td>
       </tr>`;
   }).join('');
@@ -98,7 +83,7 @@ function skeletonRows(n = 4) {
       <td><div class="lb-skeleton-bar" style="width:9rem"></div></td>
       <td><div class="lb-skeleton-bar" style="width:1.5rem"></div></td>
       <td><div class="lb-skeleton-bar" style="width:3rem"></div></td>
-      <td class="hide-mobile"><div class="lb-skeleton-bar" style="width:2rem"></div></td>
+      <td><div class="lb-skeleton-bar" style="width:2rem"></div></td>
       <td class="hide-mobile"><div class="lb-skeleton-bar" style="width:2rem"></div></td>
     </tr>`).join('');
 }
@@ -204,8 +189,6 @@ export function render(params) {
       .lb-row { transition: var(--transition-fast); }
       .lb-row:hover { background: var(--bg-card-hover); }
       .lb-row.is-player { background: rgba(78, 222, 163, 0.08); border-left: 4px solid var(--accent-primary); }
-      .lb-row.lb-redacted { opacity: 0.75; }
-      .lb-blur { filter: blur(5px); user-select: none; -webkit-user-select: none; pointer-events: none; display: inline-block; }
       
       .rank-col { width: 60px; text-align: center; font-weight: bold; color: var(--text-secondary); }
       .player-col { display: flex; align-items: center; gap: 1rem; font-weight: bold; color: var(--text-primary); }
@@ -235,6 +218,7 @@ export function render(params) {
         .podium-place { width: 100px; }
         .lb-table th.hide-mobile, .lb-table td.hide-mobile { display: none; }
       }
+      .lb-name { overflow-wrap: anywhere; }
       .you-tag { margin-left: 0.35rem; font-size: 0.65rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: rgba(78, 222, 163, 0.15); color: var(--accent-primary); border: 1px solid rgba(78, 222, 163, 0.35); text-transform: uppercase; letter-spacing: 0.05em; }
       .filter-btn { transition: background-color 0.18s ease, color 0.18s ease, transform 0.1s ease; }
       .filter-btn:active { transform: scale(0.97); }
@@ -265,7 +249,7 @@ export function render(params) {
               <th>Hunter</th>
               <th>Level</th>
               <th>XP</th>
-              <th class="hide-mobile">Bugs Fixed</th>
+              <th>Bugs Fixed</th>
               <th class="hide-mobile">Streak</th>
             </tr>
           </thead>
