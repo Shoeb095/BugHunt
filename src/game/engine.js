@@ -77,7 +77,7 @@ export function submitAnswer(userAnswer) {
 
   const challenge = mission.challenge;
   const verdict = verifySubmission(challenge, typeof userAnswer === 'string' ? userAnswer : '');
-  const timeTaken = Math.max(1, Math.min(3600, (Date.now() - mission.startTime) / 1000));
+  const timeTaken = Math.max(1, Math.min(3600, Math.round((Date.now() - mission.startTime) / 1000)));
 
   if (!verdict.passed) {
     mission.attempts++;

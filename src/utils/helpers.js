@@ -2,10 +2,17 @@ export function formatNumber(n) {
   return new Intl.NumberFormat().format(n);
 }
 
+/**
+ * Whole-second clock text: "2:38" below an hour, "1h 05m" from an hour up. Stored play time is a float
+ * (milliseconds / 1000), so it is rounded here and a long decimal can never reach the screen.
+ */
 export function formatTime(seconds) {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${m}:${s.toString().padStart(2, '0')}`;
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
+  return `${m}:${String(s).padStart(2, '0')}`;
 }
 
 export function timeAgo(date) {

@@ -243,8 +243,8 @@ export function render(params) {
         </div>
         
         <div class="about-section">
-          <div class="about-title">HUNT</div>
-          <div class="about-version">v1.0.0</div>
+          <div class="about-title">BUG HUNT v2.0.0</div>
+          <div class="about-version">Major Release — 228 Multi-Language Challenges, Hardcore Boss Battles &amp; CodeIQ Arena</div>
           <p>A gamified coding-debugging platform.</p>
           <p>Find the bug. Fix the code. Become the Hunter.</p>
           <p style="font-size: 0.8rem; margin-top: 1rem;">Built with HTML, CSS, JavaScript, and Vite.</p>
