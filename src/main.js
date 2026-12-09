@@ -265,12 +265,19 @@ function showLoginModal() {
   });
 }
 
+// The public landing page keeps its own light palette; signed-in views use the warm "app" light palette
+// (theme.css: html[data-theme="light"][data-view="app"]). Dark mode ignores data-view.
+function setViewKind(kind) {
+  document.documentElement.setAttribute('data-view', kind);
+}
+
 function wrapPage(pageModule) {
   return {
     render: (params) => {
       const hash = window.location.hash.slice(1) || '/';
       const isLanding = hash === '/' || hash === '';
       if (!isLanding && isProtectedRoute(hash) && !isLoggedIn()) {
+        setViewKind('landing');
         return `<div class="page-content">${landing.render({})}</div>`;
       }
       let pageHtml;
@@ -282,15 +289,18 @@ function wrapPage(pageModule) {
       }
 
       if (isLanding) {
+        setViewKind('landing');
         return `<div class="page-content">${pageHtml}</div>`;
       }
 
       // Auth guard for protected routes: guests see the landing page behind the login modal,
       // never the protected page's own markup.
       if (isProtectedRoute(hash) && !isLoggedIn()) {
+        setViewKind('landing');
         return `<div class="page-content">${landing.render({})}</div>`;
       }
 
+      setViewKind('app');
       return `
         ${createNavbar()}
         <main class="flex-1 flex flex-col min-h-0 bg-background text-on-surface">

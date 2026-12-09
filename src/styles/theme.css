@@ -510,3 +510,95 @@ html[data-theme="light"] {
   --tx-ffb95f: #73460d;
   --tx-ffffff: #0f172a;
 }
+
+/*
+ * Light mode inside the signed-in app: a warm stone canvas (#f7f6f2) with pure-white cards, #e4e2dc hairlines,
+ * charcoal #111827 headings, slate #4b5563 body text and forest emerald #15803d for actions.
+ * main.js sets data-view="landing" on the public page `#/` (which keeps the block above unchanged) and
+ * data-view="app" everywhere else. Dark mode never reads data-view.
+ */
+html[data-theme="light"][data-view="app"] {
+  --ink: 17 24 39;
+  --primary: #15803d;
+  --accent-brand: #15803d;
+  --app-elevation: 0 2px 10px rgba(15, 23, 42, 0.04);
+
+  --bg-primary: #f7f6f2;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #f3f2ee;
+  --bg-card: #ffffff;
+  --bg-card-hover: #fbfbfa;
+  --bg-input: #ffffff;
+  --bg-code: #fbfbfa;
+
+  --text-primary: #111827;
+  --text-heading: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #5b6270;
+  --accent-primary: #15803d;
+  --accent-success: #15803d;
+
+  --border-color: #e4e2dc;
+  --border-subtle: #efede8;
+  --border-glow: #15803d;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 2px 10px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 6px 20px rgba(15, 23, 42, 0.06);
+
+  --c-background: 247 246 242;
+  --c-surface: 247 246 242;
+  --c-surface-dim: 243 242 238;
+  --c-surface-bright: 255 255 255;
+  --c-surface-container-lowest: 255 255 255;
+  --c-surface-container-low: 255 255 255;
+  --c-surface-container: 251 251 250;
+  --c-surface-container-high: 243 242 238;
+  --c-surface-container-highest: 236 234 229;
+  --c-surface-variant: 243 242 238;
+  --c-on-background: 17 24 39;
+  --c-on-surface: 17 24 39;
+  --c-inverse-surface: 17 24 39;
+  --c-on-surface-variant: 75 85 99;
+  --c-outline: 91 98 112;
+  --c-outline-variant: 228 226 220;
+  --c-primary: 21 128 61;
+  --c-primary-container: 21 128 61;
+  --c-surface-tint: 21 128 61;
+
+  /* former dark editor / terminal / panel surfaces become alabaster */
+  --bg-05080c: #fbfbfa;
+  --bg-06090e: #fbfbfa;
+  --bg-080b11: #fbfbfa;
+  --bg-090d12: #fbfbfa;
+  --bg-0a0c10: #fbfbfa;
+  --bg-0a0e16: #fbfbfa;
+  --bg-0c1017: #fbfbfa;
+  --bg-0d1117: #fbfbfa;
+  --bg-0f131c: #fbfbfa;
+  --bg-12161d: #fbfbfa;
+  --bg-12161e: #fbfbfa;
+  --bg-131720: #fbfbfa;
+  --bg-151a22: #fbfbfa;
+  --bg-161b22: #fbfbfa;
+  --bg-181c24: #fbfbfa;
+  --bg-1c2028: #ffffff;
+  --bg-21262d: #ffffff;
+  --bg-262a33: #ffffff;
+  --bg-283038: #f3f2ee;
+  --bg-30363d: #f3f2ee;
+  --bg-31353e: #f3f2ee;
+  --bg-3c4a42: #e4e2dc;
+  --bd-1c2028: #efede8;
+  --bd-1e2530: #efede8;
+  --bd-262a33: #e4e2dc;
+  --bd-2a303b: #efede8;
+  --bd-30363d: #e4e2dc;
+  --bd-3a4150: #e4e2dc;
+  --bd-3c4a42: #d6d3cc;
+  --bd-444d56: #d6d3cc;
+  --bd-484f58: #d6d3cc;
+  --bd-4b5565: #d6d3cc;
+  --bd-86948a: #d6d3cc;
+  --bd-c0c0c0: #d6d3cc;
+}

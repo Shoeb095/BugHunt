@@ -182,6 +182,37 @@ check('light theme text meets WCAG AA on its surfaces', () => {
   }
 });
 
+const app = block('html[data-theme="light"][data-view="app"]');
+const appVar = (name) => { const m = new RegExp('\\' + name + ':\\s*(#[0-9a-fA-F]{6})').exec(app); assert.ok(m, 'app ' + name + ' missing'); return m[1]; };
+
+check('signed-in light views use the warm stone palette', () => {
+  assert.strictEqual(appVar('--bg-primary').toLowerCase(), '#f7f6f2');
+  assert.strictEqual(appVar('--bg-card').toLowerCase(), '#ffffff');
+  assert.strictEqual(appVar('--border-color').toLowerCase(), '#e4e2dc');
+  assert.strictEqual(appVar('--text-heading').toLowerCase(), '#111827');
+  assert.strictEqual(appVar('--text-secondary').toLowerCase(), '#4b5563');
+  assert.strictEqual(appVar('--accent-primary').toLowerCase(), '#15803d');
+  assert.strictEqual(appVar('--bg-code').toLowerCase(), '#fbfbfa');
+  for (const bg of ['--bg-primary', '--bg-card', '--bg-code']) {
+    for (const fg of ['--text-primary', '--text-secondary', '--text-muted', '--accent-primary']) {
+      const r = ratio(appVar(fg), appVar(bg));
+      assert.ok(r >= 4.5, 'app ' + fg + ' on ' + bg + ' is only ' + r.toFixed(2) + ':1');
+    }
+  }
+});
+
+check('the landing page and dark mode are outside the app palette', () => {
+  assert.ok(!/data-view/.test(dark), 'the dark block must not depend on data-view');
+  const appCss = fs.readFileSync(new URL('../src/styles/light-app.css', import.meta.url), 'utf8');
+  const selectors = appCss.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+(?=\{)/g) || [];
+  for (const sel of selectors) {
+    for (const part of sel.split(',')) {
+      assert.ok(part.includes('html[data-theme="light"][data-view="app"]'), 'light-app.css rule is not scoped to signed-in light views: ' + part.trim());
+    }
+  }
+  assert.ok(/setAttribute\('data-view'/.test(html), 'index.html should set data-view before first paint');
+});
+
 check('theme starts light and the init script runs before first paint', () => {
   assert.ok(/<html[^>]*data-theme="light"/.test(html), 'html should default to data-theme="light"');
   assert.ok(html.indexOf('bughunt_theme') > 0 && html.indexOf('bughunt_theme') < html.indexOf('<link rel="stylesheet"'), 'theme init script must come before the stylesheets');

@@ -48,11 +48,19 @@ export function render(params) {
   const vaultTotal = vaultStat.total;
   const vaultDone = vaultStat.done;
   const vaultPct = Math.round((vaultDone / (vaultTotal || 1)) * 100);
-  const trackChips = TRACKS.map(t => {
+  const TRACK_BADGES = { all: 'All', c: 'C', cpp: 'C++', java: 'Java', python: 'Py' };
+  const trackCards = TRACKS.map(t => {
     const st = countFor(allChallenges, player.completedMissions, t.id);
-    return `<button type="button" class="track-chip${t.id === track ? ' is-active' : ''}" data-track="${t.id}" aria-pressed="${t.id === track}">
-        <span class="track-chip-name">${escapeHtml(t.label)}</span>
-        <span class="track-chip-count">${st.done}/${st.total}</span>
+    const pct = Math.round((st.done / (st.total || 1)) * 100);
+    const active = t.id === track;
+    return `<button type="button" class="track-card${active ? ' is-active' : ''}" data-track="${t.id}" aria-pressed="${active}">
+        <span class="track-card-top">
+          <span class="track-card-badge" aria-hidden="true">${escapeHtml(TRACK_BADGES[t.id] || t.label)}</span>
+          ${active ? '<span class="track-card-check material-symbols-outlined" aria-hidden="true">check_circle</span>' : ''}
+        </span>
+        <span class="track-card-name">${escapeHtml(t.label)}</span>
+        <span class="track-card-count"><strong>${st.done}</strong>/${st.total} solved</span>
+        <span class="track-card-bar" aria-hidden="true"><span style="width:${pct}%"></span></span>
       </button>`;
   }).join('');
   const displayName = player.name || 'Hunter';
@@ -72,25 +80,33 @@ export function render(params) {
   return `
   <div class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
     <!-- 0. LANGUAGE TRACK SELECTOR -->
-    <section class="track-bar" aria-label="Language track">
+    <section class="track-panel" aria-label="Language track">
       <style>
-        .track-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; padding: 0.85rem 1rem; border: 1px solid var(--border-color); border-radius: 0.75rem; background: var(--bg-card); }
-        .track-bar-title { margin: 0; font-size: 0.95rem; font-weight: 700; color: var(--text-heading, var(--text-primary)); }
-        .track-bar-sub { margin: 0.1rem 0 0; font-size: 0.8rem; color: var(--text-secondary); }
-        .track-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-        .track-chip { display: inline-flex; align-items: baseline; gap: 0.55rem; padding: 0.5rem 0.9rem; font: inherit; color: var(--text-secondary); background: transparent; border: 1px solid var(--border-color); border-radius: 0.55rem; cursor: pointer; transition: border-color .15s ease, color .15s ease, background .15s ease; }
-        .track-chip:hover { border-color: var(--accent-primary); color: var(--text-primary); }
-        .track-chip:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-        .track-chip-name { font-weight: 600; font-size: 0.9rem; }
-        .track-chip-count { font-family: var(--font-code, monospace); font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-        .track-chip.is-active { color: var(--on-brand); background: var(--accent-brand); border-color: var(--accent-brand); }
-        .track-chip.is-active .track-chip-count { color: inherit; opacity: 1; }
+        .track-panel { display: flex; flex-direction: column; gap: 0.85rem; }
+        .track-panel-title { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--text-heading, var(--text-primary)); }
+        .track-panel-sub { margin: 0.15rem 0 0; font-size: 0.85rem; color: var(--text-secondary); }
+        .track-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem; }
+        @media (max-width: 900px) { .track-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        @media (max-width: 560px) { .track-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .track-cards > :first-child { grid-column: 1 / -1; } }
+        .track-card { display: flex; flex-direction: column; align-items: stretch; gap: 0.45rem; padding: 0.85rem 0.9rem 0.9rem; text-align: left; font: inherit; color: var(--text-primary); background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 0.75rem; cursor: pointer; transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease; }
+        .track-card:hover { border-color: color-mix(in srgb, var(--accent-brand) 55%, var(--border-color)); }
+        .track-card:focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 2px; }
+        .track-card-top { display: flex; align-items: center; justify-content: space-between; min-height: 1.9rem; }
+        .track-card-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 2.1rem; height: 1.9rem; padding: 0 0.45rem; border-radius: 0.45rem; font-family: var(--font-code, monospace); font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); background: var(--bg-tertiary); border: 1px solid var(--border-color); }
+        .track-card-check { font-size: 1.15rem; color: var(--accent-brand); }
+        .track-card-name { font-weight: 700; font-size: 0.95rem; color: var(--text-heading, var(--text-primary)); }
+        .track-card-count { font-size: 0.8rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+        .track-card-count strong { color: var(--text-primary); font-weight: 700; }
+        .track-card-bar { display: block; height: 4px; border-radius: 999px; background: rgb(var(--ink) / calc(0.07 * var(--ink-k))); overflow: hidden; }
+        .track-card-bar > span { display: block; height: 100%; min-width: 0; border-radius: inherit; background: var(--accent-brand); }
+        .track-card.is-active { border-color: var(--accent-brand); box-shadow: inset 0 0 0 1px var(--accent-brand); background: color-mix(in srgb, var(--accent-brand) 7%, var(--bg-card)); }
+        .track-card.is-active .track-card-badge { color: var(--on-brand); background: var(--accent-brand); border-color: var(--accent-brand); }
       </style>
       <div>
-        <h2 class="track-bar-title">Choose your language</h2>
-        <p class="track-bar-sub">Counts show Bug Hunt missions solved. Your choice carries into every module.</p>
+        <h2 class="track-panel-title">Choose your language</h2>
+        <p class="track-panel-sub">Counts show Bug Hunt missions solved. Your choice carries into every module.</p>
       </div>
-      <div class="track-chips" role="group" aria-label="Language">${trackChips}</div>
+      <div class="track-cards" role="group" aria-label="Language">${trackCards}</div>
     </section>
 
     <!-- 1. PROMINENT PLAYER PROFILE CARD (Level 2 Elevation) -->
@@ -218,11 +234,11 @@ export function render(params) {
       <!-- Modules Bento Grid (Row 1: 3 columns, Row 2: 2 columns matching Image 3) -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
         <!-- Step 1: Learn Basics -->
-        <article class="lg:col-span-2 bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-tertiary transition-all duration-200 group relative overflow-hidden">
-          <div class="absolute -right-12 -top-12 w-28 h-28 bg-tertiary/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
+        <article data-mod="learn" class="dash-mod lg:col-span-2 bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-tertiary transition-all duration-200 group relative overflow-hidden">
+          <div class="dash-mod-orb absolute -right-12 -top-12 w-28 h-28 bg-tertiary/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
           <div>
             <div class="flex items-start justify-between gap-3">
-              <div class="w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-tertiary group-hover:border-tertiary transition-colors">
+              <div class="dash-mod-icon w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-tertiary group-hover:border-tertiary transition-colors">
                 <span class="material-symbols-outlined text-2xl" data-icon="menu_book">menu_book</span>
               </div>
               <span class="bg-surface-container-high text-on-surface-variant border border-outline-variant font-label-sm text-label-sm px-2 py-0.5 rounded font-semibold">
@@ -238,7 +254,7 @@ export function render(params) {
           </div>
           <div class="mt-6 pt-4 border-t border-outline-variant/60 flex items-center justify-between">
             <span class="font-label-sm text-label-sm text-outline">${Math.round((completedLessons / (allLessons.length || 1)) * 100)}% Completed</span>
-            <a class="font-code-md text-code-md text-tertiary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/learn">
+            <a class="dash-mod-cta font-code-md text-code-md text-tertiary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/learn">
               <span>Start Lessons (${completedLessons}/${allLessons.length})</span>
               <span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
             </a>
@@ -246,11 +262,11 @@ export function render(params) {
         </article>
 
         <!-- Step 2: Practice Debugging -->
-        <article class="lg:col-span-2 bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-primary transition-all duration-200 group relative overflow-hidden">
-          <div class="absolute -right-12 -top-12 w-28 h-28 bg-primary/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
+        <article data-mod="hunt" class="dash-mod lg:col-span-2 bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-primary transition-all duration-200 group relative overflow-hidden">
+          <div class="dash-mod-orb absolute -right-12 -top-12 w-28 h-28 bg-primary/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
           <div>
             <div class="flex items-start justify-between gap-3">
-              <div class="w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-primary group-hover:border-primary transition-colors">
+              <div class="dash-mod-icon w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-primary group-hover:border-primary transition-colors">
                 <span class="material-symbols-outlined text-2xl" data-icon="pest_control">pest_control</span>
               </div>
               <span class="bg-primary/10 text-primary border border-primary/30 font-label-sm text-label-sm px-2 py-0.5 rounded font-semibold">
@@ -266,7 +282,7 @@ export function render(params) {
           </div>
           <div class="mt-6 pt-4 border-t border-outline-variant/60 flex items-center justify-between">
             <span class="font-label-sm text-label-sm text-outline">${bugStat.done} / ${bugStat.total} Solved</span>
-            <a class="font-code-md text-code-md text-primary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/map">
+            <a class="dash-mod-cta font-code-md text-code-md text-primary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/map">
               <span>Enter Map</span>
               <span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
             </a>
@@ -274,11 +290,11 @@ export function render(params) {
         </article>
 
         <!-- Step 3: Why Did It Fail? -->
-        <article class="lg:col-span-2 bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-error transition-all duration-200 group relative overflow-hidden">
-          <div class="absolute -right-12 -top-12 w-28 h-28 bg-error/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
+        <article data-mod="errors" class="dash-mod lg:col-span-2 bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-error transition-all duration-200 group relative overflow-hidden">
+          <div class="dash-mod-orb absolute -right-12 -top-12 w-28 h-28 bg-error/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
           <div>
             <div class="flex items-start justify-between gap-3">
-              <div class="w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-error group-hover:border-error transition-colors">
+              <div class="dash-mod-icon w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-error group-hover:border-error transition-colors">
                 <span class="material-symbols-outlined text-2xl" data-icon="warning">warning</span>
               </div>
               <span class="bg-surface-container-high text-on-surface-variant border border-outline-variant font-label-sm text-label-sm px-2 py-0.5 rounded font-semibold">
@@ -294,7 +310,7 @@ export function render(params) {
           </div>
           <div class="mt-6 pt-4 border-t border-outline-variant/60 flex items-center justify-between">
             <span class="font-label-sm text-label-sm text-outline">${errorTotal} Errors Explained</span>
-            <a class="font-code-md text-code-md text-error font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/errors">
+            <a class="dash-mod-cta font-code-md text-code-md text-error font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/errors">
               <span>Explore Errors</span>
               <span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
             </a>
@@ -302,11 +318,11 @@ export function render(params) {
         </article>
 
         <!-- Step 4: CodeIQ Arena -->
-        <article class="lg:col-span-3 bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-secondary transition-all duration-200 group relative overflow-hidden">
-          <div class="absolute -right-12 -top-12 w-28 h-28 bg-secondary/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
+        <article data-mod="codeiq" class="dash-mod lg:col-span-3 bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-secondary transition-all duration-200 group relative overflow-hidden">
+          <div class="dash-mod-orb absolute -right-12 -top-12 w-28 h-28 bg-secondary/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
           <div>
             <div class="flex items-start justify-between gap-3">
-              <div class="w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-secondary group-hover:border-secondary transition-colors">
+              <div class="dash-mod-icon w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-secondary group-hover:border-secondary transition-colors">
                 <span class="material-symbols-outlined text-2xl" data-icon="psychology">psychology</span>
               </div>
               <span class="bg-secondary/10 text-secondary border border-secondary/30 font-label-sm text-label-sm px-2 py-0.5 rounded font-semibold">
@@ -322,7 +338,7 @@ export function render(params) {
           </div>
           <div class="mt-6 pt-4 border-t border-outline-variant/60 flex items-center justify-between">
             <span class="font-label-sm text-label-sm text-outline">${iqStat.done} / ${iqStat.total} Drills Solved</span>
-            <a class="font-code-md text-code-md text-secondary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/codeiq">
+            <a class="dash-mod-cta font-code-md text-code-md text-secondary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/codeiq">
               <span>Play Arena</span>
               <span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
             </a>
@@ -330,11 +346,11 @@ export function render(params) {
         </article>
 
         <!-- Step 5: Boss Battles -->
-        <article class="lg:col-span-3 bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-error transition-all duration-200 group relative overflow-hidden">
-          <div class="absolute -right-12 -top-12 w-28 h-28 bg-error/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
+        <article data-mod="boss" class="dash-mod lg:col-span-3 bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-error transition-all duration-200 group relative overflow-hidden">
+          <div class="dash-mod-orb absolute -right-12 -top-12 w-28 h-28 bg-error/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
           <div>
             <div class="flex items-start justify-between gap-3">
-              <div class="w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-error group-hover:border-error transition-colors">
+              <div class="dash-mod-icon w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-error group-hover:border-error transition-colors">
                 <span class="material-symbols-outlined text-2xl" data-icon="crisis_alert">crisis_alert</span>
               </div>
               <div class="flex items-center gap-2">
@@ -357,7 +373,7 @@ export function render(params) {
             <span class="font-label-sm text-label-sm text-outline flex items-center gap-1">
               <span class="material-symbols-outlined text-sm">lock</span> ${bossStat.done} / ${bossStat.total} Bosses Defeated
             </span>
-            <a class="font-code-md text-code-md text-primary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/boss">
+            <a class="dash-mod-cta font-code-md text-code-md text-primary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/boss">
               <span>Challenge Bosses</span>
               <span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
             </a>
@@ -365,7 +381,7 @@ export function render(params) {
         </article>
 
         <!-- Step 6: Interview Vault (featured, full width) -->
-        <article class="dash-vault md:col-span-2 lg:col-span-6" style="grid-column: 1 / -1;" data-module="interview-vault">
+        <article class="dash-vault dash-mod md:col-span-2 lg:col-span-6" style="grid-column: 1 / -1;" data-module="interview-vault" data-mod="interview-vault">
           <style>
             .dash-vault { position: relative; overflow: hidden; border-radius: 0.75rem; padding: 1.5rem 1.75rem; border: 1px solid rgba(var(--rgb-22c55e), 0.45);
               background: linear-gradient(120deg, rgba(var(--rgb-22c55e), 0.10), transparent 60%), var(--bg-card);
