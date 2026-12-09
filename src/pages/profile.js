@@ -49,11 +49,11 @@ export function render(params) {
   let html = `
     <style>
       .profile-page { padding: 2rem 0; }
-      .profile-header { display: flex; align-items: center; gap: 2rem; background: var(--bg-card); padding: 2rem; border-radius: var(--radius-xl); border: 1px solid rgba(255,255,255,0.1); margin-bottom: 2rem; position: relative; overflow: hidden; }
+      .profile-header { display: flex; align-items: center; gap: 2rem; background: var(--bg-card); padding: 2rem; border-radius: var(--radius-xl); border: 1px solid rgb(var(--ink) / calc(0.1 * var(--ink-k))); margin-bottom: 2rem; position: relative; overflow: hidden; }
       .profile-header::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 5px; background: ${rank.color}; }
       
       .avatar-wrapper { position: relative; }
-      .avatar { width: 100px; height: 100px; border-radius: 50%; background: var(--bg-tertiary); display: flex; align-items: center; justify-content: center; font-size: 3rem; font-family: var(--font-display); font-weight: bold; color: var(--text-heading); border: 4px solid ${rank.color}; box-shadow: 0 0 20px ${rank.color}66; }
+      .avatar { width: 100px; height: 100px; border-radius: 50%; background: var(--bg-tertiary); display: flex; align-items: center; justify-content: center; font-size: 3rem; font-family: var(--font-display); font-weight: bold; color: var(--text-heading); border: 4px solid ${rank.color}; box-shadow: 0 0 20px color-mix(in srgb, ${rank.color} 40%, transparent); }
       .level-badge { position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%); background: var(--bg-card); border: 2px solid ${rank.color}; color: ${rank.color}; font-weight: bold; padding: 2px 10px; border-radius: 12px; font-size: 0.8rem; box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
       
       .profile-info { flex: 1; }
@@ -66,20 +66,20 @@ export function render(params) {
       .name-input { background: var(--bg-input); border: 1px solid var(--accent-primary); color: var(--text-primary); font-size: 2rem; font-family: var(--font-display); font-weight: bold; padding: 0.5rem 1rem; border-radius: var(--radius-sm); width: 300px; }
       .save-name-btn { background: var(--accent-primary); color: var(--bg-primary); border: none; padding: 0.6rem 1.2rem; border-radius: var(--radius-sm); font-weight: bold; cursor: pointer; }
       
-      .rank-title { display: inline-block; padding: 4px 12px; border-radius: 20px; font-weight: bold; font-size: 0.9rem; margin-bottom: 0.5rem; background: ${rank.color}22; color: ${rank.color}; border: 1px solid ${rank.color}44; }
+      .rank-title { display: inline-block; padding: 4px 12px; border-radius: 20px; font-weight: bold; font-size: 0.9rem; margin-bottom: 0.5rem; background: color-mix(in srgb, ${rank.color} 13%, transparent); color: ${rank.color}; border: 1px solid color-mix(in srgb, ${rank.color} 27%, transparent); }
       .join-date { color: var(--text-muted); font-size: 0.9rem; }
       
       .xp-section { background: var(--bg-card); padding: 1.5rem; border-radius: var(--radius-lg); margin-bottom: 2rem; }
       .xp-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-weight: bold; }
       .xp-bar-container { height: 20px; background: var(--bg-tertiary); border-radius: 10px; overflow: hidden; position: relative; }
       .xp-bar-fill { height: 100%; background: var(--gradient-primary); width: ${xpPercent}%; transition: width 1s ease-out; position: relative; }
-      .xp-bar-fill::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent); animation: shimmer 2s infinite; }
+      .xp-bar-fill::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(90deg, transparent, rgb(var(--ink) / calc(0.3 * var(--ink-k))), transparent); animation: shimmer 2s infinite; }
       @keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
       .xp-details { display: flex; justify-content: space-between; margin-top: 0.5rem; font-size: 0.85rem; color: var(--text-secondary); }
       
       .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
-      .stat-card { background: var(--bg-card); padding: 1.5rem; border-radius: var(--radius-lg); text-align: center; border: 1px solid rgba(255,255,255,0.05); transition: var(--transition-normal); }
-      .stat-card:hover { transform: translateY(-5px); border-color: rgba(255,255,255,0.1); background: var(--bg-card-hover); }
+      .stat-card { background: var(--bg-card); padding: 1.5rem; border-radius: var(--radius-lg); text-align: center; border: 1px solid rgb(var(--ink) / calc(0.05 * var(--ink-k))); transition: var(--transition-normal); }
+      .stat-card:hover { transform: translateY(-5px); border-color: rgb(var(--ink) / calc(0.1 * var(--ink-k))); background: var(--bg-card-hover); }
       .stat-icon { font-size: 2rem; margin-bottom: 0.5rem; }
       .stat-value { font-size: 1.8rem; font-weight: bold; font-family: var(--font-display); color: var(--text-heading); margin-bottom: 0.2rem; }
       .stat-label { color: var(--text-secondary); font-size: 0.9rem; }
@@ -100,7 +100,7 @@ export function render(params) {
       .step-level { font-size: 0.75rem; color: var(--text-muted); }
       
       .zones-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
-      .zone-card { background: var(--bg-card); padding: 1.5rem; border-radius: var(--radius-lg); border: 1px solid rgba(255,255,255,0.05); }
+      .zone-card { background: var(--bg-card); padding: 1.5rem; border-radius: var(--radius-lg); border: 1px solid rgb(var(--ink) / calc(0.05 * var(--ink-k))); }
       .zone-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
       .zone-title { font-weight: bold; color: var(--text-heading); font-size: 1.1rem; }
       .zone-progress-text { font-size: 0.9rem; color: var(--text-secondary); }
@@ -108,7 +108,7 @@ export function render(params) {
       .zone-progress-fill { height: 100%; border-radius: 4px; }
       
       .activity-list { background: var(--bg-card); border-radius: var(--radius-lg); overflow: hidden; }
-      .activity-item { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.05); }
+      .activity-item { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.5rem; border-bottom: 1px solid rgb(var(--ink) / calc(0.05 * var(--ink-k))); }
       .activity-item:last-child { border-bottom: none; }
       .activity-info { display: flex; align-items: center; gap: 1rem; }
       .activity-icon { background: var(--bg-tertiary); width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
@@ -216,7 +216,7 @@ export function render(params) {
             
             return `
               <div class="timeline-step ${statusClass}" style="color: ${r.color}">
-                <div class="step-dot" style="${isCurrent ? `background: ${r.color}; color: #000; border-color: ${r.color}` : (isUnlocked ? `background: ${r.color}` : '')}">${icon}</div>
+                <div class="step-dot" style="${isCurrent ? `background: ${r.color}; color: var(--tx-000000); border-color: ${r.color}` : (isUnlocked ? `background: ${r.color}` : '')}">${icon}</div>
                 <div class="step-label">${r.name}</div>
                 <div class="step-level">Lvl ${r.minLevel}</div>
               </div>

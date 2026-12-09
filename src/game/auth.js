@@ -89,6 +89,7 @@ export async function login(username, password, isRegistration = false) {
     username: res.user.username,
     created_at: res.user.created_at,
     role: res.user.role,
+    shuffle_salt: res.user.shuffle_salt || '',
     expiresAt: new Date(res.expiresAt).getTime()
   });
   mergeServerProgress(res.progress, res.user);

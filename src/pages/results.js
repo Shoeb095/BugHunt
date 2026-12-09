@@ -35,7 +35,7 @@ export function render(params) {
             background: var(--bg-card);
             border-radius: var(--radius-lg, 16px);
             border: 1px solid var(--accent-primary);
-            box-shadow: 0 0 40px rgba(0, 255, 136, 0.2);
+            box-shadow: 0 0 40px rgba(var(--rgb-00ff88), 0.2);
             width: 100%;
             max-width: 600px;
             overflow: hidden;
@@ -50,7 +50,7 @@ export function render(params) {
         .results-header {
             text-align: center;
             padding: 3rem 2rem 2rem 2rem;
-            background: linear-gradient(to bottom, rgba(78,222,163,0.1), transparent);
+            background: linear-gradient(to bottom, rgba(var(--rgb-4edea3), 0.1), transparent);
             position: relative;
         }
         
@@ -59,14 +59,14 @@ export function render(params) {
             font-size: 2.5rem;
             color: var(--text-heading);
             margin: 0 0 1rem 0;
-            text-shadow: 0 0 16px -4px rgba(78,222,163,0.35);
+            text-shadow: 0 0 16px -4px rgba(var(--rgb-4edea3), 0.35);
             animation: pulseText 2s infinite;
         }
         
         @keyframes pulseText {
-            0% { text-shadow: 0 0 16px -4px rgba(78,222,163,0.35); }
-            50% { text-shadow: 0 0 20px -2px rgba(78,222,163,0.6), 0 0 12px rgba(123,208,255,0.4); }
-            100% { text-shadow: 0 0 16px -4px rgba(78,222,163,0.35); }
+            0% { text-shadow: 0 0 16px -4px rgba(var(--rgb-4edea3), 0.35); }
+            50% { text-shadow: 0 0 20px -2px rgba(var(--rgb-4edea3), 0.6), 0 0 12px rgba(var(--rgb-7bd0ff), 0.4); }
+            100% { text-shadow: 0 0 16px -4px rgba(var(--rgb-4edea3), 0.35); }
         }
         
         .stars-container {
@@ -84,7 +84,7 @@ export function render(params) {
         
         .star.filled {
             color: var(--accent-xp);
-            text-shadow: 0 0 15px rgba(255, 221, 87, 0.6);
+            text-shadow: 0 0 15px rgba(var(--rgb-ffdd57), 0.6);
             animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
         }
         
@@ -114,7 +114,7 @@ export function render(params) {
         .stat-label { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; }
         .stat-value { font-size: 1.5rem; font-weight: bold; color: var(--text-heading); font-family: var(--font-code); }
         .stat-value.xp { color: var(--accent-xp); }
-        .solution-xp-note { display: block; margin-top: 0.35rem; font-size: 0.72rem; font-weight: 500; color: var(--text-secondary, #8b949e); letter-spacing: 0.01em; }
+        .solution-xp-note { display: block; margin-top: 0.35rem; font-size: 0.72rem; font-weight: 500; color: var(--text-secondary, var(--tx-8b949e)); letter-spacing: 0.01em; }
         .stat-value.coins { color: var(--accent-coin); }
 
         .achievements-section, .level-up-section {
@@ -194,7 +194,7 @@ export function render(params) {
             color: var(--text-primary);
         }
         
-        .btn-secondary:hover { background: rgba(255,255,255,0.1); }
+        .btn-secondary:hover { background: rgb(var(--ink) / calc(0.1 * var(--ink-k))); }
         
     </style>
     

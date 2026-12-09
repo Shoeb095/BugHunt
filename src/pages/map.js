@@ -7,6 +7,8 @@ import { hasCompletedMission } from '../game/player.js';
 import { isPreviewMode, isPreviewChallengeId, previewBannerHtml, PREVIEW_BANNER_CSS, unlockAllText } from '../game/preview.js';
 import { openAuthModal } from '../game/auth.js';
 import { escapeHtml } from '../utils/helpers.js';
+import { getTrack, setTrack } from '../utils/track.js';
+import { orderByDifficulty, shuffleButtonHtml } from '../game/order.js';
 
 let activeLanguage = 'all';
 let activeDifficulty = 'all';
@@ -16,6 +18,7 @@ let activeZoneId = null;
 const DIFF_ORDER = { Easy: 0, Medium: 1, Hard: 2 };
 
 export function render(params) {
+  activeLanguage = getTrack();
   const player = getPlayer();
   if (!player) return `<div class="p-8 text-center text-secondary">Loading player profile...</div>`;
 
@@ -27,9 +30,9 @@ export function render(params) {
   <div class="mission-map-view">
     <style>
       ${PREVIEW_BANNER_CSS}
-      .preview-banner { border: 1px solid rgba(78, 222, 163, 0.25); border-radius: var(--radius-md, 8px); margin-bottom: 1.25rem; }
+      .preview-banner { border: 1px solid rgba(var(--rgb-4edea3), 0.25); border-radius: var(--radius-md, 8px); margin-bottom: 1.25rem; }
       .mission-item.preview-locked { opacity: 0.85; }
-      .btn-solve-bug.locked { background: transparent; color: var(--accent-warning, #ffb95f); border-color: rgba(255, 185, 95, 0.35); }
+      .btn-solve-bug.locked { background: transparent; color: var(--accent-warning, var(--tx-ffb95f)); border-color: rgba(var(--rgb-ffb95f), 0.35); }
       .mission-map-view {
         box-sizing: border-box;
         width: 100%;
@@ -139,7 +142,7 @@ export function render(params) {
 
       .lang-btn:hover {
         color: var(--text-primary);
-        background: rgba(255, 255, 255, 0.05);
+        background: rgb(var(--ink) / calc(0.05 * var(--ink-k)));
       }
 
       .lang-btn.active {
@@ -171,7 +174,7 @@ export function render(params) {
 
       .diff-btn:hover {
         color: var(--text-primary);
-        background: rgba(255, 255, 255, 0.05);
+        background: rgb(var(--ink) / calc(0.05 * var(--ink-k)));
       }
 
       .diff-btn.active[data-diff="all"] {
@@ -180,19 +183,19 @@ export function render(params) {
         border-color: var(--border-color);
       }
       .diff-btn.active[data-diff="Easy"] {
-        background: rgba(78, 222, 163, 0.15);
-        color: #4edea3;
-        border-color: rgba(78, 222, 163, 0.4);
+        background: rgba(var(--rgb-4edea3), 0.15);
+        color: var(--tx-4edea3);
+        border-color: rgba(var(--rgb-4edea3), 0.4);
       }
       .diff-btn.active[data-diff="Medium"] {
-        background: rgba(255, 185, 95, 0.15);
-        color: #ffb95f;
-        border-color: rgba(255, 185, 95, 0.4);
+        background: rgba(var(--rgb-ffb95f), 0.15);
+        color: var(--tx-ffb95f);
+        border-color: rgba(var(--rgb-ffb95f), 0.4);
       }
       .diff-btn.active[data-diff="Hard"] {
-        background: rgba(248, 113, 113, 0.15);
-        color: #f87171;
-        border-color: rgba(248, 113, 113, 0.4);
+        background: rgba(var(--rgb-f87171), 0.15);
+        color: var(--tx-f87171);
+        border-color: rgba(var(--rgb-f87171), 0.4);
       }
 
       .drawer-diff-bar {
@@ -250,7 +253,7 @@ export function render(params) {
       }
 
       .zone-card:hover {
-        border-color: #444d56;
+        border-color: var(--bd-444d56);
       }
 
       .zone-card.locked {
@@ -307,21 +310,21 @@ export function render(params) {
       }
 
       .status-cleared {
-        background: rgba(63, 185, 80, 0.15);
+        background: rgba(var(--rgb-3fb950), 0.15);
         color: var(--accent-primary);
-        border: 1px solid rgba(63, 185, 80, 0.3);
+        border: 1px solid rgba(var(--rgb-3fb950), 0.3);
       }
 
       .status-available {
-        background: rgba(88, 166, 255, 0.15);
+        background: rgba(var(--rgb-58a6ff), 0.15);
         color: var(--accent-secondary);
-        border: 1px solid rgba(88, 166, 255, 0.3);
+        border: 1px solid rgba(var(--rgb-58a6ff), 0.3);
       }
 
       .status-locked {
-        background: rgba(110, 118, 129, 0.15);
+        background: rgba(var(--rgb-6e7681), 0.15);
         color: var(--text-muted);
-        border: 1px solid rgba(110, 118, 129, 0.3);
+        border: 1px solid rgba(var(--rgb-6e7681), 0.3);
       }
 
       .zone-card-desc {
@@ -391,9 +394,9 @@ export function render(params) {
       }
 
       .btn-explore-zone:hover:not(:disabled) {
-        background: #283038;
-        border-color: #58a6ff;
-        color: #58a6ff;
+        background: var(--bg-283038);
+        border-color: var(--bd-58a6ff);
+        color: var(--tx-58a6ff);
       }
 
       .btn-explore-zone:disabled {
@@ -405,7 +408,7 @@ export function render(params) {
       .missions-drawer-overlay {
         position: fixed;
         inset: 0;
-        background: rgba(0, 0, 0, 0.65);
+        background: rgb(var(--scrim-rgb) / calc(0.65 * var(--scrim-k)));
         backdrop-filter: blur(4px);
         z-index: 1000;
         display: none;
@@ -499,7 +502,7 @@ export function render(params) {
       }
 
       .mission-item:hover {
-        border-color: #444d56;
+        border-color: var(--bd-444d56);
       }
 
       .mission-item.completed {
@@ -552,18 +555,18 @@ export function render(params) {
         border-radius: 4px;
         border: 1px solid transparent;
       }
-      .diff-easy { color: #4edea3; background: rgba(78, 222, 163, 0.14); border-color: rgba(78, 222, 163, 0.35); }
-      .diff-medium { color: #ffb95f; background: rgba(255, 185, 95, 0.14); border-color: rgba(255, 185, 95, 0.35); }
-      .diff-hard { color: #f87171; background: rgba(248, 113, 113, 0.14); border-color: rgba(248, 113, 113, 0.35); }
+      .diff-easy { color: var(--tx-4edea3); background: rgba(var(--rgb-4edea3), 0.14); border-color: rgba(var(--rgb-4edea3), 0.35); }
+      .diff-medium { color: var(--tx-ffb95f); background: rgba(var(--rgb-ffb95f), 0.14); border-color: rgba(var(--rgb-ffb95f), 0.35); }
+      .diff-hard { color: var(--tx-f87171); background: rgba(var(--rgb-f87171), 0.14); border-color: rgba(var(--rgb-f87171), 0.35); }
       .boss-pill {
         font-size: 0.68rem;
         font-weight: 700;
         text-transform: uppercase;
         padding: 0.12rem 0.45rem;
         border-radius: 4px;
-        color: #bc8cff;
-        background: rgba(188, 140, 255, 0.14);
-        border: 1px solid rgba(188, 140, 255, 0.35);
+        color: var(--tx-bc8cff);
+        background: rgba(var(--rgb-bc8cff), 0.14);
+        border: 1px solid rgba(var(--rgb-bc8cff), 0.35);
       }
 
       .btn-solve-bug {
@@ -586,9 +589,9 @@ export function render(params) {
       }
 
       .btn-solve-bug.solved {
-        background: rgba(63, 185, 80, 0.15);
+        background: rgba(var(--rgb-3fb950), 0.15);
         color: var(--accent-primary);
-        border-color: rgba(63, 185, 80, 0.3);
+        border-color: rgba(var(--rgb-3fb950), 0.3);
       }
     </style>
 
@@ -639,6 +642,7 @@ export function render(params) {
         placeholder="Search bugs by keyword or tag..."
         value="${searchQuery}"
       />
+      ${shuffleButtonHtml()}
     </div>
 
     <!-- Zones Grid -->
@@ -787,8 +791,8 @@ export function init(params) {
       );
     }
 
-    // Always display strictly in progressive Easy -> Medium -> Hard order
-    challenges.sort((a, b) => (DIFF_ORDER[a.difficulty] ?? 9) - (DIFF_ORDER[b.difficulty] ?? 9));
+    // Progressive Easy -> Medium -> Hard, shuffled per account inside each difficulty (anti-copy lab mode)
+    challenges = orderByDifficulty(challenges, 'zone:' + zoneId);
 
     if (challenges.length === 0) {
       challengesList.innerHTML = `
@@ -907,6 +911,7 @@ export function init(params) {
         langFilterBar.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
         e.currentTarget.classList.add('active');
         activeLanguage = e.currentTarget.getAttribute('data-lang');
+        setTrack(activeLanguage);
         
         // If drawer is currently open, refresh it
         if (activeZoneId && overlay.classList.contains('active')) {

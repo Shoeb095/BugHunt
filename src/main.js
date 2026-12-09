@@ -1,6 +1,7 @@
 import { initRouter, registerRoute, navigate } from './router.js';
 import { load, save, KEYS } from './utils/storage.js';
 import { escapeHtml, formatNumber, showToast } from './utils/helpers.js';
+import { themeToggleHtml } from './utils/theme.js';
 import { apiGetMe, getSessionToken, SESSION_EXPIRED_EVENT, PROGRESS_SYNCED_EVENT } from './utils/api.js';
 
 // Import game modules
@@ -46,8 +47,8 @@ function createNavbar() {
 
   const navItems = [
     { label: 'Dashboard', path: '/dashboard', hash: '#/dashboard' },
-    { label: 'Bug Hunt', path: '/map', hash: '#/map' },
     { label: 'Learn', path: '/learn', hash: '#/learn' },
+    { label: 'Bug Hunt', path: '/map', hash: '#/map' },
     { label: 'Why It Failed', path: '/errors', hash: '#/errors' },
     { label: 'Code IQ', path: '/codeiq', hash: '#/codeiq' },
     { label: 'Boss Battles', path: '/boss', hash: '#/boss' },
@@ -85,8 +86,8 @@ function createNavbar() {
 
     <div class="mobile-nav-dropdown" id="mobileNavLinks" hidden>
         <a href="#/dashboard" class="nav-link">Dashboard</a>
-        <a href="#/map" class="nav-link">Bug Hunt</a>
         <a href="#/learn" class="nav-link">Learn the Basics</a>
+        <a href="#/map" class="nav-link">Bug Hunt</a>
         <a href="#/errors" class="nav-link">Why Did It Fail?</a>
         <a href="#/codeiq" class="nav-link">Code IQ Arena</a>
         <a href="#/boss" class="nav-link">Boss Battles</a>
@@ -135,6 +136,8 @@ function renderNavStats(player, levelInfo, rank, displayName) {
         <span class="hunt-stat-value" data-stat="coins">${formatNumber(player.coins)}</span>
       </div>
 
+      ${themeToggleHtml()}
+
       <div class="user-menu-container relative flex items-center pl-2 ml-1 border-l border-outline-variant">
         <button class="user-avatar-btn flex items-center gap-2 bg-surface-container hover:bg-surface-container-high border border-outline-variant hover:border-outline text-on-surface px-2.5 py-1 rounded transition-all duration-150 active:scale-[0.98]" id="userAvatarBtn" aria-haspopup="menu" aria-expanded="false">
           <div class="w-5 h-5 rounded-sm bg-primary-container text-on-primary-container font-label-sm text-label-sm font-bold flex items-center justify-center">${escapeHtml(initial)}</div>
@@ -175,6 +178,8 @@ export function refreshNav() {
 }
 
 let outsideClickBound = false;
+
+
 
 function closeUserMenu() {
   document.getElementById('userDropdown')?.classList.remove('open');
@@ -367,7 +372,7 @@ function injectAuthStyles() {
     .login-overlay {
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
-      background: rgba(10, 12, 16, 0.75);
+      background: rgba(var(--rgb-0a0c10), 0.75);
       backdrop-filter: blur(4px);
       z-index: 10000;
       display: flex;
@@ -379,8 +384,8 @@ function injectAuthStyles() {
     }
 
     .login-modal {
-      background: #161b22;
-      border: 1px solid #30363d;
+      background: var(--bg-161b22);
+      border: 1px solid var(--bd-30363d);
       border-radius: 8px;
       padding: 2rem;
       width: 100%;
@@ -407,13 +412,13 @@ function injectAuthStyles() {
       font-family: var(--font-body);
       font-size: 1.35rem;
       font-weight: 700;
-      color: #f0f6fc;
+      color: var(--tx-f0f6fc);
       margin: 0 0 0.25rem 0;
       letter-spacing: -0.01em;
     }
 
     .login-subtitle {
-      color: #8b949e;
+      color: var(--tx-8b949e);
       font-size: 0.85rem;
       margin: 0;
     }
@@ -428,7 +433,7 @@ function injectAuthStyles() {
 
     .login-field label {
       display: block;
-      color: #c9d1d9;
+      color: var(--tx-c9d1d9);
       font-size: 0.8rem;
       font-weight: 600;
       letter-spacing: 0;
@@ -452,10 +457,10 @@ function injectAuthStyles() {
     .login-input-wrap input {
       width: 100%;
       padding: 0.55rem 0.75rem 0.55rem 2.2rem;
-      background: #0d1117;
-      border: 1px solid #30363d;
+      background: var(--bg-0d1117);
+      border: 1px solid var(--bd-30363d);
       border-radius: 6px;
-      color: #e6edf3;
+      color: var(--tx-e6edf3);
       font-size: 0.9rem;
       font-family: inherit;
       outline: none;
@@ -463,13 +468,13 @@ function injectAuthStyles() {
     }
 
     .login-input-wrap input:focus {
-      border-color: #58a6ff;
-      background: #0d1117;
-      box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.2);
+      border-color: var(--bd-58a6ff);
+      background: var(--bg-0d1117);
+      box-shadow: 0 0 0 2px rgba(var(--rgb-58a6ff), 0.2);
     }
 
     .login-input-wrap input::placeholder {
-      color: #484f58;
+      color: var(--tx-484f58);
     }
 
     /* Room on the right (Tailwind's pr-10) so typed characters never run under the eye button */
@@ -491,20 +496,20 @@ function injectAuthStyles() {
       background: transparent;
       border: 0;
       border-radius: 6px;
-      color: #8b949e;
+      color: var(--tx-8b949e);
       cursor: pointer;
       transition: color 0.15s ease, background 0.15s ease;
     }
 
     .login-eye-btn:hover {
-      color: #e6edf3;
-      background: rgba(139, 148, 158, 0.15);
+      color: var(--tx-e6edf3);
+      background: rgba(var(--rgb-8b949e), 0.15);
     }
 
     .login-eye-btn:focus-visible {
       outline: none;
-      color: #58a6ff;
-      box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.35);
+      color: var(--tx-58a6ff);
+      box-shadow: 0 0 0 2px rgba(var(--rgb-58a6ff), 0.35);
     }
 
     .login-eye-btn .eye-off { display: none; }
@@ -512,10 +517,10 @@ function injectAuthStyles() {
     .login-eye-btn.is-visible .eye-off { display: block; }
 
     .login-error {
-      background: rgba(248, 81, 73, 0.1);
-      border: 1px solid rgba(248, 81, 73, 0.4);
+      background: rgba(var(--rgb-f85149), 0.1);
+      border: 1px solid rgba(var(--rgb-f85149), 0.4);
       border-radius: 6px;
-      color: #f85149;
+      color: var(--tx-f85149);
       padding: 0.5rem 0.75rem;
       font-size: 0.8rem;
       margin-bottom: 1rem;
@@ -525,9 +530,9 @@ function injectAuthStyles() {
     .login-btn {
       width: 100%;
       padding: 0.65rem 1rem;
-      background: #238636;
-      color: #ffffff;
-      border: 1px solid rgba(240, 246, 252, 0.1);
+      background: var(--bg-238636);
+      color: var(--tx-ffffff);
+      border: 1px solid rgba(var(--rgb-f0f6fc), 0.1);
       border-radius: 6px;
       font-size: 0.9rem;
       font-weight: 600;
@@ -544,13 +549,13 @@ function injectAuthStyles() {
     }
 
     .login-btn:hover {
-      background: #2ea043;
+      background: var(--bg-2ea043);
       transform: none;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
     }
 
     .login-btn:active {
-      background: #238636;
+      background: var(--bg-238636);
     }
 
     .login-footer {
@@ -559,7 +564,7 @@ function injectAuthStyles() {
     }
 
     .login-footer p {
-      color: #6e7681;
+      color: var(--tx-6e7681);
       font-size: 0.75rem;
       margin: 0;
     }
@@ -569,8 +574,8 @@ function injectAuthStyles() {
       margin-bottom: 0.85rem;
       padding: 0.6rem 0.75rem;
       background: transparent;
-      color: #4edea3;
-      border: 1px dashed rgba(78, 222, 163, 0.45);
+      color: var(--tx-4edea3);
+      border: 1px dashed rgba(var(--rgb-4edea3), 0.45);
       border-radius: 6px;
       font-size: 0.85rem;
       font-weight: 600;
@@ -579,8 +584,8 @@ function injectAuthStyles() {
     }
 
     .login-preview-btn:hover {
-      background: rgba(78, 222, 163, 0.08);
-      border-color: #4edea3;
+      background: rgba(var(--rgb-4edea3), 0.08);
+      border-color: var(--bd-4edea3);
     }
 
     .login-modal.shake {
@@ -602,15 +607,15 @@ function injectAuthStyles() {
     }
 
     .user-avatar-btn:hover {
-      background: rgba(255, 255, 255, 0.06) !important;
+      background: rgb(var(--ink) / calc(0.06 * var(--ink-k))) !important;
     }
 
     .user-dropdown {
       position: absolute;
       top: calc(100% + 6px);
       right: 0;
-      background: #161b22;
-      border: 1px solid #30363d;
+      background: var(--bg-161b22);
+      border: 1px solid var(--bd-30363d);
       border-radius: 6px;
       min-width: 180px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
@@ -633,7 +638,7 @@ function injectAuthStyles() {
       align-items: center;
       gap: 0.6rem;
       padding: 0.6rem 0.9rem;
-      color: #c9d1d9;
+      color: var(--tx-c9d1d9);
       text-decoration: none;
       font-size: 0.85rem;
       transition: background 0.12s ease;
@@ -646,23 +651,23 @@ function injectAuthStyles() {
     }
 
     .dropdown-item:hover {
-      background: #21262d;
-      color: #ffffff;
+      background: var(--bg-21262d);
+      color: var(--tx-ffffff);
     }
 
     .dropdown-divider {
       height: 1px;
-      background: #30363d;
+      background: var(--bg-30363d);
       margin: 0.2rem 0;
     }
 
     .dropdown-logout {
-      color: #f85149;
+      color: var(--tx-f85149);
     }
 
     .dropdown-logout:hover {
-      background: rgba(248, 81, 73, 0.1);
-      color: #ff7b72;
+      background: rgba(var(--rgb-f85149), 0.1);
+      color: var(--tx-ff7b72);
     }
   `;
   document.head.appendChild(style);
@@ -679,8 +684,11 @@ async function hydrateFromServer() {
         username: res.user.username,
         created_at: res.user.created_at,
         role: res.user.role,
+        shuffle_salt: res.user.shuffle_salt || '',
         expiresAt: Date.now() + (24 * 60 * 60 * 1000)
       });
+    } else if ((res.user.shuffle_salt || '') !== (prev.shuffle_salt || '')) {
+      save(KEYS.AUTH, { ...prev, shuffle_salt: res.user.shuffle_salt || '' }); // rotated on another device
     }
     mergeServerProgress(res.progress, res.user);
     return true;

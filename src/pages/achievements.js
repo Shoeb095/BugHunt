@@ -19,11 +19,11 @@ export function render(params) {
   });
   
   const rarities = {
-    'common': { color: '#86948a', count: 0, total: 0 },
-    'uncommon': { color: '#4edea3', count: 0, total: 0 },
-    'rare': { color: '#7bd0ff', count: 0, total: 0 },
-    'epic': { color: '#c4e7ff', count: 0, total: 0 },
-    'legendary': { color: '#ffb95f', count: 0, total: 0 }
+    'common': { color: 'var(--text-muted)', count: 0, total: 0 },
+    'uncommon': { color: 'var(--accent-primary)', count: 0, total: 0 },
+    'rare': { color: 'var(--accent-secondary)', count: 0, total: 0 },
+    'epic': { color: 'var(--accent-tertiary)', count: 0, total: 0 },
+    'legendary': { color: 'var(--accent-warning)', count: 0, total: 0 }
   };
   
   Object.values(achievementDefs).forEach(ach => {
@@ -42,7 +42,7 @@ export function render(params) {
   let html = `
     <style>
       .achievements-page { padding: 2rem 0; }
-      .achievements-header { text-align: center; margin-bottom: 2rem; background: var(--bg-card); padding: 2rem; border-radius: var(--radius-xl); border: 1px solid rgba(255,255,255,0.05); }
+      .achievements-header { text-align: center; margin-bottom: 2rem; background: var(--bg-card); padding: 2rem; border-radius: var(--radius-xl); border: 1px solid rgb(var(--ink) / calc(0.05 * var(--ink-k))); }
       .header-title { font-size: 2.5rem; font-family: var(--font-display); color: var(--text-heading); margin-bottom: 1rem; display: flex; align-items: center; justify-content: center; gap: 1rem; }
       
       .overall-progress { max-width: 600px; margin: 0 auto 1.5rem auto; }
@@ -58,8 +58,8 @@ export function render(params) {
       
       .rarity-filters { display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
       .rarity-btn { background: transparent; border: 1px solid; padding: 0.4rem 1rem; border-radius: 20px; cursor: pointer; transition: var(--transition-fast); font-size: 0.85rem; font-weight: bold; }
-      .rarity-btn:hover { background: rgba(255,255,255,0.1); }
-      .rarity-btn.active { background: currentColor; color: #000 !important; }
+      .rarity-btn:hover { background: rgb(var(--ink) / calc(0.1 * var(--ink-k))); }
+      .rarity-btn.active { background: currentColor; color: var(--tx-000000) !important; }
       
       .stats-row { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; margin-bottom: 2rem; }
       .rarity-stat { background: var(--bg-card); padding: 1rem; border-radius: var(--radius-lg); display: flex; align-items: center; gap: 1rem; min-width: 150px; border-top: 3px solid; }
@@ -69,7 +69,7 @@ export function render(params) {
       
       .achievements-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; }
       
-      .ach-card { background: var(--bg-card); border-radius: var(--radius-lg); padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; border: 1px solid rgba(255,255,255,0.05); transition: var(--transition-normal); position: relative; overflow: hidden; }
+      .ach-card { background: var(--bg-card); border-radius: var(--radius-lg); padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; border: 1px solid rgb(var(--ink) / calc(0.05 * var(--ink-k))); transition: var(--transition-normal); position: relative; overflow: hidden; }
       .ach-card.unlocked { border-color: var(--card-color); box-shadow: 0 4px 20px rgba(0,0,0,0.2), inset 0 0 20px var(--card-color-alpha); }
       .ach-card.unlocked:hover { transform: translateY(-5px); box-shadow: 0 8px 25px rgba(0,0,0,0.3), inset 0 0 30px var(--card-color-alpha); }
       
@@ -85,7 +85,7 @@ export function render(params) {
       .ach-desc { font-size: 0.9rem; color: var(--text-secondary); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; transition: var(--transition-fast); }
       .ach-card:hover .ach-desc { -webkit-line-clamp: unset; }
       
-      .ach-meta { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.1); }
+      .ach-meta { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 1rem; border-top: 1px solid rgb(var(--ink) / calc(0.1 * var(--ink-k))); }
       .rarity-badge { font-size: 0.75rem; font-weight: bold; padding: 2px 8px; border-radius: 12px; border: 1px solid; text-transform: uppercase; letter-spacing: 0.5px; }
       .unlock-status { font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.4rem; }
       
@@ -126,7 +126,7 @@ export function render(params) {
       <div class="stats-row">
         ${Object.entries(rarities).map(([rarity, data]) => `
           <div class="rarity-stat" style="border-color: ${data.color}">
-            <div class="stat-circle" style="color: ${data.color}; border-color: ${data.color}44;">
+            <div class="stat-circle" style="color: ${data.color}; border-color: color-mix(in srgb, ${data.color} 27%, transparent);">
               ${data.count}/${data.total}
             </div>
             <div class="stat-info">

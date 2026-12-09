@@ -1,4 +1,5 @@
 import { getPlayer, updateSettings, savePlayer } from '../game/player.js';
+import { getAllChallenges } from '../data/challenges.js';
 import { navigate } from '../router.js';
 import { apiResetProgress, apiGetMe, apiChangePassword } from '../utils/api.js';
 import { mergeServerProgress } from '../game/player.js';
@@ -19,13 +20,13 @@ export function render(params) {
   let html = `
     <style>
       .settings-page { padding: 2rem 0; max-width: 800px; margin: 0 auto; }
-      .settings-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 1rem; }
+      .settings-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem; border-bottom: 1px solid rgb(var(--ink) / calc(0.1 * var(--ink-k))); padding-bottom: 1rem; }
       .settings-title { font-size: 2rem; font-family: var(--font-display); color: var(--text-heading); margin: 0; }
       
-      .settings-section { background: var(--bg-card); border-radius: var(--radius-lg); padding: 2rem; margin-bottom: 2rem; border: 1px solid rgba(255,255,255,0.05); }
+      .settings-section { background: var(--bg-card); border-radius: var(--radius-lg); padding: 2rem; margin-bottom: 2rem; border: 1px solid rgb(var(--ink) / calc(0.05 * var(--ink-k))); }
       .section-title { font-size: 1.2rem; color: var(--accent-primary); margin-bottom: 1.5rem; font-family: var(--font-display); display: flex; align-items: center; gap: 0.5rem; }
       
-      .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 1rem 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+      .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 1rem 0; border-bottom: 1px solid rgb(var(--ink) / calc(0.05 * var(--ink-k))); }
       .setting-row:last-child { border-bottom: none; padding-bottom: 0; }
       .setting-info { flex: 1; }
       .setting-name { font-weight: bold; color: var(--text-primary); margin-bottom: 0.2rem; }
@@ -36,34 +37,34 @@ export function render(params) {
       /* Toggle Switch */
       .toggle-switch { position: relative; display: inline-block; width: 50px; height: 26px; }
       .toggle-switch input { opacity: 0; width: 0; height: 0; }
-      .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--bg-tertiary); transition: .4s; border-radius: 34px; border: 1px solid rgba(255,255,255,0.1); }
+      .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--bg-tertiary); transition: .4s; border-radius: 34px; border: 1px solid rgb(var(--ink) / calc(0.1 * var(--ink-k))); }
       .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 4px; bottom: 3px; background-color: var(--text-secondary); transition: .4s; border-radius: 50%; }
       input:checked + .slider { background-color: var(--accent-primary); }
       input:checked + .slider:before { transform: translateX(24px); background-color: var(--bg-primary); }
       
       /* Select / Inputs */
-      .setting-select, .setting-input { background: var(--bg-input); border: 1px solid rgba(255,255,255,0.1); color: var(--text-primary); padding: 0.5rem 1rem; border-radius: var(--radius-sm); font-family: var(--font-body); outline: none; }
+      .setting-select, .setting-input { background: var(--bg-input); border: 1px solid rgb(var(--ink) / calc(0.1 * var(--ink-k))); color: var(--text-primary); padding: 0.5rem 1rem; border-radius: var(--radius-sm); font-family: var(--font-body); outline: none; }
       .setting-select:focus, .setting-input:focus { border-color: var(--accent-primary); }
       .setting-input { width: 250px; }
       .setting-control-col { display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; }
-      .setting-input-locked, .setting-input-locked:focus { opacity: 0.55; cursor: not-allowed; border-color: rgba(255,255,255,0.1); }
-      .pw-form { display: flex; flex-direction: column; gap: 0.85rem; padding-top: 1.25rem; margin-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.05); max-width: 420px; }
+      .setting-input-locked, .setting-input-locked:focus { opacity: 0.55; cursor: not-allowed; border-color: rgb(var(--ink) / calc(0.1 * var(--ink-k))); }
+      .pw-form { display: flex; flex-direction: column; gap: 0.85rem; padding-top: 1.25rem; margin-top: 0.5rem; border-top: 1px solid rgb(var(--ink) / calc(0.05 * var(--ink-k))); max-width: 420px; }
       .pw-title { margin: 0; font-size: 1rem; color: var(--text-heading); font-family: var(--font-display); }
       .pw-form label { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.85rem; font-weight: bold; color: var(--text-primary); }
       .pw-form .setting-input { width: 100%; box-sizing: border-box; }
       .pw-feedback { min-height: 1.2rem; font-size: 0.85rem; line-height: 1.35; }
       .pw-feedback.ok { color: var(--accent-primary); }
-      .pw-feedback.err { color: var(--accent-danger, #ffb4ab); }
-      .pw-btn { align-self: flex-start; background: var(--accent-primary); color: #002113; border: none; border-radius: var(--radius-sm); padding: 0.55rem 1.25rem; font-weight: 700; cursor: pointer; }
+      .pw-feedback.err { color: var(--accent-danger, var(--tx-ffb4ab)); }
+      .pw-btn { align-self: flex-start; background: var(--accent-primary); color: var(--on-accent); border: none; border-radius: var(--radius-sm); padding: 0.55rem 1.25rem; font-weight: 700; cursor: pointer; }
       .pw-btn:disabled { opacity: 0.6; cursor: wait; }
-      .setting-note { font-size: 0.72rem; color: var(--text-secondary, #8b949e); max-width: 250px; text-align: right; }
+      .setting-note { font-size: 0.72rem; color: var(--text-secondary, var(--tx-8b949e)); max-width: 250px; text-align: right; }
       @media (max-width: 480px) { .setting-control-col { align-items: stretch; } .setting-input, .setting-note { width: 100%; max-width: 100%; text-align: left; } }
       
       /* Buttons */
-      .action-btn { background: var(--bg-tertiary); border: 1px solid rgba(255,255,255,0.1); color: var(--text-primary); padding: 0.5rem 1rem; border-radius: var(--radius-sm); cursor: pointer; transition: var(--transition-fast); font-weight: bold; }
+      .action-btn { background: var(--bg-tertiary); border: 1px solid rgb(var(--ink) / calc(0.1 * var(--ink-k))); color: var(--text-primary); padding: 0.5rem 1rem; border-radius: var(--radius-sm); cursor: pointer; transition: var(--transition-fast); font-weight: bold; }
       .action-btn:hover { background: var(--bg-card-hover); }
       .action-btn.primary { background: var(--accent-primary); color: var(--bg-primary); border: none; }
-      .action-btn.danger { background: rgba(255, 71, 87, 0.1); color: var(--accent-danger); border: 1px solid var(--accent-danger); }
+      .action-btn.danger { background: rgba(var(--rgb-ff4757), 0.1); color: var(--accent-danger); border: 1px solid var(--accent-danger); }
       .action-btn.danger:hover { background: var(--accent-danger); color: white; }
       
       .about-section { text-align: center; padding: 2rem; color: var(--text-muted); }
@@ -71,7 +72,7 @@ export function render(params) {
       .about-version { color: var(--accent-primary); font-family: var(--font-code); margin-bottom: 1rem; }
       
       /* Modal */
-      .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity var(--transition-normal); }
+      .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgb(var(--scrim-rgb) / calc(0.8 * var(--scrim-k))); display: flex; justify-content: center; align-items: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity var(--transition-normal); }
       .modal-overlay.active { opacity: 1; pointer-events: auto; }
       .modal-content { background: var(--bg-card); padding: 2rem; border-radius: var(--radius-lg); border: 1px solid var(--accent-danger); max-width: 400px; width: 90%; text-align: center; transform: translateY(20px); transition: transform var(--transition-normal); }
       .modal-overlay.active .modal-content { transform: translateY(0); }
@@ -243,8 +244,8 @@ export function render(params) {
         </div>
         
         <div class="about-section">
-          <div class="about-title">BUG HUNT v2.0.0</div>
-          <div class="about-version">Major Release — 228 Multi-Language Challenges</div>
+          <div class="about-title">BUG HUNT v2.1.0</div>
+          <div class="about-version">Major Release — ${getAllChallenges().length} Multi-Language Challenges</div>
           <p>A gamified coding-debugging platform.</p>
           <p>Find the bug. Fix the code. Become the Hunter.</p>
           <p style="font-size: 0.8rem; margin-top: 1rem;">Built with HTML, CSS, JavaScript, and Vite.</p>

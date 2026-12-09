@@ -228,7 +228,7 @@ export async function validateSession(token) {
 
   const digest = hashToken(token);
   const result = await db.prepare(`
-    SELECT s.token, s.expires_at, u.id as user_id, u.username, u.created_at, u.role, u.is_banned, u.is_disabled
+    SELECT s.token, s.expires_at, u.id as user_id, u.username, u.created_at, u.role, u.is_banned, u.is_disabled, u.shuffle_salt
     FROM sessions s
     JOIN users u ON s.user_id = u.id
     WHERE s.token = ?

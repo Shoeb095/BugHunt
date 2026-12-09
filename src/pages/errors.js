@@ -2,6 +2,7 @@
 import { getAllErrors, getErrorsByCategory, errorCategories } from '../data/errors-data.js';
 import { simulateExecution } from '../game/compiler-simulator.js';
 import { escapeHtml } from '../utils/helpers.js';
+import { TRACKS, getTrack, setTrack } from '../utils/track.js';
 
 let selectedCategory = 'all';
 let searchQuery = '';
@@ -9,7 +10,8 @@ let activeTestErrorId = null;
 
 export function render(params) {
   const allErrors = getAllErrors();
-  let errors = getErrorsByCategory(selectedCategory);
+  const track = getTrack();
+  let errors = getErrorsByCategory(selectedCategory).filter(e => track === 'all' || e.language === track);
 
   if (searchQuery.trim()) {
     const q = searchQuery.toLowerCase();
@@ -83,22 +85,22 @@ export function render(params) {
 
     .cat-tab.active {
       background: var(--bg-tertiary);
-      border-color: #58a6ff;
-      color: #fff;
+      border-color: var(--bd-58a6ff);
+      color: var(--tx-ffffff);
       font-weight: 600;
     }
 
     .search-input {
       padding: 0.45rem 0.85rem;
-      background: #0d1117;
+      background: var(--bg-0d1117);
       border: 1px solid var(--border-color);
       border-radius: var(--radius-sm);
-      color: #e6edf3;
+      color: var(--tx-e6edf3);
       font-size: 0.85rem;
       min-width: 240px;
       outline: none;
     }
-    .search-input:focus { border-color: #58a6ff; }
+    .search-input:focus { border-color: var(--bd-58a6ff); }
 
     .error-card {
       background: var(--bg-card);
@@ -110,7 +112,7 @@ export function render(params) {
     }
 
     .error-card:hover {
-      border-color: #484f58;
+      border-color: var(--bd-484f58);
     }
 
     .error-top {
@@ -143,9 +145,9 @@ export function render(params) {
       font-size: 0.72rem;
       padding: 0.15rem 0.5rem;
       border-radius: 4px;
-      background: rgba(248, 81, 73, 0.1);
-      color: #f85149;
-      border: 1px solid rgba(248, 81, 73, 0.3);
+      background: rgba(var(--rgb-f85149), 0.1);
+      color: var(--tx-f85149);
+      border: 1px solid rgba(var(--rgb-f85149), 0.3);
     }
 
     .error-title {
@@ -171,7 +173,7 @@ export function render(params) {
       background: var(--bg-tertiary);
       padding: 0.75rem 1rem;
       border-radius: var(--radius-sm);
-      border-left: 3px solid #58a6ff;
+      border-left: 3px solid var(--bd-58a6ff);
     }
 
     .code-comparison-grid {
@@ -189,7 +191,7 @@ export function render(params) {
       border-radius: var(--radius-sm);
       overflow: hidden;
       border: 1px solid var(--border-color);
-      background: #0d1117;
+      background: var(--bg-0d1117);
     }
 
     .snippet-header {
@@ -202,27 +204,27 @@ export function render(params) {
       border-bottom: 1px solid var(--border-color);
     }
 
-    .header-broken { background: rgba(248, 81, 73, 0.1); color: #f85149; }
-    .header-fixed  { background: rgba(63, 185, 80, 0.1); color: #3fb950; }
+    .header-broken { background: rgba(var(--rgb-f85149), 0.1); color: var(--tx-f85149); }
+    .header-fixed  { background: rgba(var(--rgb-3fb950), 0.1); color: var(--tx-3fb950); }
 
     .snippet-code {
       padding: 0.85rem;
       font-family: var(--font-code);
       font-size: 0.82rem;
       line-height: 1.45;
-      color: #e6edf3;
+      color: var(--tx-e6edf3);
       white-space: pre-wrap;
       overflow-x: auto;
     }
 
     .compiler-trace-box {
-      background: #0a0c10;
-      border: 1px solid #30363d;
+      background: var(--bg-0a0c10);
+      border: 1px solid var(--bd-30363d);
       border-radius: var(--radius-sm);
       padding: 0.75rem 1rem;
       font-family: var(--font-code);
       font-size: 0.78rem;
-      color: #ff7b72;
+      color: var(--tx-ff7b72);
       white-space: pre-wrap;
       margin-bottom: 1.25rem;
       line-height: 1.4;
@@ -233,9 +235,9 @@ export function render(params) {
       align-items: flex-start;
       gap: 0.5rem;
       font-size: 0.82rem;
-      color: #3fb950;
-      background: rgba(63, 185, 80, 0.08);
-      border: 1px solid rgba(63, 185, 80, 0.25);
+      color: var(--tx-3fb950);
+      background: rgba(var(--rgb-3fb950), 0.08);
+      border: 1px solid rgba(var(--rgb-3fb950), 0.25);
       border-radius: var(--radius-sm);
       padding: 0.65rem 0.9rem;
     }
@@ -249,6 +251,9 @@ export function render(params) {
 
     <!-- Controls -->
     <div class="errors-controls">
+      <div class="category-tabs" id="errors-lang-bar" role="group" aria-label="Language">
+        ${TRACKS.map(t => `<button class="cat-tab ${track === t.id ? 'active' : ''}" data-track="${t.id}" aria-pressed="${track === t.id}">${escapeHtml(t.label)}</button>`).join('')}
+      </div>
       <div class="category-tabs">
         ${errorCategories.map(c => `
           <button class="cat-tab ${selectedCategory === c.id ? 'active' : ''}" data-cat="${c.id}">
@@ -320,6 +325,12 @@ export function render(params) {
 }
 
 export function init(params) {
+  document.querySelectorAll('#errors-lang-bar [data-track]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      setTrack(e.currentTarget.getAttribute('data-track'));
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+  });
   // Category tabs
   document.querySelectorAll('.cat-tab').forEach(btn => {
     btn.addEventListener('click', (e) => {

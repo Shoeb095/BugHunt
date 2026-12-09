@@ -4,6 +4,7 @@ import { getChallengesByDifficulty } from '../data/challenges.js';
 import { getZones } from '../data/zones.js';
 import { getAllRanks } from '../game/xp.js';
 import { navigate } from '../router.js';
+import { themeToggleHtml } from '../utils/theme.js';
 import { isLoggedIn, renderLoginModal, initLoginModal } from '../game/auth.js';
 
 // Interactive snippets for live compiler demo on the hero
@@ -117,9 +118,9 @@ export function render(params) {
         transition: all 0.15s ease;
       }
       .btn-nav-auth:hover {
-        background: var(--bg-card-hover, #262a33);
-        border-color: var(--accent-secondary, #7bd0ff);
-        color: var(--accent-secondary, #7bd0ff);
+        background: var(--bg-card-hover, var(--bg-262a33));
+        border-color: var(--accent-secondary, var(--bd-7bd0ff));
+        color: var(--accent-secondary, var(--tx-7bd0ff));
       }
 
       /* Hero Section */
@@ -174,21 +175,21 @@ export function render(params) {
       }
 
       .btn-hero-primary {
-        background: var(--primary-container, #10b981);
-        color: #003824;
-        border: 1px solid rgba(78, 222, 163, 0.3);
+        background: var(--primary-container, var(--bg-10b981));
+        color: var(--on-accent-2);
+        border: 1px solid rgba(var(--rgb-4edea3), 0.3);
         padding: 0.75rem 1.8rem;
         border-radius: var(--radius-sm);
         font-weight: 700;
         font-size: 0.95rem;
         cursor: pointer;
         text-decoration: none;
-        box-shadow: 0 4px 15px rgba(78, 222, 163, 0.2);
+        box-shadow: 0 4px 15px rgba(var(--rgb-4edea3), 0.2);
         transition: all 0.15s ease;
       }
       .btn-hero-primary:hover {
-        background: var(--primary, #4edea3);
-        color: #003824;
+        background: var(--primary, var(--bg-4edea3));
+        color: var(--on-accent-2);
         box-shadow: var(--glow-primary);
         transform: translateY(-2px);
       }
@@ -214,7 +215,7 @@ export function render(params) {
       .live-compiler-card {
         width: 100%;
         max-width: 860px;
-        background: #0d1117;
+        background: var(--bg-0d1117);
         border: 1px solid var(--border-color);
         border-radius: var(--radius-lg);
         overflow: hidden;
@@ -223,7 +224,7 @@ export function render(params) {
       }
 
       .compiler-window-bar {
-        background: #161b22;
+        background: var(--bg-161b22);
         border-bottom: 1px solid var(--border-color);
         padding: 0.5rem 1rem;
         display: flex;
@@ -241,13 +242,13 @@ export function render(params) {
         width: 10px;
         height: 10px;
         border-radius: 50%;
-        background: #30363d;
+        background: var(--bg-30363d);
       }
 
       .demo-lang-tabs {
         display: flex;
         gap: 4px;
-        background: #0d1117;
+        background: var(--bg-0d1117);
         padding: 2px;
         border-radius: var(--radius-sm);
         border: 1px solid var(--border-color);
@@ -267,7 +268,7 @@ export function render(params) {
       .demo-tab-btn:hover { color: var(--text-primary); }
       .demo-tab-btn.active {
         background: var(--bg-tertiary);
-        color: #f0f6fc;
+        color: var(--tx-f0f6fc);
         font-weight: 600;
       }
 
@@ -290,14 +291,14 @@ export function render(params) {
         background: var(--bg-tertiary);
         color: var(--text-primary);
       }
-      .btn-action-diag:hover { background: #283038; }
+      .btn-action-diag:hover { background: var(--bg-283038); }
 
       .btn-action-fix {
-        background: rgba(63, 185, 80, 0.15);
+        background: rgba(var(--rgb-3fb950), 0.15);
         color: var(--accent-primary);
-        border-color: rgba(63, 185, 80, 0.3);
+        border-color: rgba(var(--rgb-3fb950), 0.3);
       }
-      .btn-action-fix:hover { background: rgba(63, 185, 80, 0.25); }
+      .btn-action-fix:hover { background: rgba(var(--rgb-3fb950), 0.25); }
 
       .compiler-demo-code {
         margin: 0;
@@ -305,8 +306,8 @@ export function render(params) {
         font-family: var(--font-code);
         font-size: 0.85rem;
         line-height: 1.55;
-        color: #e6edf3;
-        background: #090d12;
+        color: var(--tx-e6edf3);
+        background: var(--bg-090d12);
         overflow-x: auto;
         min-height: 160px;
         white-space: pre;
@@ -314,7 +315,7 @@ export function render(params) {
 
       .compiler-demo-terminal {
         border-top: 1px solid var(--border-color);
-        background: #05080c;
+        background: var(--bg-05080c);
         padding: 1rem 1.5rem;
         font-family: var(--font-code);
         font-size: 0.8rem;
@@ -405,7 +406,7 @@ export function render(params) {
         justify-content: space-between;
         transition: border-color 0.15s ease;
       }
-      .pillar-card:hover { border-color: #444d56; }
+      .pillar-card:hover { border-color: var(--bd-444d56); }
 
       .pillar-header {
         display: flex;
@@ -515,7 +516,7 @@ export function render(params) {
       }
 
       .footer-credit a {
-        color: var(--accent-primary, #4edea3);
+        color: var(--accent-primary, var(--tx-4edea3));
         font-weight: 600;
         text-decoration: none;
         border-bottom: 1px solid transparent;
@@ -547,11 +548,13 @@ export function render(params) {
       </a>
 
       <nav class="landing-nav-links">
+        <a href="#/learn" class="nav-link-item">Learn</a>
         <a href="#/map" class="nav-link-item">Bug Hunt</a>
-        <a href="#/learn" class="nav-link-item">Learn Basics</a>
-        <a href="#/errors" class="nav-link-item">Error Academy</a>
+        <a href="#/errors" class="nav-link-item">Why It Failed</a>
         <a href="#/codeiq" class="nav-link-item">Code IQ</a>
         <a href="#/boss" class="nav-link-item">Boss Battles</a>
+        <a href="#/interviews" class="nav-link-item">Interview Vault</a>
+        ${themeToggleHtml()}
         ${isLoggedIn() 
           ? `<a href="#/dashboard" class="btn-nav-auth">Dashboard &rarr;</a>` 
           : `<button class="btn-nav-auth" id="btn-login-header">Sign In</button>`
@@ -609,7 +612,7 @@ export function render(params) {
 
         <pre class="compiler-demo-code" id="demo-code-view">${DEMO_SNIPPETS.c.buggy}</pre>
 
-        <div class="compiler-demo-terminal" id="demo-terminal-view" style="color: #f85149;">
+        <div class="compiler-demo-terminal" id="demo-terminal-view" style="color: var(--tx-f85149);">
 ${DEMO_SNIPPETS.c.diagBug}
         </div>
       </div>
@@ -803,10 +806,10 @@ export function init(params) {
     if (codeView) codeView.textContent = mode === 'fixed' ? data.fixed : data.buggy;
     if (termView) {
       if (mode === 'fixed') {
-        termView.style.color = '#3fb950';
+        termView.style.color = 'var(--accent-success)';
         termView.textContent = data.diagFix;
       } else {
-        termView.style.color = '#f85149';
+        termView.style.color = 'var(--accent-danger)';
         termView.textContent = data.diagBug;
       }
     }

@@ -10,6 +10,8 @@
 //   relatedChallengeId (optional) a mission that practises the same idea
 
 /** XP for finishing a lesson, and the bonus for passing its micro-check on the first try of the session. */
+import { lessonExamples } from './lesson-examples.js';
+
 export const LESSON_XP = 15;
 export const LESSON_CHECK_BONUS = 5;
 
@@ -829,6 +831,9 @@ pthread_mutex_lock(&m);  shared++;  pthread_mutex_unlock(&m);`,
     }
   }
 ];
+
+// Every lesson carries a worked example in each of the four languages (see lesson-examples.js)
+lessons.forEach(l => { l.languageExamples = lessonExamples[l.id] || null; });
 
 export function getAllLessons() {
   return lessons;

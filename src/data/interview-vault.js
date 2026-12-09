@@ -6,20 +6,21 @@ import { debugItems as rawDebug } from './interview-debug.js';
 export const VIVA_XP = 15;
 export const DEBUG_XP = 35;
 
-/** Company tags are interview *patterns*, not claims about specific official papers. */
+/** Company tags are interview *patterns*, not claims about specific official papers.
+ *  `color` is a CSS variable (see theme.css) so each theme can use a readable shade. */
 export const COMPANIES = [
-  { id: 'google', label: 'Google', color: '#60a5fa' },
-  { id: 'microsoft', label: 'Microsoft', color: '#fbbf24' },
-  { id: 'nvidia', label: 'NVIDIA', color: '#84cc16' },
-  { id: 'qualcomm', label: 'Qualcomm', color: '#818cf8' },
-  { id: 'mediatek', label: 'MediaTek', color: '#fb923c' },
-  { id: 'infosys', label: 'Infosys', color: '#22d3ee' },
-  { id: 'accenture', label: 'Accenture', color: '#c084fc' }
+  { id: 'google', label: 'Google', color: 'var(--co-google)' },
+  { id: 'microsoft', label: 'Microsoft', color: 'var(--co-microsoft)' },
+  { id: 'nvidia', label: 'NVIDIA', color: 'var(--co-nvidia)' },
+  { id: 'qualcomm', label: 'Qualcomm', color: 'var(--co-qualcomm)' },
+  { id: 'mediatek', label: 'MediaTek', color: 'var(--co-mediatek)' },
+  { id: 'infosys', label: 'Infosys', color: 'var(--co-infosys)' },
+  { id: 'accenture', label: 'Accenture', color: 'var(--co-accenture)' }
 ];
 
 export const TIERS = [
-  { id: 'fresher', label: 'Fresher / Campus', color: '#22c55e' },
-  { id: 'experienced', label: 'Experienced / Systems', color: '#f472b6' }
+  { id: 'fresher', label: 'Fresher / Campus', color: 'var(--tier-fresher)' },
+  { id: 'experienced', label: 'Experienced / Systems', color: 'var(--tier-experienced)' }
 ];
 
 export const LANGUAGES = [

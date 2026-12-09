@@ -8,6 +8,10 @@ import { getZones, getZoneProgress } from '../data/zones.js';
 import { getAllChallenges } from '../data/challenges.js';
 import { getAllLessons } from '../data/lessons.js';
 import { allInterviewItems, COMPANIES } from '../data/interview-vault.js';
+import { getAllCodeIqItems } from '../data/codeiq-data.js';
+import { getAllErrors } from '../data/errors-data.js';
+import { bossBattles } from '../data/boss-data.js';
+import { TRACKS, getTrack, setTrack, trackLabel, countFor } from '../utils/track.js';
 import { getCurrentMission } from '../game/engine.js';
 import { navigate } from '../router.js';
 import { formatNumber, escapeHtml } from '../utils/helpers.js';
@@ -32,10 +36,25 @@ export function render(params) {
   const completedLessons = player.completedLessons ? player.completedLessons.length : 0;
   const completedBugs = player.completedMissions ? player.completedMissions.length : 0;
   const currentMission = getCurrentMission();
-  const vaultIds = new Set(allInterviewItems.map(i => i.id));
-  const vaultTotal = allInterviewItems.length;
-  const vaultDone = (player.completedInterviews || []).filter(id => vaultIds.has(id)).length;
+  const track = getTrack();
+  const trackName = trackLabel(track);
+  const langPhrase = track === 'all' ? 'C, C++, Java, and Python' : trackName;
+  const allChallenges = getAllChallenges();
+  const bugStat = countFor(allChallenges, player.completedMissions, track);
+  const iqStat = countFor(getAllCodeIqItems(), player.completedCodeIq, track);
+  const bossStat = countFor(bossBattles, player.completedBosses, track);
+  const vaultStat = countFor(allInterviewItems, player.completedInterviews, track);
+  const errorTotal = track === 'all' ? getAllErrors().length : getAllErrors().filter(e => e.language === track).length;
+  const vaultTotal = vaultStat.total;
+  const vaultDone = vaultStat.done;
   const vaultPct = Math.round((vaultDone / (vaultTotal || 1)) * 100);
+  const trackChips = TRACKS.map(t => {
+    const st = countFor(allChallenges, player.completedMissions, t.id);
+    return `<button type="button" class="track-chip${t.id === track ? ' is-active' : ''}" data-track="${t.id}" aria-pressed="${t.id === track}">
+        <span class="track-chip-name">${escapeHtml(t.label)}</span>
+        <span class="track-chip-count">${st.done}/${st.total}</span>
+      </button>`;
+  }).join('');
   const displayName = player.name || 'Hunter';
   const initial = displayName.charAt(0).toUpperCase();
   const auth = getAuthUser();
@@ -52,6 +71,28 @@ export function render(params) {
 
   return `
   <div class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
+    <!-- 0. LANGUAGE TRACK SELECTOR -->
+    <section class="track-bar" aria-label="Language track">
+      <style>
+        .track-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; padding: 0.85rem 1rem; border: 1px solid var(--border-color); border-radius: 0.75rem; background: var(--bg-card); }
+        .track-bar-title { margin: 0; font-size: 0.95rem; font-weight: 700; color: var(--text-heading, var(--text-primary)); }
+        .track-bar-sub { margin: 0.1rem 0 0; font-size: 0.8rem; color: var(--text-secondary); }
+        .track-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .track-chip { display: inline-flex; align-items: baseline; gap: 0.55rem; padding: 0.5rem 0.9rem; font: inherit; color: var(--text-secondary); background: transparent; border: 1px solid var(--border-color); border-radius: 0.55rem; cursor: pointer; transition: border-color .15s ease, color .15s ease, background .15s ease; }
+        .track-chip:hover { border-color: var(--accent-primary); color: var(--text-primary); }
+        .track-chip:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+        .track-chip-name { font-weight: 600; font-size: 0.9rem; }
+        .track-chip-count { font-family: var(--font-code, monospace); font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+        .track-chip.is-active { color: var(--on-brand); background: var(--accent-brand); border-color: var(--accent-brand); }
+        .track-chip.is-active .track-chip-count { color: inherit; opacity: 1; }
+      </style>
+      <div>
+        <h2 class="track-bar-title">Choose your language</h2>
+        <p class="track-bar-sub">Counts show Bug Hunt missions solved. Your choice carries into every module.</p>
+      </div>
+      <div class="track-chips" role="group" aria-label="Language">${trackChips}</div>
+    </section>
+
     <!-- 1. PROMINENT PLAYER PROFILE CARD (Level 2 Elevation) -->
     <section class="bg-surface-container-low border border-outline-variant rounded-xl p-5 lg:p-6 transition-all duration-200 hover:border-outline">
       <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
@@ -167,49 +208,16 @@ export function render(params) {
       <div class="flex items-center justify-between flex-wrap gap-2">
         <div>
           <h2 class="font-headline-md text-headline-md font-bold text-on-surface flex items-center gap-2">
-            <span>Core Learning Modules</span>
+            <span>Your learning path</span>
             <span class="text-xs bg-surface-container-high px-2 py-0.5 rounded font-label-sm text-on-surface-variant">${zones.length} Zones</span>
           </h2>
-          <p class="font-body-sm text-body-sm text-outline mt-0.5">Surgical debugging challenges, language mastery, and live runtime diagnostics.</p>
-        </div>
-        <!-- Filter/State indicators -->
-        <div class="hidden sm:flex items-center gap-2 bg-surface-container-lowest p-1 rounded border border-outline-variant font-label-sm text-label-sm">
-          <button class="bg-surface-container-high text-primary px-2.5 py-1 rounded">All Modules</button>
-          <button class="text-on-surface-variant hover:text-on-surface px-2.5 py-1 cursor-pointer" onclick="window.location.hash='#/map'">In Progress</button>
+          <p class="font-body-sm text-body-sm text-outline mt-0.5">Six steps, in order: learn the basics, practise debugging, understand the failure, train with drills, fight a boss, then prepare for interviews.${track === 'all' ? '' : ` Showing the ${escapeHtml(trackName)} track.`}</p>
         </div>
       </div>
 
       <!-- Modules Bento Grid (Row 1: 3 columns, Row 2: 2 columns matching Image 3) -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
-        <!-- Module 1: Bug Hunt -->
-        <article class="lg:col-span-2 bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-primary transition-all duration-200 group relative overflow-hidden">
-          <div class="absolute -right-12 -top-12 w-28 h-28 bg-primary/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
-          <div>
-            <div class="flex items-start justify-between gap-3">
-              <div class="w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-primary group-hover:border-primary transition-colors">
-                <span class="material-symbols-outlined text-2xl" data-icon="pest_control">pest_control</span>
-              </div>
-              <span class="bg-primary/10 text-primary border border-primary/30 font-label-sm text-label-sm px-2 py-0.5 rounded font-semibold">
-                Zone Active
-              </span>
-            </div>
-            <h3 class="font-headline-md text-headline-md text-on-surface font-semibold mt-4 group-hover:text-primary transition-colors">
-              Module 1 — Bug Hunt
-            </h3>
-            <p class="font-body-sm text-body-sm text-on-surface-variant mt-2 leading-relaxed">
-              ${totalChallenges} broken C, C++, Java, and Python code challenges across ${zones.length} system zones. Fix compiler and logic bugs.
-            </p>
-          </div>
-          <div class="mt-6 pt-4 border-t border-outline-variant/60 flex items-center justify-between">
-            <span class="font-label-sm text-label-sm text-outline">${completedBugs} / ${totalChallenges} Solved</span>
-            <a class="font-code-md text-code-md text-primary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/map">
-              <span>Enter Map (${completedBugs} solved)</span>
-              <span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
-            </a>
-          </div>
-        </article>
-
-        <!-- Module 2: Learn the Basics -->
+        <!-- Step 1: Learn Basics -->
         <article class="lg:col-span-2 bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-tertiary transition-all duration-200 group relative overflow-hidden">
           <div class="absolute -right-12 -top-12 w-28 h-28 bg-tertiary/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
           <div>
@@ -222,7 +230,7 @@ export function render(params) {
               </span>
             </div>
             <h3 class="font-headline-md text-headline-md text-on-surface font-semibold mt-4 group-hover:text-tertiary transition-colors">
-              Module 2 — Learn the Basics
+              1. Learn Basics
             </h3>
             <p class="font-body-sm text-body-sm text-on-surface-variant mt-2 leading-relaxed">
               ${allLessons.length} bite-sized lessons across C, C++, Java and Python, from variables to recursion, memory, exceptions and concurrency.
@@ -237,7 +245,35 @@ export function render(params) {
           </div>
         </article>
 
-        <!-- Module 3: Why Did It Fail? -->
+        <!-- Step 2: Practice Debugging -->
+        <article class="lg:col-span-2 bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-primary transition-all duration-200 group relative overflow-hidden">
+          <div class="absolute -right-12 -top-12 w-28 h-28 bg-primary/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
+          <div>
+            <div class="flex items-start justify-between gap-3">
+              <div class="w-10 h-10 rounded-lg bg-surface-container border border-outline-variant flex items-center justify-center text-primary group-hover:border-primary transition-colors">
+                <span class="material-symbols-outlined text-2xl" data-icon="pest_control">pest_control</span>
+              </div>
+              <span class="bg-primary/10 text-primary border border-primary/30 font-label-sm text-label-sm px-2 py-0.5 rounded font-semibold">
+                Zone Active
+              </span>
+            </div>
+            <h3 class="font-headline-md text-headline-md text-on-surface font-semibold mt-4 group-hover:text-primary transition-colors">
+              2. Practice Debugging (Bug Hunt)
+            </h3>
+            <p class="font-body-sm text-body-sm text-on-surface-variant mt-2 leading-relaxed">
+              ${bugStat.total} broken ${langPhrase} code challenges across ${zones.length} system zones. Fix compiler and logic bugs.
+            </p>
+          </div>
+          <div class="mt-6 pt-4 border-t border-outline-variant/60 flex items-center justify-between">
+            <span class="font-label-sm text-label-sm text-outline">${bugStat.done} / ${bugStat.total} Solved</span>
+            <a class="font-code-md text-code-md text-primary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/map">
+              <span>Enter Map</span>
+              <span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
+            </a>
+          </div>
+        </article>
+
+        <!-- Step 3: Why Did It Fail? -->
         <article class="lg:col-span-2 bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-error transition-all duration-200 group relative overflow-hidden">
           <div class="absolute -right-12 -top-12 w-28 h-28 bg-error/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
           <div>
@@ -250,14 +286,14 @@ export function render(params) {
               </span>
             </div>
             <h3 class="font-headline-md text-headline-md text-on-surface font-semibold mt-4 group-hover:text-error transition-colors">
-              Module 3 — Why Did It Fail?
+              3. Why Did It Fail?
             </h3>
             <p class="font-body-sm text-body-sm text-on-surface-variant mt-2 leading-relaxed">
-              Error Academy & root cause analysis. Explore syntax, segmentation faults, and dangerous linker traps.
+              ${errorTotal} error write-ups for ${langPhrase}: why the compiler or runtime rejected the code, with the broken and fixed version side by side.
             </p>
           </div>
           <div class="mt-6 pt-4 border-t border-outline-variant/60 flex items-center justify-between">
-            <span class="font-label-sm text-label-sm text-outline">Root-Cause Lab</span>
+            <span class="font-label-sm text-label-sm text-outline">${errorTotal} Errors Explained</span>
             <a class="font-code-md text-code-md text-error font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/errors">
               <span>Explore Errors</span>
               <span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
@@ -265,7 +301,7 @@ export function render(params) {
           </div>
         </article>
 
-        <!-- Module 4: Code IQ Arena (Row 2, 3 cols wide) -->
+        <!-- Step 4: CodeIQ Arena -->
         <article class="lg:col-span-3 bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-secondary transition-all duration-200 group relative overflow-hidden">
           <div class="absolute -right-12 -top-12 w-28 h-28 bg-secondary/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
           <div>
@@ -278,22 +314,22 @@ export function render(params) {
               </span>
             </div>
             <h3 class="font-headline-md text-headline-md text-on-surface font-semibold mt-4 group-hover:text-secondary transition-colors">
-              Module 4 — Code IQ Arena
+              4. CodeIQ Arena
             </h3>
             <p class="font-body-sm text-body-sm text-on-surface-variant mt-2 leading-relaxed">
               Rapid-fire activities: predict terminal output, click the buggy line, and sequence runtime code blocks.
             </p>
           </div>
           <div class="mt-6 pt-4 border-t border-outline-variant/60 flex items-center justify-between">
-            <span class="font-label-sm text-label-sm text-outline">${player.completedCodeIq ? player.completedCodeIq.length : 0} Drills Solved</span>
+            <span class="font-label-sm text-label-sm text-outline">${iqStat.done} / ${iqStat.total} Drills Solved</span>
             <a class="font-code-md text-code-md text-secondary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/codeiq">
-              <span>Play Arena (${player.completedCodeIq ? player.completedCodeIq.length : 0} done)</span>
+              <span>Play Arena</span>
               <span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
             </a>
           </div>
         </article>
 
-        <!-- Module 5: Boss Battles (Row 2, 3 cols wide) -->
+        <!-- Step 5: Boss Battles -->
         <article class="lg:col-span-3 bg-surface-container-low border border-outline-variant rounded-xl p-5 flex flex-col justify-between hover:border-error transition-all duration-200 group relative overflow-hidden">
           <div class="absolute -right-12 -top-12 w-28 h-28 bg-error/5 rounded-full pointer-events-none group-hover:scale-150 transition-transform"></div>
           <div>
@@ -311,7 +347,7 @@ export function render(params) {
               </div>
             </div>
             <h3 class="font-headline-md text-headline-md text-on-surface font-semibold mt-4 group-hover:text-error transition-colors">
-              Module 5 — Boss Battles
+              5. Boss Battles
             </h3>
             <p class="font-body-sm text-body-sm text-on-surface-variant mt-2 leading-relaxed">
               High-stakes multi-bug trials under countdown timer against corrupt system demons. Test your compiler intuition under pressure.
@@ -319,7 +355,7 @@ export function render(params) {
           </div>
           <div class="mt-6 pt-4 border-t border-outline-variant/60 flex items-center justify-between">
             <span class="font-label-sm text-label-sm text-outline flex items-center gap-1">
-              <span class="material-symbols-outlined text-sm">lock</span> Available for Level 1 Hunters
+              <span class="material-symbols-outlined text-sm">lock</span> ${bossStat.done} / ${bossStat.total} Bosses Defeated
             </span>
             <a class="font-code-md text-code-md text-primary font-medium flex items-center gap-1.5 hover:gap-2.5 transition-all" href="#/boss">
               <span>Challenge Bosses</span>
@@ -328,32 +364,32 @@ export function render(params) {
           </div>
         </article>
 
-        <!-- Module 6: Interview Vault (featured, full width) -->
+        <!-- Step 6: Interview Vault (featured, full width) -->
         <article class="dash-vault md:col-span-2 lg:col-span-6" style="grid-column: 1 / -1;" data-module="interview-vault">
           <style>
-            .dash-vault { position: relative; overflow: hidden; border-radius: 0.75rem; padding: 1.5rem 1.75rem; border: 1px solid rgba(34,197,94,0.45);
-              background: linear-gradient(120deg, rgba(34,197,94,0.10), rgba(15,23,42,0.55) 55%), var(--surface-container-low, #131720);
-              box-shadow: 0 0 0 1px rgba(34,197,94,0.06), 0 10px 30px -18px rgba(34,197,94,0.5); transition: border-color .2s ease, box-shadow .2s ease; }
-            .dash-vault:hover { border-color: #22c55e; box-shadow: 0 0 0 1px rgba(34,197,94,0.25), 0 14px 36px -16px rgba(34,197,94,0.6); }
-            .dash-vault::before { content: ''; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%; background: rgba(34,197,94,0.07); pointer-events: none; }
+            .dash-vault { position: relative; overflow: hidden; border-radius: 0.75rem; padding: 1.5rem 1.75rem; border: 1px solid rgba(var(--rgb-22c55e), 0.45);
+              background: linear-gradient(120deg, rgba(var(--rgb-22c55e), 0.10), transparent 60%), var(--bg-card);
+              box-shadow: 0 0 0 1px rgba(var(--rgb-22c55e), 0.06), 0 10px 30px -18px rgba(var(--rgb-22c55e), 0.5); transition: border-color .2s ease, box-shadow .2s ease; }
+            .dash-vault:hover { border-color: var(--bd-22c55e); box-shadow: 0 0 0 1px rgba(var(--rgb-22c55e), 0.25), 0 14px 36px -16px rgba(var(--rgb-22c55e), 0.6); }
+            .dash-vault::before { content: ''; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%; background: rgba(var(--rgb-22c55e), 0.07); pointer-events: none; }
             .dash-vault-inner { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem 2rem; justify-content: space-between; }
             .dash-vault-main { flex: 1 1 380px; min-width: 0; }
             .dash-vault-head { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
-            .dash-vault-icon { width: 2.5rem; height: 2.5rem; border-radius: 0.5rem; display: flex; align-items: center; justify-content: center; color: #22c55e; background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.4); }
-            .dash-vault-badge { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 0.15rem 0.6rem; border-radius: 0.3rem; color: #052e16; background: #22c55e; }
-            .dash-vault h3 { margin: 0.9rem 0 0; color: var(--on-surface, #e2e8f0); font-weight: 700; }
+            .dash-vault-icon { width: 2.5rem; height: 2.5rem; border-radius: 0.5rem; display: flex; align-items: center; justify-content: center; color: var(--tx-22c55e); background: rgba(var(--rgb-22c55e), 0.1); border: 1px solid rgba(var(--rgb-22c55e), 0.4); }
+            .dash-vault-badge { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 0.15rem 0.6rem; border-radius: 0.3rem; color: var(--on-brand); background: var(--bg-22c55e); }
+            .dash-vault h3 { margin: 0.9rem 0 0; color: var(--text-primary); font-weight: 700; }
             .dash-vault p { margin: 0.5rem 0 0; line-height: 1.55; }
             .dash-vault-companies { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; margin-top: 0.9rem; font-size: 0.8rem; font-weight: 600; }
-            .dash-vault-companies .dot { color: #475569; }
+            .dash-vault-companies .dot { color: var(--tx-475569); }
             .dash-vault-company { display: inline-flex; align-items: center; gap: 0.35rem; }
             .dash-vault-company i { width: 0.5rem; height: 0.5rem; border-radius: 50%; display: inline-block; }
             .dash-vault-side { flex: 0 1 300px; min-width: 240px; display: flex; flex-direction: column; gap: 0.9rem; }
             .dash-vault-count { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
-            .dash-vault-count strong { font-size: 1.6rem; color: #22c55e; font-variant-numeric: tabular-nums; }
-            .dash-vault-bar { height: 0.45rem; border-radius: 999px; background: rgba(148,163,184,0.18); overflow: hidden; }
-            .dash-vault-bar span { display: block; height: 100%; background: #22c55e; border-radius: 999px; }
-            .dash-vault-cta { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.7rem 1.1rem; border-radius: 0.5rem; background: #22c55e; color: #052e16; font-weight: 700; text-decoration: none; transition: background .15s ease, transform .1s ease; }
-            .dash-vault-cta:hover { background: #4ade80; }
+            .dash-vault-count strong { font-size: 1.6rem; color: var(--tx-22c55e); font-variant-numeric: tabular-nums; }
+            .dash-vault-bar { height: 0.45rem; border-radius: 999px; background: rgba(var(--rgb-94a3b8), 0.18); overflow: hidden; }
+            .dash-vault-bar span { display: block; height: 100%; background: var(--bg-22c55e); border-radius: 999px; }
+            .dash-vault-cta { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.7rem 1.1rem; border-radius: 0.5rem; background: var(--bg-22c55e); color: var(--on-brand); font-weight: 700; text-decoration: none; transition: background .15s ease, transform .1s ease; }
+            .dash-vault-cta:hover { background: var(--bg-4ade80); }
             .dash-vault-cta:active { transform: scale(0.98); }
           </style>
           <div class="dash-vault-inner">
@@ -363,9 +399,9 @@ export function render(params) {
                 <span class="dash-vault-badge">Interview Prep</span>
                 <span class="font-label-sm text-label-sm text-outline">Fresher &amp; Experienced tracks</span>
               </div>
-              <h3 class="font-headline-md text-headline-md">Module 6 — Interview Vault</h3>
+              <h3 class="font-headline-md text-headline-md">6. Interview Vault</h3>
               <p class="font-body-sm text-body-sm text-on-surface-variant">
-                ${vaultTotal} company-style questions: rapid complexity and viva flashcards, plus real multi-line debugging rounds on binary search, overflow, dangling pointers and more.
+                ${vaultTotal} company-style ${track === 'all' ? '' : trackName + ' '}questions: rapid complexity and viva flashcards, plus real multi-line debugging rounds on binary search, overflow, dangling pointers and more.
               </p>
               <div class="dash-vault-companies" aria-label="Interview patterns from these companies">
                 ${COMPANIES.map(c => `<span class="dash-vault-company" style="color:${c.color}"><i style="background:${c.color}"></i>${escapeHtml(c.label)}</span>`).join('<span class="dot">•</span>')}
@@ -390,5 +426,12 @@ export function render(params) {
   `;
 }
 
-export function init(params) {}
+export function init(params) {
+  document.querySelectorAll('[data-track]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setTrack(btn.getAttribute('data-track'));
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+  });
+}
 export function cleanup() {}

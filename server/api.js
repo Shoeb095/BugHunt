@@ -147,8 +147,23 @@ function publicUser(row) {
     id: row.user_id || row.id,
     username: row.username,
     created_at: row.created_at,
-    role: row.role
+    role: row.role,
+    shuffle_salt: row.shuffle_salt || ''
   };
+}
+
+const newShuffleSalt = () => crypto.randomBytes(8).toString('hex');
+
+/** publicUser, plus the account's shuffle salt (created on first use for accounts that predate migration 007). */
+async function publicUserWithSalt(row) {
+  const user = publicUser(row);
+  if (!user.shuffle_salt) {
+    user.shuffle_salt = newShuffleSalt();
+    await db.prepare("UPDATE users SET shuffle_salt = ? WHERE id = ? AND shuffle_salt = ''").run(user.shuffle_salt, user.id);
+    const stored = await db.prepare('SELECT shuffle_salt FROM users WHERE id = ?').get(user.id);
+    if (stored && stored.shuffle_salt) user.shuffle_salt = stored.shuffle_salt; // another request won the race
+  }
+  return user;
 }
 
 /**
@@ -326,14 +341,15 @@ async function createUserRecord(username, password, preview = { ids: [], xp: 0, 
   const userId = crypto.randomUUID();
   const passwordHash = await hashPasswordSecure(password);
   const createdAt = new Date().toISOString(); // Assigned ONCE and NEVER modified
+  const shuffleSalt = newShuffleSalt();
 
   // Both rows are written together or not at all (one atomic batch on every driver)
   try {
     await db.batch([
       {
-        sql: `INSERT INTO users (id, username, salt, password_hash, created_at, role)
-              VALUES (?, ?, '', ?, ?, 'user')`,
-        args: [userId, username, passwordHash, createdAt]
+        sql: `INSERT INTO users (id, username, salt, password_hash, created_at, role, shuffle_salt)
+              VALUES (?, ?, '', ?, ?, 'user', ?)`,
+        args: [userId, username, passwordHash, createdAt, shuffleSalt]
       },
       {
         sql: `INSERT INTO player_progress (
@@ -353,7 +369,7 @@ async function createUserRecord(username, password, preview = { ids: [], xp: 0, 
     if (String(err.message).includes('UNIQUE constraint failed')) throw new HttpError(409, `The username "${username}" is already taken.`);
     throw err;
   }
-  return { userId, createdAt };
+  return { userId, createdAt, shuffleSalt };
 }
 
 /**
@@ -401,7 +417,7 @@ export async function handleApiRoute(req, res) {
       const trimmedUsername = checked.username;
       const preview = sanitizePreviewSolves(body.previewSolves);
 
-      const { userId, createdAt } = await createUserRecord(trimmedUsername, body.password, preview);
+      const { userId, createdAt, shuffleSalt } = await createUserRecord(trimmedUsername, body.password, preview);
 
       const session = await createSession(userId, clientIp(req), req.headers['user-agent'] || '');
       const progress = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(userId);
@@ -412,7 +428,7 @@ export async function handleApiRoute(req, res) {
         message: `Welcome to HUNT, ${trimmedUsername}!`,
         token: session.token,
         expiresAt: session.expiresAt,
-        user: { id: userId, username: trimmedUsername, created_at: createdAt, role: 'user' },
+        user: { id: userId, username: trimmedUsername, created_at: createdAt, role: 'user', shuffle_salt: shuffleSalt },
         progress: formatProgressResponse(progress),
         previewCredited: preview.ids.length ? { count: preview.ids.length, xp: preview.xp, coins: preview.coins } : undefined
       });
@@ -454,7 +470,7 @@ export async function handleApiRoute(req, res) {
       }
 
       const user = await db.prepare(`
-        SELECT id, username, salt, password_hash, created_at, role, is_banned, is_disabled
+        SELECT id, username, salt, password_hash, created_at, role, is_banned, is_disabled, shuffle_salt
         FROM users
         WHERE username = ? COLLATE NOCASE
       `).get(trimmedUsername);
@@ -495,7 +511,7 @@ export async function handleApiRoute(req, res) {
         message: `Welcome back, ${user.username}!`,
         token: session.token,
         expiresAt: session.expiresAt,
-        user: publicUser(user),
+        user: await publicUserWithSalt(user),
         progress: formatProgressResponse(progress)
       });
       return true;
@@ -517,7 +533,7 @@ export async function handleApiRoute(req, res) {
       const sessionUser = await requireSession(req, res);
       if (!sessionUser) return true;
       const progress = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(sessionUser.user_id);
-      sendJson(res, 200, { success: true, user: publicUser(sessionUser), progress: formatProgressResponse(progress) });
+      sendJson(res, 200, { success: true, user: await publicUserWithSalt(sessionUser), progress: formatProgressResponse(progress) });
       return true;
     }
 
@@ -542,9 +558,21 @@ export async function handleApiRoute(req, res) {
       sendJson(res, 200, {
         success: true,
         message: req.method === 'PUT' ? 'Profile updated successfully.' : undefined,
-        user: publicUser(sessionUser),
+        user: await publicUserWithSalt(sessionUser),
         progress: formatProgressResponse(progress)
       });
+      return true;
+    }
+
+    // -------------------------------------------------------------
+    // PLAYER: Shuffle order (/api/player/shuffle): rotate this account's question-order salt
+    // -------------------------------------------------------------
+    if (pathname === '/api/player/shuffle' && req.method === 'POST') {
+      const sessionUser = await requireSession(req, res);
+      if (!sessionUser) return true;
+      const salt = newShuffleSalt();
+      await db.prepare('UPDATE users SET shuffle_salt = ? WHERE id = ?').run(salt, sessionUser.user_id);
+      sendJson(res, 200, { success: true, shuffle_salt: salt });
       return true;
     }
 

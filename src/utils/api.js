@@ -114,6 +114,11 @@ export async function apiFinalSyncAndLogout(token, progressSnapshot) {
   }
 }
 
+/** Rotate this account's question-order salt (the "Shuffle Order" button). */
+export function apiRotateShuffle() {
+  return apiRequest('/api/player/shuffle', 'POST', {});
+}
+
 export function apiGetMe() {
   return apiRequest('/api/auth/me', 'GET');
 }

@@ -372,7 +372,172 @@ struct Shape {
 // ...or define it in shape.cpp:  void Shape::draw() { /* ... */ }`,
     compilerMessage: `/usr/bin/ld: main.o: in function \`Shape::Shape()':\nmain.cpp:(.text._ZN5ShapeC2Ev+0xf): undefined reference to \`vtable for Shape'\ncollect2: error: ld returned 1 exit status`,
     preventionTip: 'Define or pure-virtualize every virtual function you declare, and make sure the .cpp file that defines them is part of the build. Mark overrides with `override` so mismatched signatures are caught at compile time.'
+  },
+  // ---- Parity additions (v2.1.0): three more entries for each of C++, Java and Python ----
+  {
+    id: 'err-cpp-object-slicing',
+    title: 'Object Slicing (passing a derived object by value)',
+    category: 'logical',
+    language: 'cpp',
+    severity: 'Silent Wrong Behavior',
+    meaning: 'A derived object is copied into a base-class parameter, so the derived part is cut off and virtual calls run the base version.',
+    whyItHappens: 'Passing by value copies only the Base subobject. The copy has no Derived members and its dynamic type is Base, so a virtual function resolves to Base::speak. The code compiles cleanly and prints the wrong text.',
+    brokenCode: `struct Animal { virtual std::string speak() const { return "..."; } virtual ~Animal() {} };
+struct Dog : Animal { std::string speak() const override { return "Woof"; } };
+
+void announce(Animal a) {              // by value: Dog is sliced to Animal
+    std::cout << a.speak() << "\\n";    // prints "..."
+}
+int main() { Dog d; announce(d); }`,
+    fixedCode: `void announce(const Animal &a) {       // by reference keeps the real Dog
+    std::cout << a.speak() << "\\n";    // prints "Woof"
+}
+int main() { Dog d; announce(d); }`,
+    compilerMessage: `No diagnostic. Output: ...   (expected: Woof)`,
+    preventionTip: 'Pass polymorphic types by reference, pointer or smart pointer, never by value. Giving the base class a deleted copy constructor turns slicing into a compile error.'
+  },
+  {
+    id: 'err-cpp-delete-mismatch',
+    title: 'new[] Released with delete (mismatched allocation)',
+    category: 'memory',
+    language: 'cpp',
+    severity: 'Undefined Behavior',
+    meaning: 'Memory allocated with `new[]` is released with plain `delete`, or the other way round.',
+    whyItHappens: '`new[]` records an element count so `delete[]` can run every destructor and free the whole block. Plain `delete` assumes one object: it runs one destructor and may pass the wrong pointer to the allocator, corrupting the heap. It often appears to work for int arrays, which is why it survives testing.',
+    brokenCode: `std::string *names = new std::string[3];
+names[0] = "Ada";
+delete names;        // wrong: must be delete[]`,
+    fixedCode: `std::vector<std::string> names(3);   // no manual delete at all
+names[0] = "Ada";
+// or, if raw arrays are unavoidable:  delete[] names;`,
+    compilerMessage: `AddressSanitizer: alloc-dealloc-mismatch (operator new [] vs operator delete) on 0x602000000010`,
+    preventionTip: 'Prefer std::vector, std::array or std::unique_ptr<T[]> so the matching release is automatic. Build debug runs with -fsanitize=address.'
+  },
+  {
+    id: 'err-cpp-narrowing',
+    title: 'Narrowing Conversion in Brace Initialization',
+    category: 'type',
+    language: 'cpp',
+    severity: 'Compile Error',
+    meaning: 'Brace initialization refuses a conversion that could lose information, such as double to int.',
+    whyItHappens: 'List-initialization `{}` forbids implicit narrowing conversions. `int hp{3.5};` would silently drop .5 with `=`, so the language makes it an error instead. The same rule rejects `char c{300};` and `int n{someLong};` when the value is not a constant that fits.',
+    brokenCode: `int hp{3.5};          // error: narrowing
+std::vector<int> v{1, 2, 3.0};   // error: 3.0 narrows to int`,
+    fixedCode: `int hp{static_cast<int>(3.5)};   // explicit: you chose to truncate
+std::vector<double> v{1, 2, 3.0};  // or store the values as double`,
+    compilerMessage: `error: narrowing conversion of '3.5000000000000000e+0' from 'double' to 'int' [-Wnarrowing]`,
+    preventionTip: 'Use braces for initialization on purpose: the compiler then catches lossy conversions. When truncation is intended, write the static_cast so a reader can see it.'
+  },
+  {
+    id: 'err-java-concurrent-modification',
+    title: 'ConcurrentModificationException (removing inside for-each)',
+    category: 'runtime',
+    language: 'java',
+    severity: 'Runtime Exception',
+    meaning: 'A collection is structurally changed while a for-each loop is iterating over it.',
+    whyItHappens: 'The for-each loop uses an Iterator that counts modifications. Calling `list.remove(...)` directly bumps the collection\'s counter, and the next `iterator.next()` notices the mismatch and throws. Removing the second-to-last element can skip the exception and silently miss items, which is worse.',
+    brokenCode: `List<String> items = new ArrayList<>(List.of("bad", "a", "c"));
+for (String s : items) {
+    if (s.equals("bad")) items.remove(s);   // throws on the next iteration
+}`,
+    fixedCode: `List<String> items = new ArrayList<>(List.of("bad", "a", "c"));
+items.removeIf(s -> s.equals("bad"));        // one safe pass
+// or use an explicit Iterator and call it.remove()`,
+    compilerMessage: `Exception in thread "main" java.util.ConcurrentModificationException\\n\\tat java.base/java.util.ArrayList$Itr.checkForComodification(ArrayList.java:1095)`,
+    preventionTip: 'Never call remove/add on the collection you are looping over. Use removeIf, Iterator.remove(), or collect the items to drop and remove them after the loop.'
+  },
+  {
+    id: 'err-java-integer-division',
+    title: 'Integer Division Before Widening (double avg = sum / n)',
+    category: 'type',
+    language: 'java',
+    severity: 'Silent Wrong Answer',
+    meaning: 'The result is stored in a double, but the division was already done on two ints, so the fraction is gone.',
+    whyItHappens: 'Java evaluates `sum / count` with int arithmetic, truncating toward zero, and only then widens the int to double. Assigning to a double does not change how the right-hand side is computed. 7 / 2 is 3, so `avg` becomes 3.0.',
+    brokenCode: `int sum = 7, count = 2;
+double avg = sum / count;       // 3.0, not 3.5
+System.out.println(avg);`,
+    fixedCode: `int sum = 7, count = 2;
+double avg = (double) sum / count;   // widen one operand BEFORE dividing
+System.out.println(avg);             // 3.5`,
+    compilerMessage: `No error. Output: 3.0   (expected: 3.5)`,
+    preventionTip: 'When a ratio matters, cast one operand to double first, or write a literal such as 2.0. Remember the target type only affects the final assignment.'
+  },
+  {
+    id: 'err-java-switch-fallthrough',
+    title: 'Missing break in a switch Statement (fall-through)',
+    category: 'logical',
+    language: 'java',
+    severity: 'Silent Logic Bug',
+    meaning: 'Execution continues into the next case label because the case does not end with break, return or yield.',
+    whyItHappens: 'In a classic `switch` statement the case labels are just jump targets. Once a matching label is reached, every following statement runs until a `break`. Level 1 below also executes the code for level 2 and the default.',
+    brokenCode: `switch (level) {
+    case 1:  rank = "Rookie";        // no break
+    case 2:  rank = "Hunter"; break;
+    default: rank = "Unknown";
+}
+// level == 1  ->  rank is "Hunter"`,
+    fixedCode: `rank = switch (level) {          // switch expression: no fall-through possible
+    case 1 -> "Rookie";
+    case 2 -> "Hunter";
+    default -> "Unknown";
+};`,
+    compilerMessage: `No error. level = 1 gives rank = "Hunter"   (expected: "Rookie")\\n(javac -Xlint:fallthrough warns: [fallthrough] possible fall-through into case)`,
+    preventionTip: 'Prefer the arrow form of switch, which never falls through. If you must use colon labels, compile with -Xlint:fallthrough and comment any intentional fall-through.'
+  },
+  {
+    id: 'err-python-late-binding',
+    title: 'Late-Binding Closures (lambdas created in a loop)',
+    category: 'logical',
+    language: 'python',
+    severity: 'Silent Wrong Answer',
+    meaning: 'Functions created in a loop all see the loop variable\'s final value, not the value it had when each was created.',
+    whyItHappens: 'A closure captures the variable, not its current value. The lookup of `i` happens when the lambda is called, which is after the loop has finished and left `i` at 2. Every lambda therefore returns 2.',
+    brokenCode: `funcs = [lambda: i for i in range(3)]
+print([f() for f in funcs])     # [2, 2, 2]`,
+    fixedCode: `funcs = [lambda i=i: i for i in range(3)]   # default argument freezes the value now
+print([f() for f in funcs])     # [0, 1, 2]`,
+    compilerMessage: `No error. Output: [2, 2, 2]   (expected: [0, 1, 2])`,
+    preventionTip: 'Bind the value at creation time with a default argument or functools.partial. Linters report this as B023 (flake8-bugbear).'
+  },
+  {
+    id: 'err-python-unbound-local',
+    title: 'UnboundLocalError (assigning to a global without declaring it)',
+    category: 'runtime',
+    language: 'python',
+    severity: 'Runtime Exception',
+    meaning: 'A function reads a variable that also appears on the left of an assignment, so Python treats it as local and finds it empty.',
+    whyItHappens: 'Python decides whether a name is local by scanning the whole function body. Because `score += 10` assigns to `score`, it is local for the entire function, and the read on the same line happens before any local value exists.',
+    brokenCode: `score = 0
+def add_points():
+    score += 10          # UnboundLocalError
+add_points()`,
+    fixedCode: `score = 0
+def add_points():
+    global score         # declare that we mean the module-level name
+    score += 10
+add_points()
+print(score)             # 10`,
+    compilerMessage: `Traceback (most recent call last):\\n  File "main.py", line 3, in add_points\\n    score += 10\\nUnboundLocalError: cannot access local variable 'score' where it is not associated with a value`,
+    preventionTip: 'Return new values instead of mutating globals. If shared state is needed, keep it in an object or pass it in, and use `global` or `nonlocal` only when you mean it.'
+  },
+  {
+    id: 'err-python-str-int-concat',
+    title: 'TypeError: Concatenating str and int',
+    category: 'type',
+    language: 'python',
+    severity: 'Runtime Exception',
+    meaning: 'The + operator was used between a string and a number, and Python will not convert one for you.',
+    whyItHappens: 'Python is dynamically typed but strongly typed: it never converts silently between unrelated types. `"Score: " + 10` has no defined meaning, so `str.__add__` returns NotImplemented and Python raises TypeError.',
+    brokenCode: `score = 10
+print("Score: " + score)     # TypeError`,
+    fixedCode: `score = 10
+print(f"Score: {score}")     # f-string converts for you
+print("Score: " + str(score))`,
+    compilerMessage: `Traceback (most recent call last):\\n  File "main.py", line 2, in <module>\\n    print("Score: " + score)\\nTypeError: can only concatenate str (not "int") to str`,
+    preventionTip: 'Build text with f-strings or str.format. Run a type checker such as mypy so these mismatches show up before the program runs.'
   }
+
 ];
 
 export function getAllErrors() {

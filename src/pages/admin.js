@@ -170,16 +170,16 @@ export function render() {
       .ad-page { max-width: 1100px; margin: 0 auto; padding: 1.75rem 1rem 4rem; box-sizing: border-box; color: var(--text-primary); }
       .ad-title { font-family: var(--font-display); font-size: 1.8rem; color: var(--text-heading); margin: 0 0 0.25rem; display: flex; align-items: center; gap: 0.6rem; }
       .ad-sub { color: var(--text-muted); font-size: 0.9rem; margin: 0 0 1.5rem; }
-      .ad-card { background: var(--bg-card); border: 1px solid rgba(255,255,255,0.06); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1.5rem; }
+      .ad-card { background: var(--bg-card); border: 1px solid rgb(var(--ink) / calc(0.06 * var(--ink-k))); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1.5rem; }
       .ad-card h2 { margin: 0 0 0.9rem; font-size: 1.05rem; color: var(--accent-primary); font-family: var(--font-display); }
       .ad-form { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; }
       .ad-form label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); flex: 1 1 180px; }
-      .ad-input { background: var(--bg-input); border: 1px solid rgba(255,255,255,0.12); color: var(--text-primary); padding: 0.55rem 0.8rem; border-radius: var(--radius-sm); font-family: var(--font-body); outline: none; box-sizing: border-box; width: 100%; }
+      .ad-input { background: var(--bg-input); border: 1px solid rgb(var(--ink) / calc(0.12 * var(--ink-k))); color: var(--text-primary); padding: 0.55rem 0.8rem; border-radius: var(--radius-sm); font-family: var(--font-body); outline: none; box-sizing: border-box; width: 100%; }
       .ad-input:focus { border-color: var(--accent-primary); }
-      .ad-primary { background: var(--accent-primary); color: #002113; border: none; border-radius: var(--radius-sm); padding: 0.6rem 1.2rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+      .ad-primary { background: var(--accent-primary); color: var(--on-accent); border: none; border-radius: var(--radius-sm); padding: 0.6rem 1.2rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
       .ad-primary:disabled { opacity: 0.6; cursor: wait; }
       .ad-feedback { flex-basis: 100%; min-height: 1.1rem; font-size: 0.85rem; }
-      .ad-feedback.ok { color: var(--accent-primary); } .ad-feedback.err { color: var(--accent-danger, #ffb4ab); }
+      .ad-feedback.ok { color: var(--accent-primary); } .ad-feedback.err { color: var(--accent-danger, var(--tx-ffb4ab)); }
       .ad-toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; margin-bottom: 0.9rem; }
       .ad-toolbar h2 { margin: 0; }
       .ad-search { max-width: 260px; }
@@ -187,34 +187,34 @@ export function render() {
       .ad-scroll { overflow-x: auto; }
       .ad-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
       .ad-table th { text-align: left; padding: 0.6rem 0.7rem; background: var(--bg-tertiary); color: var(--text-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
-      .ad-table td { padding: 0.65rem 0.7rem; border-top: 1px solid rgba(255,255,255,0.05); vertical-align: middle; }
-      .ad-table tr:hover td { background: rgba(255,255,255,0.02); }
+      .ad-table td { padding: 0.65rem 0.7rem; border-top: 1px solid rgb(var(--ink) / calc(0.05 * var(--ink-k))); vertical-align: middle; }
+      .ad-table tr:hover td { background: rgb(var(--ink) / calc(0.02 * var(--ink-k))); }
       .ad-name { font-weight: 700; color: var(--text-heading); overflow-wrap: anywhere; }
       .ad-num { font-variant-numeric: tabular-nums; }
       .ad-when { color: var(--text-muted); white-space: nowrap; font-size: 0.82rem; }
       .ad-empty { text-align: center; color: var(--text-muted); padding: 1.5rem !important; }
-      .ad-tag { font-size: 0.62rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: rgba(255,185,95,0.15); color: #ffb95f; border: 1px solid rgba(255,185,95,0.35); text-transform: uppercase; letter-spacing: 0.05em; margin-left: 0.3rem; }
+      .ad-tag { font-size: 0.62rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: rgba(var(--rgb-ffb95f), 0.15); color: var(--tx-ffb95f); border: 1px solid rgba(var(--rgb-ffb95f), 0.35); text-transform: uppercase; letter-spacing: 0.05em; margin-left: 0.3rem; }
       .ad-badge { display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 0.12rem 0.55rem; border-radius: 999px; border: 1px solid; }
-      .ad-badge.on, .ad-badge.login { color: var(--accent-primary); background: rgba(78,222,163,0.1); border-color: rgba(78,222,163,0.35); }
-      .ad-badge.off { color: #ffb4ab; background: rgba(255,180,171,0.1); border-color: rgba(255,180,171,0.35); }
-      .ad-badge.signup { color: #7bd0ff; background: rgba(123,208,255,0.1); border-color: rgba(123,208,255,0.35); }
+      .ad-badge.on, .ad-badge.login { color: var(--accent-primary); background: rgba(var(--rgb-4edea3), 0.1); border-color: rgba(var(--rgb-4edea3), 0.35); }
+      .ad-badge.off { color: var(--tx-ffb4ab); background: rgba(var(--rgb-ffb4ab), 0.1); border-color: rgba(var(--rgb-ffb4ab), 0.35); }
+      .ad-badge.signup { color: var(--tx-7bd0ff); background: rgba(var(--rgb-7bd0ff), 0.1); border-color: rgba(var(--rgb-7bd0ff), 0.35); }
       .ad-actions { white-space: nowrap; }
-      .ad-btn { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid rgba(255,255,255,0.12); border-radius: var(--radius-sm); padding: 0.3rem 0.7rem; font-size: 0.78rem; font-weight: 600; cursor: pointer; margin-right: 0.4rem; }
+      .ad-btn { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid rgb(var(--ink) / calc(0.12 * var(--ink-k))); border-radius: var(--radius-sm); padding: 0.3rem 0.7rem; font-size: 0.78rem; font-weight: 600; cursor: pointer; margin-right: 0.4rem; }
       .ad-btn:hover:not(:disabled) { border-color: var(--accent-primary); }
-      .ad-btn.danger { color: #ffb4ab; } .ad-btn.danger:hover:not(:disabled) { border-color: #ffb4ab; background: rgba(255,180,171,0.1); }
+      .ad-btn.danger { color: var(--tx-ffb4ab); } .ad-btn.danger:hover:not(:disabled) { border-color: var(--bd-ffb4ab); background: rgba(var(--rgb-ffb4ab), 0.1); }
       .ad-btn:disabled { opacity: 0.4; cursor: not-allowed; }
       .ad-logbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1rem; margin-bottom: 0.9rem; }
       .ad-logbar h2 { margin: 0; }
       .ad-filter { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 0.5rem 0.6rem; margin-left: auto; }
       .ad-filter label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.68rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
       .ad-date { padding: 0.3rem 0.5rem; font-size: 0.8rem; width: 9.2rem; color-scheme: dark; }
-      .ad-pill { background: transparent; color: var(--text-secondary); border: 1px solid rgba(255,255,255,0.14); border-radius: 999px; padding: 0.28rem 0.75rem; font-size: 0.76rem; font-weight: 600; cursor: pointer; }
+      .ad-pill { background: transparent; color: var(--text-secondary); border: 1px solid rgb(var(--ink) / calc(0.14 * var(--ink-k))); border-radius: 999px; padding: 0.28rem 0.75rem; font-size: 0.76rem; font-weight: 600; cursor: pointer; }
       .ad-pill:hover { border-color: var(--accent-primary); color: var(--text-primary); }
-      .ad-pill.active { background: rgba(34,197,94,0.14); border-color: #22c55e; color: #22c55e; }
+      .ad-pill.active { background: rgba(var(--rgb-22c55e), 0.14); border-color: var(--bd-22c55e); color: var(--tx-22c55e); }
       .ad-log-count { font-size: 0.74rem; color: var(--text-muted); align-self: center; white-space: nowrap; }
       .ad-logscroll { max-height: 440px; overflow: auto; }
       .ad-logscroll thead th { position: sticky; top: 0; z-index: 1; }
-      .ad-error { display: none; color: var(--accent-danger, #ffb4ab); margin-bottom: 1rem; font-size: 0.9rem; }
+      .ad-error { display: none; color: var(--accent-danger, var(--tx-ffb4ab)); margin-bottom: 1rem; font-size: 0.9rem; }
     </style>
 
     <div class="ad-page">

@@ -7,6 +7,8 @@ import { getPlayer, completeBoss, hasCompletedBoss, hasViewedBossSolution, viewB
 import { bugFixStates, verifySubmission } from '../game/verifier.js';
 import { escapeHtml, showToast } from '../utils/helpers.js';
 import { highlightCode } from '../utils/syntax.js';
+import { getTrack, setTrack } from '../utils/track.js';
+import { orderItems, shuffleButtonHtml } from '../game/order.js';
 
 let currentBossId = 'boss-c-inventory';
 let languageFilter = 'all';
@@ -19,7 +21,7 @@ function langInfo(id) {
 }
 
 function visibleBosses() {
-  return getBossesByLanguage(languageFilter);
+  return orderItems(getBossesByLanguage(languageFilter), 'boss');
 }
 
 function selectedBossObject() {
@@ -60,6 +62,7 @@ function renderSolutionPanel(boss, unlockedByWin) {
 }
 
 export function render(params) {
+  languageFilter = getTrack();
   const bosses = visibleBosses();
   const selectedBoss = selectedBossObject();
   currentBossId = selectedBoss.id;
@@ -83,31 +86,31 @@ export function render(params) {
 
     .boss-filters { display: flex; gap: 0.5rem; margin-bottom: 0.9rem; flex-wrap: wrap; }
     .boss-filter { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 999px; padding: 0.35rem 0.9rem; font-size: 0.8rem; font-family: var(--font-code); color: var(--text-secondary); cursor: pointer; transition: all 0.15s ease; }
-    .boss-filter:hover { background: var(--bg-tertiary); color: #fff; }
-    .boss-filter.active { background: var(--bg-tertiary); border-color: #58a6ff; color: #fff; font-weight: 600; }
+    .boss-filter:hover { background: var(--bg-tertiary); color: var(--tx-ffffff); }
+    .boss-filter.active { background: var(--bg-tertiary); border-color: var(--bd-58a6ff); color: var(--tx-ffffff); font-weight: 600; }
 
     .boss-selector { display: flex; gap: 0.65rem; margin-bottom: 1.25rem; overflow-x: auto; padding-bottom: 0.4rem; }
     .boss-tab { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.5rem 0.9rem; display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.85rem; color: var(--text-secondary); transition: all 0.15s ease; white-space: nowrap; }
-    .boss-tab:hover { background: var(--bg-tertiary); color: #fff; }
-    .boss-tab.active { background: var(--bg-tertiary); border-color: #f85149; color: #fff; font-weight: 600; }
-    .lang-badge { font-family: var(--font-code); font-size: 0.68rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 4px; border: 1px solid var(--border-color); background: #0d1117; color: #8b949e; letter-spacing: 0.02em; }
-    .lang-badge.lang-c { color: #79c0ff; border-color: rgba(121, 192, 255, 0.35); }
-    .lang-badge.lang-cpp { color: #d2a8ff; border-color: rgba(210, 168, 255, 0.35); }
-    .lang-badge.lang-java { color: #ffa657; border-color: rgba(255, 166, 87, 0.35); }
-    .lang-badge.lang-python { color: #7ee787; border-color: rgba(126, 231, 135, 0.35); }
+    .boss-tab:hover { background: var(--bg-tertiary); color: var(--tx-ffffff); }
+    .boss-tab.active { background: var(--bg-tertiary); border-color: var(--bd-f85149); color: var(--tx-ffffff); font-weight: 600; }
+    .lang-badge { font-family: var(--font-code); font-size: 0.68rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 4px; border: 1px solid var(--border-color); background: var(--bg-0d1117); color: var(--tx-8b949e); letter-spacing: 0.02em; }
+    .lang-badge.lang-c { color: var(--tx-79c0ff); border-color: rgba(var(--rgb-79c0ff), 0.35); }
+    .lang-badge.lang-cpp { color: var(--tx-d2a8ff); border-color: rgba(var(--rgb-d2a8ff), 0.35); }
+    .lang-badge.lang-java { color: var(--tx-ffa657); border-color: rgba(var(--rgb-ffa657), 0.35); }
+    .lang-badge.lang-python { color: var(--tx-7ee787); border-color: rgba(var(--rgb-7ee787), 0.35); }
 
-    .boss-arena-card { background: #161b22; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; flex-wrap: wrap; border-left: 4px solid #f85149; }
+    .boss-arena-card { background: var(--bg-161b22); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; flex-wrap: wrap; border-left: 4px solid var(--bd-f85149); }
     .boss-identity { display: flex; align-items: center; gap: 1rem; }
-    .boss-icon-wrap { width: 52px; height: 52px; border-radius: 8px; background: rgba(248, 81, 73, 0.1); border: 1px solid rgba(248, 81, 73, 0.3); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; }
-    .boss-title-wrap h2 { margin: 0; font-size: 1.25rem; font-weight: 700; color: #f0f6fc; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+    .boss-icon-wrap { width: 52px; height: 52px; border-radius: 8px; background: rgba(var(--rgb-f85149), 0.1); border: 1px solid rgba(var(--rgb-f85149), 0.3); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; }
+    .boss-title-wrap h2 { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--tx-f0f6fc); display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
     .boss-title-wrap span.sub { font-size: 0.82rem; color: var(--text-secondary); }
     .boss-health-gauge { min-width: 280px; }
     .hp-label-row { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.78rem; font-family: var(--font-code); margin-bottom: 0.35rem; color: var(--text-secondary); }
-    .hp-bar-bg { height: 10px; background: #0d1117; border: 1px solid var(--border-color); border-radius: 5px; overflow: hidden; }
-    .hp-bar-fill { height: 100%; background: #f85149; transition: width 0.3s ease; }
-    .hp-bar-fill.defeated { background: #3fb950; }
-    .corrupt-line { margin-top: 0.4rem; font-size: 0.78rem; font-family: var(--font-code); color: #f85149; }
-    .corrupt-line.clear { color: #3fb950; }
+    .hp-bar-bg { height: 10px; background: var(--bg-0d1117); border: 1px solid var(--border-color); border-radius: 5px; overflow: hidden; }
+    .hp-bar-fill { height: 100%; background: var(--bg-f85149); transition: width 0.3s ease; }
+    .hp-bar-fill.defeated { background: var(--bg-3fb950); }
+    .corrupt-line { margin-top: 0.4rem; font-size: 0.78rem; font-family: var(--font-code); color: var(--tx-f85149); }
+    .corrupt-line.clear { color: var(--tx-3fb950); }
 
     .boss-workspace { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 1.25rem; align-items: start; }
     @media (max-width: 920px) { .boss-workspace { grid-template-columns: minmax(0, 1fr); } }
@@ -117,43 +120,43 @@ export function render(params) {
     .briefing-text { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.55; margin: 0; }
     .boss-section-title { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin: 0.25rem 0 0 0; }
     .boss-tests { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
-    .boss-test { min-width: 0; overflow-wrap: anywhere; display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.5rem 0.6rem; border-radius: var(--radius-sm); background: #0d1117; border: 1px solid var(--border-color); font-size: 0.76rem; font-family: var(--font-code); line-height: 1.45; color: #e6edf3; }
-    .boss-test.fail .boss-test-mark { color: #f85149; }
-    .boss-test.pass { opacity: 0.7; border-color: rgba(63, 185, 80, 0.35); }
-    .boss-test.pass .boss-test-mark { color: #3fb950; }
-    .boss-test-id { color: #8b949e; margin-right: 0.35rem; }
-    .boss-bounty { font-size: 0.8rem; color: var(--text-secondary); background: #0d1117; padding: 0.6rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); }
-    .boss-bounty.forfeited { color: #f0883e; border-color: rgba(240, 136, 62, 0.4); }
+    .boss-test { min-width: 0; overflow-wrap: anywhere; display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.5rem 0.6rem; border-radius: var(--radius-sm); background: var(--bg-0d1117); border: 1px solid var(--border-color); font-size: 0.76rem; font-family: var(--font-code); line-height: 1.45; color: var(--tx-e6edf3); }
+    .boss-test.fail .boss-test-mark { color: var(--tx-f85149); }
+    .boss-test.pass { opacity: 0.7; border-color: rgba(var(--rgb-3fb950), 0.35); }
+    .boss-test.pass .boss-test-mark { color: var(--tx-3fb950); }
+    .boss-test-id { color: var(--tx-8b949e); margin-right: 0.35rem; }
+    .boss-bounty { font-size: 0.8rem; color: var(--text-secondary); background: var(--bg-0d1117); padding: 0.6rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); }
+    .boss-bounty.forfeited { color: var(--tx-f0883e); border-color: rgba(var(--rgb-f0883e), 0.4); }
 
-    .compiler-card { background: #0c1017; border: 1px solid var(--border-color); border-radius: var(--radius-lg); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
-    .compiler-toolbar { padding: 0.5rem 1rem; background: #181c24; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; font-family: var(--font-code); font-size: 0.8rem; color: var(--text-primary); gap: 1rem; }
-    .boss-editor-container { position: relative; width: 100%; height: 520px; background: #0c1017; overflow: hidden; }
-    .boss-highlight-layer { position: absolute; inset: 0; margin: 0; padding: 1rem; font-family: var(--font-code), 'JetBrains Mono', monospace; font-size: 0.85rem; line-height: 1.5; white-space: pre; overflow: hidden; pointer-events: none; background: transparent; box-sizing: border-box; z-index: 1; color: #dfe2ee; tab-size: 4; }
+    .compiler-card { background: var(--bg-0c1017); border: 1px solid var(--border-color); border-radius: var(--radius-lg); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+    .compiler-toolbar { padding: 0.5rem 1rem; background: var(--bg-181c24); border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; font-family: var(--font-code); font-size: 0.8rem; color: var(--text-primary); gap: 1rem; }
+    .boss-editor-container { position: relative; width: 100%; height: 520px; background: var(--bg-0c1017); overflow: hidden; }
+    .boss-highlight-layer { position: absolute; inset: 0; margin: 0; padding: 1rem; font-family: var(--font-code), 'JetBrains Mono', monospace; font-size: 0.85rem; line-height: 1.5; white-space: pre; overflow: hidden; pointer-events: none; background: transparent; box-sizing: border-box; z-index: 1; color: var(--tx-dfe2ee); tab-size: 4; }
     .boss-highlight-layer code { font-family: inherit; font-size: inherit; line-height: inherit; white-space: pre; }
-    .code-editor-area { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: none; color: transparent; caret-color: #4edea3; font-family: var(--font-code), 'JetBrains Mono', monospace; font-size: 0.85rem; padding: 1rem; line-height: 1.5; resize: none; outline: none; white-space: pre; overflow: auto; box-sizing: border-box; z-index: 2; tab-size: 4; }
-    .code-editor-area::selection { background: rgba(78, 222, 163, 0.35); color: transparent; }
+    .code-editor-area { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: none; color: transparent; caret-color: var(--bd-4edea3); font-family: var(--font-code), 'JetBrains Mono', monospace; font-size: 0.85rem; padding: 1rem; line-height: 1.5; resize: none; outline: none; white-space: pre; overflow: auto; box-sizing: border-box; z-index: 2; tab-size: 4; }
+    .code-editor-area::selection { background: rgba(var(--rgb-4edea3), 0.35); color: transparent; }
 
-    .compiler-actions { padding: 0.65rem 1rem; background: #181c24; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .compiler-actions { padding: 0.65rem 1rem; background: var(--bg-181c24); border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
     .compiler-actions .left { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-    .btn-run-sim, .btn-solution { padding: 0.45rem 1rem; background: #262a33; border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; }
-    .btn-run-sim:hover { background: #31353e; border-color: var(--text-secondary); }
-    .btn-solution { color: #f0883e; border-color: rgba(240, 136, 62, 0.45); background: rgba(240, 136, 62, 0.08); }
-    .btn-solution:hover { background: rgba(240, 136, 62, 0.16); }
+    .btn-run-sim, .btn-solution { padding: 0.45rem 1rem; background: var(--bg-262a33); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; }
+    .btn-run-sim:hover { background: var(--bg-31353e); border-color: var(--text-secondary); }
+    .btn-solution { color: var(--tx-f0883e); border-color: rgba(var(--rgb-f0883e), 0.45); background: rgba(var(--rgb-f0883e), 0.08); }
+    .btn-solution:hover { background: rgba(var(--rgb-f0883e), 0.16); }
     .btn-solution[disabled] { opacity: 0.55; cursor: default; }
-    .btn-submit-boss { padding: 0.45rem 1.25rem; background: var(--primary-container, #10b981); border: 1px solid rgba(78, 222, 163, 0.4); border-radius: var(--radius-sm); color: #002113; font-size: 0.85rem; font-weight: 700; cursor: pointer; box-shadow: 0 0 14px -3px rgba(78, 222, 163, 0.4); transition: all 0.15s ease; }
-    .btn-submit-boss:hover { background: #6ffbbe; }
-    .terminal-output-box { background: #06090e; border-top: 1px solid var(--border-color); padding: 0.75rem 1rem; font-family: var(--font-code); font-size: 0.8rem; color: var(--on-surface-variant, #bbcabf); min-height: 100px; max-height: 220px; overflow-y: auto; white-space: pre-wrap; }
+    .btn-submit-boss { padding: 0.45rem 1.25rem; background: var(--primary-container, var(--bg-10b981)); border: 1px solid rgba(var(--rgb-4edea3), 0.4); border-radius: var(--radius-sm); color: var(--on-accent); font-size: 0.85rem; font-weight: 700; cursor: pointer; box-shadow: 0 0 14px -3px rgba(var(--rgb-4edea3), 0.4); transition: all 0.15s ease; }
+    .btn-submit-boss:hover { background: var(--bg-6ffbbe); }
+    .terminal-output-box { background: var(--bg-06090e); border-top: 1px solid var(--border-color); padding: 0.75rem 1rem; font-family: var(--font-code); font-size: 0.8rem; color: var(--on-surface-variant, var(--tx-bbcabf)); min-height: 100px; max-height: 220px; overflow-y: auto; white-space: pre-wrap; }
 
-    .boss-solution-panel { margin-top: 1.25rem; background: var(--bg-card); border: 1px solid rgba(240, 136, 62, 0.4); border-radius: var(--radius-md); overflow: hidden; }
-    .boss-solution-head { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 0.7rem 1rem; background: #181c24; border-bottom: 1px solid var(--border-color); font-size: 0.85rem; }
+    .boss-solution-panel { margin-top: 1.25rem; background: var(--bg-card); border: 1px solid rgba(var(--rgb-f0883e), 0.4); border-radius: var(--radius-md); overflow: hidden; }
+    .boss-solution-head { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 0.7rem 1rem; background: var(--bg-181c24); border-bottom: 1px solid var(--border-color); font-size: 0.85rem; }
     .boss-solution-head span { color: var(--text-secondary); font-size: 0.78rem; }
-    .boss-solution-code { margin: 0; padding: 1rem; font-family: var(--font-code), monospace; font-size: 0.82rem; line-height: 1.5; background: #0c1017; color: #dfe2ee; overflow: auto; max-height: 460px; white-space: pre; tab-size: 4; }
+    .boss-solution-code { margin: 0; padding: 1rem; font-family: var(--font-code), monospace; font-size: 0.82rem; line-height: 1.5; background: var(--bg-0c1017); color: var(--tx-dfe2ee); overflow: auto; max-height: 460px; white-space: pre; tab-size: 4; }
     .boss-solution-bugs { margin: 0; padding: 1rem 1.25rem 1.1rem 2.2rem; font-size: 0.82rem; line-height: 1.55; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.5rem; }
     .boss-solution-bugs strong { color: var(--text-heading); }
 
-    .boss-modal-overlay { position: fixed; inset: 0; background: rgba(1, 4, 9, 0.78); z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 1rem; }
-    .boss-modal { background: #161b22; border: 1px solid rgba(240, 136, 62, 0.5); border-radius: var(--radius-md); max-width: 460px; width: 100%; padding: 1.4rem 1.5rem; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); }
-    .boss-modal h3 { margin: 0 0 0.6rem 0; font-size: 1.05rem; color: #f0f6fc; }
+    .boss-modal-overlay { position: fixed; inset: 0; background: rgba(var(--rgb-010409), 0.78); z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+    .boss-modal { background: var(--bg-161b22); border: 1px solid rgba(var(--rgb-f0883e), 0.5); border-radius: var(--radius-md); max-width: 460px; width: 100%; padding: 1.4rem 1.5rem; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); }
+    .boss-modal h3 { margin: 0 0 0.6rem 0; font-size: 1.05rem; color: var(--tx-f0f6fc); }
     .boss-modal p { margin: 0 0 1.2rem 0; font-size: 0.9rem; line-height: 1.55; color: var(--text-secondary); }
     .boss-modal-actions { display: flex; justify-content: flex-end; gap: 0.6rem; }
   </style>
@@ -172,6 +175,7 @@ export function render(params) {
         const count = l.id === 'all' ? all.length : all.filter(b => b.language === l.id).length;
         return `<button class="boss-filter ${languageFilter === l.id ? 'active' : ''}" data-lang="${l.id}">${escapeHtml(l.label)} · ${count}</button>`;
       }).join('')}
+      ${shuffleButtonHtml()}
     </div>
 
     <div class="boss-selector">
@@ -183,7 +187,7 @@ export function render(params) {
             <span>${b.icon}</span>
             <span>${escapeHtml(b.name)}</span>
             <span class="lang-badge lang-${b.language}">${escapeHtml(info.badge)}</span>
-            ${done ? '<span style="color:#3fb950">✓</span>' : ''}
+            ${done ? '<span style="color:var(--tx-3fb950)">✓</span>' : ''}
           </button>`;
       }).join('')}
     </div>
@@ -286,6 +290,7 @@ export function init(params) {
   document.querySelectorAll('.boss-filter').forEach(btn => {
     btn.addEventListener('click', (e) => {
       languageFilter = e.currentTarget.getAttribute('data-lang');
+      setTrack(languageFilter);
       const list = visibleBosses();
       if (!list.some(b => b.id === currentBossId)) currentBossId = list[0].id;
       rerender();
@@ -359,13 +364,13 @@ export function init(params) {
       const verdict = verifySubmission(boss, code);
       const structure = verdict.checks[0];
       if (!structure.passed) {
-        terminal.style.color = '#ffb4ab';
+        terminal.style.color = 'var(--accent-danger)';
         terminal.innerText = `build failed: ${structure.detail}\nFix the syntax before the tests can run.`;
         return;
       }
       const states = verdict.passed ? boss.bugs.map(() => true) : bugFixStates(variants, code);
       const remaining = paintProgress(states);
-      terminal.style.color = remaining === 0 ? '#4edea3' : '#ffb4ab';
+      terminal.style.color = remaining === 0 ? 'var(--accent-primary)' : 'var(--accent-danger)';
       terminal.innerText = report(states, `$ build ${BOSS_FILE_NAMES[boss.language] || 'main'} && run test-suite\nbuild ok`);
     });
   }
@@ -384,7 +389,7 @@ export function init(params) {
         } else if (result.firstTime) {
           showToast(`BOSS DEFEATED! +${result.xpReward} XP, +${result.coinReward} Coins!`, 'success');
         }
-        terminal.style.color = '#4edea3';
+        terminal.style.color = 'var(--accent-primary)';
         terminal.innerText = result.forfeited
           ? `[VICTORY REPORT]\n✓ All ${boss.stageCount} bugs resolved.\n✓ Boss integrity reached 0.\n✗ Bounty forfeited (solution viewed): +0 XP, +0 Coins.`
           : (alreadyDefeated
@@ -397,7 +402,7 @@ export function init(params) {
           bounty.innerHTML = `<strong>Victory Bounty:</strong> +${boss.xpReward} XP, +${boss.coinReward} Coins`;
         }
         const tab = document.querySelector(`.boss-tab[data-id="${boss.id}"]`);
-        if (tab && !tab.textContent.includes('✓')) tab.insertAdjacentHTML('beforeend', '<span style="color:#3fb950">✓</span>');
+        if (tab && !tab.textContent.includes('✓')) tab.insertAdjacentHTML('beforeend', '<span style="color:var(--tx-3fb950)">✓</span>');
         const pill = document.getElementById('boss-progress-pill');
         if (pill) {
           const total = getAllBossBattles().length;
@@ -410,14 +415,14 @@ export function init(params) {
       const structure = verdict.checks[0];
       if (!structure.passed) {
         showToast('Build failed: fix the syntax errors first.', 'error');
-        terminal.style.color = '#ffb4ab';
+        terminal.style.color = 'var(--accent-danger)';
         terminal.innerText = `build failed: ${structure.detail}`;
         return;
       }
       const states = bugFixStates(variants, code);
       const remaining = paintProgress(states);
       showToast(`The boss still stands: ${Math.max(remaining, 1)} subsystem${remaining === 1 ? '' : 's'} corrupted.`, 'error');
-      terminal.style.color = '#ffb4ab';
+      terminal.style.color = 'var(--accent-danger)';
       terminal.innerText = report(states, `Submission rejected: ${verdict.summary}`);
     });
   }

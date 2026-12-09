@@ -2,6 +2,8 @@
 import { getAllLessons, getLessonById, LESSON_XP, LESSON_CHECK_BONUS } from '../data/lessons.js';
 import { getPlayer, completeLesson, hasCompletedLesson } from '../game/player.js';
 import { escapeHtml, showToast } from '../utils/helpers.js';
+import { LESSON_LANGUAGES } from '../data/lesson-examples.js';
+import { getTrack, setTrack } from '../utils/track.js';
 
 let activeCategory = 'all';
 let activeLessonId = null;
@@ -169,6 +171,26 @@ export function render(params) {
   `;
 }
 
+function lessonExampleHtml(lesson) {
+  const ex = lesson.languageExamples;
+  if (!ex) {
+    return `<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-code-sm">
+      <div class="text-xs text-outline mb-1 font-semibold">Practical Example:</div>
+      <pre class="m-0 text-primary overflow-x-auto text-xs leading-relaxed">${escapeHtml(lesson.exampleCode || '')}</pre></div>`;
+  }
+  const track = getTrack();
+  const active = track === 'all' ? 'c' : track;
+  const tabs = LESSON_LANGUAGES.map(l => `<button type="button" role="tab" aria-selected="${l.id === active}" data-lesson-lang="${l.id}"
+      class="px-2.5 py-1 rounded text-xs font-semibold cursor-pointer border ${l.id === active ? 'bg-primary text-on-primary border-primary' : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-on-surface'}">${l.label}</button>`).join('');
+  return `<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-code-sm">
+      <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+        <div class="text-xs text-outline font-semibold">Practical Example</div>
+        <div class="flex gap-1.5" role="tablist" aria-label="Example language">${tabs}</div>
+      </div>
+      <pre class="m-0 text-primary overflow-x-auto text-xs leading-relaxed" id="lesson-example-code">${escapeHtml(ex[active] || lesson.exampleCode || '')}</pre>
+    </div>`;
+}
+
 function renderLessonModal(lesson, number) {
   const done = hasCompletedLesson(lesson.id);
   const check = lesson.check;
@@ -193,10 +215,7 @@ function renderLessonModal(lesson, number) {
             </div>
 
             <!-- Code Sample -->
-            <div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-code-sm">
-              <div class="text-xs text-outline mb-1 font-semibold">Practical Example:</div>
-              <pre class="m-0 text-primary overflow-x-auto text-xs leading-relaxed">${escapeHtml(lesson.exampleCode || '')}</pre>
-            </div>
+            ${lessonExampleHtml(lesson)}
 
             <!-- Common Trap -->
             <div class="bg-surface-container p-3.5 rounded-lg border border-secondary/30">
@@ -273,6 +292,14 @@ export function init(params) {
   document.querySelectorAll('.btn-open-lesson').forEach(btn => {
     btn.addEventListener('click', (e) => {
       activeLessonId = e.currentTarget.getAttribute('data-lesson-id');
+      refresh();
+    });
+  });
+
+  // Example language tabs: switch the snippet and remember the choice as the learner's language track
+  document.querySelectorAll('[data-lesson-lang]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      setTrack(e.currentTarget.getAttribute('data-lesson-lang'));
       refresh();
     });
   });

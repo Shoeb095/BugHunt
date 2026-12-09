@@ -43,7 +43,7 @@ function highlightLine(line, lang, isPython) {
     const codePart = line.substring(0, commentIdx);
     const commentPart = line.substring(commentIdx);
     return highlightTokens(codePart, lang, isPython) + 
-      `<span style="color: #64748b; font-style: italic;">${escapeHtml(commentPart)}</span>`;
+      `<span style="color: var(--syn-64748b); font-style: italic;">${escapeHtml(commentPart)}</span>`;
   }
 
   // Preprocessor directives in C/C++ (#include <...>, #define, etc.)
@@ -53,9 +53,9 @@ function highlightLine(line, lang, isPython) {
       const [, indent, directive, space, rest] = match;
       let highlightedRest = escapeHtml(rest);
       if (directive === '#include') {
-        highlightedRest = highlightedRest.replace(/(&lt;[^&]+&gt;|"[^"]+")/g, '<span style="color: #06b6d4;">$1</span>');
+        highlightedRest = highlightedRest.replace(/(&lt;[^&]+&gt;|"[^"]+")/g, '<span style="color: var(--syn-06b6d4);">$1</span>');
       }
-      return `${indent}<span style="color: #f43f5e; font-weight: 600;">${directive}</span>${space}${highlightedRest}`;
+      return `${indent}<span style="color: var(--syn-f43f5e); font-weight: 600;">${directive}</span>${space}${highlightedRest}`;
     }
   }
 
@@ -99,49 +99,49 @@ function highlightTokens(text, lang, isPython) {
     const safe = escapeHtml(token);
     // Strings
     if (token[0] === '"' || token[0] === "'") {
-      return `<span style="color: #10b981;">${safe}</span>`;
+      return `<span style="color: var(--syn-10b981);">${safe}</span>`;
     }
 
     // Numbers
     if (/^\d+(?:\.\d+)?$/.test(token)) {
-      return `<span style="color: #fb923c;">${safe}</span>`;
+      return `<span style="color: var(--syn-fb923c);">${safe}</span>`;
     }
 
     // Keywords
     if (keywords.has(token)) {
-      return `<span style="color: #f43f5e; font-weight: 600;">${safe}</span>`;
+      return `<span style="color: var(--syn-f43f5e); font-weight: 600;">${safe}</span>`;
     }
 
     // Types
     if (types.has(token)) {
-      return `<span style="color: #38bdf8;">${safe}</span>`;
+      return `<span style="color: var(--syn-38bdf8);">${safe}</span>`;
     }
 
     // Constants
     if (constants.has(token)) {
-      return `<span style="color: #fb923c; font-weight: 500;">${safe}</span>`;
+      return `<span style="color: var(--syn-fb923c); font-weight: 500;">${safe}</span>`;
     }
 
     // Namespaces & Standard IO
     if (stdTokens.has(token)) {
-      return `<span style="color: #06b6d4;">${safe}</span>`;
+      return `<span style="color: var(--syn-06b6d4);">${safe}</span>`;
     }
 
     // Operators
     if (operators.has(token)) {
-      return `<span style="color: #c084fc;">${safe}</span>`;
+      return `<span style="color: var(--syn-c084fc);">${safe}</span>`;
     }
 
     // Functions
     if (commonFunctions.has(token)) {
-      return `<span style="color: #facc15; font-weight: 500;">${safe}</span>`;
+      return `<span style="color: var(--syn-facc15); font-weight: 500;">${safe}</span>`;
     }
 
     // Punctuation
     if (/^[{}()\[\];,:]$/.test(token)) {
-      return `<span style="color: #dfe2ee;">${safe}</span>`;
+      return `<span style="color: var(--syn-dfe2ee);">${safe}</span>`;
     }
 
-    return `<span style="color: #dfe2ee;">${safe}</span>`;
+    return `<span style="color: var(--syn-dfe2ee);">${safe}</span>`;
   });
 }

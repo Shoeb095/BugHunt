@@ -4,6 +4,8 @@
 import { getAllCodeIqItems, validateCodeIqItem, CODEIQ_BLANK } from '../data/codeiq-data.js';
 import { getPlayer, completeCodeIq } from '../game/player.js';
 import { escapeHtml, showToast } from '../utils/helpers.js';
+import { getTrack, setTrack, TRACKS } from '../utils/track.js';
+import { orderItems, shuffleButtonHtml } from '../game/order.js';
 
 let activeCategory = 'all';
 let currentItemIndex = 0;
@@ -46,7 +48,9 @@ function usableItems() {
 }
 
 function itemsForCategory(cat) {
-  return usableItems().filter(item => cat === 'all' || item.type === cat);
+  const track = getTrack();
+  const list = usableItems().filter(item => (cat === 'all' || item.type === cat) && (track === 'all' || item.language === track));
+  return orderItems(list, 'codeiq:' + cat);
 }
 
 function currentQuestion() {
@@ -115,8 +119,8 @@ function plainCode(code) {
 function templateCode(item) {
   const chosen = selectedOptionIndex !== null ? item.options[selectedOptionIndex] : null;
   const blank = chosen !== null
-    ? `<span style="color:var(--primary,#4edea3);border-bottom:2px solid var(--primary,#4edea3);padding:0 2px;font-weight:700;">${escapeHtml(chosen)}</span>`
-    : `<span style="background:rgba(78,222,163,0.15);border:1px dashed var(--primary,#4edea3);color:var(--primary,#4edea3);border-radius:4px;padding:0 6px;">?</span>`;
+    ? `<span style="color:var(--primary,var(--tx-4edea3));border-bottom:2px solid var(--primary,var(--bd-4edea3));padding:0 2px;font-weight:700;">${escapeHtml(chosen)}</span>`
+    : `<span style="background:rgba(var(--rgb-4edea3), 0.15);border:1px dashed var(--primary,var(--bd-4edea3));color:var(--primary,var(--tx-4edea3));border-radius:4px;padding:0 6px;">?</span>`;
   const html = item.codeTemplate.split(CODEIQ_BLANK).map(escapeHtml).join(blank);
   const lineCount = item.codeTemplate.split('\n').length;
   return `
@@ -136,9 +140,9 @@ function clickableLines(item) {
         const isSelected = selectedLine === l.line;
         let style = 'display:flex;gap:12px;width:100%;text-align:left;padding:4px 10px;border-radius:6px;border:1px solid transparent;background:transparent;color:inherit;font-family:inherit;';
         style += locked ? 'cursor:default;' : 'cursor:pointer;';
-        if (isSelected && !locked) style += 'border-color:var(--primary,#4edea3);background:rgba(78,222,163,0.10);';
-        if (locked && l.line === item.incorrectLineNumber) style += 'border-color:#4edea3;background:rgba(78,222,163,0.15);';
-        if (locked && isSelected && l.line !== item.incorrectLineNumber) style += 'border-color:#ffb4ab;background:rgba(255,180,171,0.12);';
+        if (isSelected && !locked) style += 'border-color:var(--primary);background:rgba(var(--primary-rgb),0.10);';
+        if (locked && l.line === item.incorrectLineNumber) style += 'border-color:var(--primary);background:rgba(var(--primary-rgb),0.15);';
+        if (locked && isSelected && l.line !== item.incorrectLineNumber) style += 'border-color:var(--error);background:rgba(var(--danger-rgb),0.12);';
         return `
           <button type="button" class="codeiq-line font-mono" data-line="${l.line}" style="${style}" ${locked ? 'disabled' : ''}>
             <span class="select-none text-outline" style="min-width:24px;text-align:right;">${l.line}</span>
@@ -158,12 +162,12 @@ function sortableBlocks(item) {
         const block = byId[id];
         const rightPlace = locked && item.correctOrder[i] === id;
         const wrongPlace = locked && item.correctOrder[i] !== id;
-        let border = 'var(--outline-variant,#3c4a42)';
-        if (rightPlace) border = '#4edea3';
-        if (wrongPlace) border = '#ffb4ab';
+        let border = 'rgb(var(--c-outline-variant))';
+        if (rightPlace) border = 'var(--accent-primary)';
+        if (wrongPlace) border = 'var(--accent-danger)';
         const btn = (dir, label, disabled) =>
           `<button type="button" class="order-move" data-id="${id}" data-dir="${dir}" aria-label="Move ${dir}" ${disabled ? 'disabled' : ''}
-             style="width:30px;height:28px;border-radius:6px;border:1px solid var(--outline-variant,#3c4a42);background:transparent;color:inherit;cursor:${disabled ? 'default' : 'pointer'};opacity:${disabled ? '0.35' : '1'};">${label}</button>`;
+             style="width:30px;height:28px;border-radius:6px;border:1px solid var(--outline-variant,var(--bd-3c4a42));background:transparent;color:inherit;cursor:${disabled ? 'default' : 'pointer'};opacity:${disabled ? '0.35' : '1'};">${label}</button>`;
         return `
           <div class="order-block" style="display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid ${border};border-radius:8px;">
             <span class="select-none text-outline font-mono" style="min-width:20px;text-align:right;">${i + 1}</span>
@@ -188,11 +192,11 @@ function optionsGrid(item) {
         let extra = '';
         let mark = isSelected ? '<span class="material-symbols-outlined text-primary text-lg">check_circle</span>' : '';
         if (locked && idx === item.correctIndex) {
-          extra = 'border-color:#4edea3;background:rgba(78,222,163,0.12);';
-          mark = '<span class="material-symbols-outlined text-lg" style="color:#4edea3;">check_circle</span>';
+          extra = 'border-color:var(--primary);background:rgba(var(--primary-rgb),0.12);';
+          mark = '<span class="material-symbols-outlined text-lg" style="color:var(--tx-4edea3);">check_circle</span>';
         } else if (locked && isSelected) {
-          extra = 'border-color:#ffb4ab;background:rgba(255,180,171,0.10);';
-          mark = '<span class="material-symbols-outlined text-lg" style="color:#ffb4ab;">cancel</span>';
+          extra = 'border-color:var(--error);background:rgba(var(--danger-rgb),0.10);';
+          mark = '<span class="material-symbols-outlined text-lg" style="color:var(--tx-ffb4ab);">cancel</span>';
         }
         return `
           <button type="button" class="option-choice-btn flex items-center justify-between p-3.5 bg-surface-container border rounded-lg text-left transition-all ${locked ? '' : 'cursor-pointer'} ${cls}"
@@ -209,7 +213,7 @@ function optionsGrid(item) {
 
 function questionCard(text) {
   return `
-    <div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-5" style="border-left:3px solid var(--primary,#4edea3);">
+    <div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-5" style="border-left:3px solid var(--primary,var(--bd-4edea3));">
       <p class="m-0 text-on-surface leading-relaxed" style="font-size:1.05rem;">${escapeHtml(text)}</p>
     </div>`;
 }
@@ -252,8 +256,8 @@ export function render() {
   const alreadySolved = done.includes(item.id);
 
   const explanationBox = answered ? `
-      <div class="p-4 bg-surface-container rounded-lg border text-sm" style="border-color:${answered.correct ? 'rgba(78,222,163,0.45)' : 'rgba(255,180,171,0.5)'};" id="answer-explanation-box" role="status">
-        <div class="font-semibold mb-1 flex items-center gap-1.5" style="color:${answered.correct ? '#4edea3' : '#ffb4ab'};">
+      <div class="p-4 bg-surface-container rounded-lg border text-sm" style="border-color:${answered.correct ? 'rgba(var(--primary-rgb),0.45)' : 'rgba(var(--danger-rgb),0.5)'};" id="answer-explanation-box" role="status">
+        <div class="font-semibold mb-1 flex items-center gap-1.5" style="color:${answered.correct ? 'var(--accent-primary)' : 'var(--accent-danger)'};">
           <span class="material-symbols-outlined text-base">${answered.correct ? 'verified' : 'error'}</span>
           <span>${answered.correct
             ? (answered.earned > 0 ? `Correct! +${answered.earned} points` : 'Correct! (already counted, no repeat points)')
@@ -283,6 +287,16 @@ export function render() {
       </div>
     </div>
 
+    <div class="flex items-center gap-2 flex-wrap" id="codeiq-lang-bar" role="group" aria-label="Language">
+      ${TRACKS.map(t => {
+        const on = getTrack() === t.id;
+        return `<button type="button" data-track="${t.id}" aria-pressed="${on}" class="px-3 py-1 rounded font-code-md text-code-md cursor-pointer transition-all ${
+          on ? 'bg-primary text-on-primary font-semibold border border-primary' : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-outline'}">${t.label}</button>`;
+      }).join('')}
+      <span class="flex-1"></span>
+      ${shuffleButtonHtml()}
+    </div>
+
     <div class="flex items-center gap-2 overflow-x-auto pb-1" id="codeiq-tabs-bar">
       ${CATEGORY_TABS.map(tab => {
         const isActive = activeCategory === tab.id;
@@ -303,7 +317,7 @@ export function render() {
           <span class="bg-surface-container px-2 py-0.5 rounded border border-outline-variant font-code-sm text-code-sm text-on-surface-variant font-semibold uppercase">${escapeHtml(LANG_LABELS[item.language] || item.language)}</span>
           <span class="bg-surface-container px-2 py-0.5 rounded border border-outline-variant font-code-sm text-code-sm text-on-surface-variant font-semibold">${escapeHtml(TYPE_LABELS[item.type] || item.type)}</span>
           <span class="bg-primary/10 border border-primary/30 text-primary font-code-sm text-code-sm px-2 py-0.5 rounded font-semibold">+${item.points} Points</span>
-          ${alreadySolved ? '<span class="px-2 py-0.5 rounded border font-code-sm text-code-sm font-semibold" style="border-color:rgba(78,222,163,0.45);color:#4edea3;">Solved</span>' : ''}
+          ${alreadySolved ? '<span class="px-2 py-0.5 rounded border font-code-sm text-code-sm font-semibold" style="border-color:rgba(var(--rgb-4edea3), 0.45);color:var(--tx-4edea3);">Solved</span>' : ''}
         </div>
         <span class="font-code-md text-code-md text-outline">
           Challenge <span class="text-on-surface font-semibold">${idx + 1}</span> of ${items.length}
@@ -370,6 +384,15 @@ export function init(params) {
     resetQuestionState();
     refreshView();
   };
+
+  root.querySelectorAll('#codeiq-lang-bar [data-track]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      setTrack(e.currentTarget.getAttribute('data-track'));
+      currentItemIndex = 0;
+      resetQuestionState();
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+  });
 
   root.querySelectorAll('#codeiq-tabs-bar button').forEach(btn => {
     btn.addEventListener('click', e => {

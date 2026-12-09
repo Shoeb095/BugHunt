@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark" lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,6 +10,19 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self';">
   <meta http-equiv="X-Content-Type-Options" content="nosniff">
   <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#fafafa">
+  <!-- Apply the saved theme before first paint (default: light). Keep in sync with src/utils/theme.js -->
+  <script>
+    (function () {
+      var t = 'light';
+      try { var s = localStorage.getItem('bughunt_theme'); if (s === 'dark' || s === 'light') t = s; } catch (e) {}
+      var r = document.documentElement;
+      r.setAttribute('data-theme', t);
+      if (t === 'dark') r.classList.add('dark');
+      var m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute('content', t === 'dark' ? '#0f131c' : '#fafafa');
+    })();
+  </script>
   
   <!-- Fonts: Geist & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -27,53 +40,53 @@
       theme: {
         extend: {
           "colors": {
-            "tertiary-container": "#19aee8",
-            "inverse-surface": "#dfe2ee",
-            "secondary": "#ffb95f",
-            "on-primary-fixed": "#002113",
-            "primary-fixed-dim": "#4edea3",
-            "on-primary-fixed-variant": "#005236",
-            "on-tertiary": "#00354a",
-            "surface-container-high": "#262a33",
-            "on-secondary-fixed-variant": "#653e00",
-            "tertiary-fixed-dim": "#7bd0ff",
-            "on-background": "#dfe2ee",
-            "tertiary": "#7bd0ff",
-            "primary-fixed": "#6ffbbe",
-            "surface-variant": "#31353e",
-            "on-secondary-container": "#5b3800",
-            "on-primary": "#003824",
-            "primary": "#4edea3",
-            "tertiary-fixed": "#c4e7ff",
-            "on-error": "#690005",
-            "on-surface-variant": "#bbcabf",
-            "on-surface": "#dfe2ee",
-            "secondary-fixed": "#ffddb8",
-            "surface": "#0f131c",
-            "background": "#0f131c",
-            "outline": "#86948a",
-            "on-secondary-fixed": "#2a1700",
-            "secondary-fixed-dim": "#ffb95f",
-            "surface-container-highest": "#31353e",
-            "secondary-container": "#ee9800",
-            "inverse-on-surface": "#2c3039",
-            "outline-variant": "#3c4a42",
-            "surface-container-low": "#181c24",
-            "error": "#ffb4ab",
-            "inverse-primary": "#006c49",
-            "surface-container-lowest": "#0a0e16",
-            "surface-tint": "#4edea3",
-            "on-tertiary-container": "#003e55",
-            "error-container": "#93000a",
-            "primary-container": "#10b981",
-            "surface-dim": "#0f131c",
-            "surface-bright": "#353942",
-            "surface-container": "#1c2028",
-            "on-error-container": "#ffdad6",
-            "on-tertiary-fixed": "#001e2c",
-            "on-primary-container": "#00422b",
-            "on-secondary": "#472a00",
-            "on-tertiary-fixed-variant": "#004c69"
+            "tertiary-container": "rgb(var(--c-tertiary-container) / <alpha-value>)",
+            "inverse-surface": "rgb(var(--c-inverse-surface) / <alpha-value>)",
+            "secondary": "rgb(var(--c-secondary) / <alpha-value>)",
+            "on-primary-fixed": "rgb(var(--c-on-primary-fixed) / <alpha-value>)",
+            "primary-fixed-dim": "rgb(var(--c-primary-fixed-dim) / <alpha-value>)",
+            "on-primary-fixed-variant": "rgb(var(--c-on-primary-fixed-variant) / <alpha-value>)",
+            "on-tertiary": "rgb(var(--c-on-tertiary) / <alpha-value>)",
+            "surface-container-high": "rgb(var(--c-surface-container-high) / <alpha-value>)",
+            "on-secondary-fixed-variant": "rgb(var(--c-on-secondary-fixed-variant) / <alpha-value>)",
+            "tertiary-fixed-dim": "rgb(var(--c-tertiary-fixed-dim) / <alpha-value>)",
+            "on-background": "rgb(var(--c-on-background) / <alpha-value>)",
+            "tertiary": "rgb(var(--c-tertiary) / <alpha-value>)",
+            "primary-fixed": "rgb(var(--c-primary-fixed) / <alpha-value>)",
+            "surface-variant": "rgb(var(--c-surface-variant) / <alpha-value>)",
+            "on-secondary-container": "rgb(var(--c-on-secondary-container) / <alpha-value>)",
+            "on-primary": "rgb(var(--c-on-primary) / <alpha-value>)",
+            "primary": "rgb(var(--c-primary) / <alpha-value>)",
+            "tertiary-fixed": "rgb(var(--c-tertiary-fixed) / <alpha-value>)",
+            "on-error": "rgb(var(--c-on-error) / <alpha-value>)",
+            "on-surface-variant": "rgb(var(--c-on-surface-variant) / <alpha-value>)",
+            "on-surface": "rgb(var(--c-on-surface) / <alpha-value>)",
+            "secondary-fixed": "rgb(var(--c-secondary-fixed) / <alpha-value>)",
+            "surface": "rgb(var(--c-surface) / <alpha-value>)",
+            "background": "rgb(var(--c-background) / <alpha-value>)",
+            "outline": "rgb(var(--c-outline) / <alpha-value>)",
+            "on-secondary-fixed": "rgb(var(--c-on-secondary-fixed) / <alpha-value>)",
+            "secondary-fixed-dim": "rgb(var(--c-secondary-fixed-dim) / <alpha-value>)",
+            "surface-container-highest": "rgb(var(--c-surface-container-highest) / <alpha-value>)",
+            "secondary-container": "rgb(var(--c-secondary-container) / <alpha-value>)",
+            "inverse-on-surface": "rgb(var(--c-inverse-on-surface) / <alpha-value>)",
+            "outline-variant": "rgb(var(--c-outline-variant) / <alpha-value>)",
+            "surface-container-low": "rgb(var(--c-surface-container-low) / <alpha-value>)",
+            "error": "rgb(var(--c-error) / <alpha-value>)",
+            "inverse-primary": "rgb(var(--c-inverse-primary) / <alpha-value>)",
+            "surface-container-lowest": "rgb(var(--c-surface-container-lowest) / <alpha-value>)",
+            "surface-tint": "rgb(var(--c-surface-tint) / <alpha-value>)",
+            "on-tertiary-container": "rgb(var(--c-on-tertiary-container) / <alpha-value>)",
+            "error-container": "rgb(var(--c-error-container) / <alpha-value>)",
+            "primary-container": "rgb(var(--c-primary-container) / <alpha-value>)",
+            "surface-dim": "rgb(var(--c-surface-dim) / <alpha-value>)",
+            "surface-bright": "rgb(var(--c-surface-bright) / <alpha-value>)",
+            "surface-container": "rgb(var(--c-surface-container) / <alpha-value>)",
+            "on-error-container": "rgb(var(--c-on-error-container) / <alpha-value>)",
+            "on-tertiary-fixed": "rgb(var(--c-on-tertiary-fixed) / <alpha-value>)",
+            "on-primary-container": "rgb(var(--c-on-primary-container) / <alpha-value>)",
+            "on-secondary": "rgb(var(--c-on-secondary) / <alpha-value>)",
+            "on-tertiary-fixed-variant": "rgb(var(--c-on-tertiary-fixed-variant) / <alpha-value>)"
           },
           "borderRadius": {
             "DEFAULT": "0.125rem",
@@ -147,9 +160,10 @@
     }
   </style>
 
-  <link rel="stylesheet" href="/src/styles/index.css?v=3">
-  <link rel="stylesheet" href="/src/styles/components.css?v=3">
-  <link rel="stylesheet" href="/src/styles/polish.css?v=4">
+  <link rel="stylesheet" href="/src/styles/theme.css?v=9">
+  <link rel="stylesheet" href="/src/styles/index.css?v=5">
+  <link rel="stylesheet" href="/src/styles/components.css?v=4">
+  <link rel="stylesheet" href="/src/styles/polish.css?v=8">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🪲</text></svg>">
 </head>
 <body class="bg-background text-on-surface min-h-screen selection:bg-primary-container selection:text-on-primary font-body-md antialiased flex flex-col">

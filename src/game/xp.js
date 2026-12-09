@@ -3,13 +3,13 @@
 const LEVEL_THRESHOLDS = [0, 100, 250, 500, 800, 1200, 1700, 2300, 3000, 3800, 4700, 5700, 6800, 8000, 9500, 11000, 13000, 15000, 17500, 20000];
 
 const RANKS = [
-  { name: 'Rookie', minLevel: 1, color: '#86948a' },
-  { name: 'Investigator', minLevel: 3, color: '#7bd0ff' },
-  { name: 'Bug Detective', minLevel: 5, color: '#4edea3' },
-  { name: 'Bug Hunter', minLevel: 8, color: '#ffb95f' },
-  { name: 'Bug Slayer', minLevel: 12, color: '#ffb4ab' },
-  { name: 'Master Hunter', minLevel: 16, color: '#c4e7ff' },
-  { name: 'Kernel Hunter', minLevel: 20, color: '#ffddb8' }
+  { name: 'Rookie', minLevel: 1, color: 'var(--text-muted)' },
+  { name: 'Investigator', minLevel: 3, color: 'var(--accent-secondary)' },
+  { name: 'Bug Detective', minLevel: 5, color: 'var(--accent-primary)' },
+  { name: 'Bug Hunter', minLevel: 8, color: 'var(--accent-warning)' },
+  { name: 'Bug Slayer', minLevel: 12, color: 'var(--accent-danger)' },
+  { name: 'Master Hunter', minLevel: 16, color: 'var(--accent-tertiary)' },
+  { name: 'Kernel Hunter', minLevel: 20, color: 'var(--accent-peach)' }
 ];
 
 export function getLevelFromXP(xp) {

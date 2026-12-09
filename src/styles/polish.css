@@ -4,7 +4,6 @@
  */
 
 /* Shared accent tokens (several pages reference these; they were never defined) */
-:root { --primary: #4edea3; --secondary: #7bd0ff; --tertiary: #ffb95f; --error: #ffb4ab; }
 
 /* ---------- Global motion & accessibility ---------- */
 html { scroll-behavior: smooth; }
@@ -15,17 +14,17 @@ html { scroll-behavior: smooth; }
   to   { opacity: 1; transform: none; }
 }
 
-:focus-visible { outline: 2px solid #4edea3; outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--bd-4edea3); outline-offset: 2px; }
 button, a, [role="tab"], select, input { -webkit-tap-highlight-color: transparent; }
 button { transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease, opacity 0.15s ease; }
 button:active:not(:disabled) { transform: scale(0.985); }
 button:disabled { cursor: not-allowed; }
 
-::selection { background: rgba(78, 222, 163, 0.28); }
-* { scrollbar-width: thin; scrollbar-color: #3c4a42 transparent; }
+::selection { background: rgba(var(--rgb-4edea3), 0.28); }
+* { scrollbar-width: thin; scrollbar-color: var(--bg-3c4a42) transparent; }
 *::-webkit-scrollbar { width: 10px; height: 10px; }
-*::-webkit-scrollbar-thumb { background: #3c4a42; border-radius: 6px; border: 2px solid transparent; background-clip: content-box; }
-*::-webkit-scrollbar-thumb:hover { background: #4edea3; background-clip: content-box; }
+*::-webkit-scrollbar-thumb { background: var(--bg-3c4a42); border-radius: 6px; border: 2px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background: var(--bg-4edea3); background-clip: content-box; }
 
 /* ---------- Header (one component, identical on every page) ---------- */
 .hunt-header { gap: 1rem; backdrop-filter: blur(8px); }
@@ -33,7 +32,7 @@ button:disabled { cursor: not-allowed; }
 .hunt-brand:hover { opacity: 0.85; }
 .hunt-brand:active { transform: scale(0.98); }
 
-.hunt-nav { gap: 1.35rem; padding-left: 1.5rem; border-left: 1px solid #262a33; }
+.hunt-nav { gap: 1.35rem; padding-left: 1.5rem; border-left: 1px solid var(--bd-262a33); }
 /* index.css ships `.hidden { display:none !important }`, which beat Tailwind's `lg:flex` and hid the whole
    desktop nav (and left no hamburger between 769px and 1023px). With eight links plus the stats cluster the
    header only fits from 1360px up; below that the hamburger menu (same links) is shown instead. */
@@ -51,48 +50,48 @@ button:disabled { cursor: not-allowed; }
   .hunt-brand { margin-right: 1rem; }
 }
 .hunt-nav-link {
-  position: relative; padding: 0.35rem 0; color: #bbcabf; text-decoration: none; white-space: nowrap;
+  position: relative; padding: 0.35rem 0; color: var(--tx-bbcabf); text-decoration: none; white-space: nowrap;
   transition: color 0.15s ease;
 }
 .hunt-nav-link::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: -0.15rem; height: 2px; border-radius: 2px;
-  background: #4edea3; transform: scaleX(0); transform-origin: left; transition: transform 0.2s ease;
+  background: var(--bg-4edea3); transform: scaleX(0); transform-origin: left; transition: transform 0.2s ease;
 }
-.hunt-nav-link:hover { color: #4edea3; }
+.hunt-nav-link:hover { color: var(--tx-4edea3); }
 .hunt-nav-link:hover::after { transform: scaleX(0.55); }
-.hunt-nav-link.is-active { color: #4edea3; font-weight: 600; }
+.hunt-nav-link.is-active { color: var(--tx-4edea3); font-weight: 600; }
 .hunt-nav-link.is-active::after { transform: scaleX(1); }
 
 .hunt-stats { flex-wrap: nowrap; }
 .hunt-stat {
   display: inline-flex; align-items: center; gap: 0.35rem; height: 1.9rem; padding: 0 0.6rem;
-  background: #181c24; border: 1px solid #3c4a42; border-radius: 0.3rem; font-size: 0.78rem;
-  font-family: var(--font-code); color: #dfe2ee; white-space: nowrap;
+  background: var(--bg-181c24); border: 1px solid var(--bd-3c4a42); border-radius: 0.3rem; font-size: 0.78rem;
+  font-family: var(--font-code); color: var(--tx-dfe2ee); white-space: nowrap;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
-.hunt-stat:hover { border-color: #86948a; background: #1c2028; }
-.hunt-stat-label { color: #86948a; font-weight: 500; }
+.hunt-stat:hover { border-color: var(--bd-86948a); background: var(--bg-1c2028); }
+.hunt-stat-label { color: var(--tx-86948a); font-weight: 500; }
 .hunt-stat-value { font-weight: 700; font-variant-numeric: tabular-nums; }
 .hunt-stat-xp { position: relative; overflow: hidden; }
-.hunt-xp-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #262a33; }
-.hunt-xp-bar > span { display: block; height: 100%; background: #4edea3; transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.hunt-xp-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--bg-262a33); }
+.hunt-xp-bar > span { display: block; height: 100%; background: var(--bg-4edea3); transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @media (max-width: 1100px) { .hunt-stat-level { display: none; } }
 @media (max-width: 760px)  { .hunt-stat-xp .hunt-stat-label, .hunt-stat-streak { display: none; } }
 @media (max-width: 520px)  { .hunt-stat-xp { display: none; } }
 
 .mobile-nav-dropdown {
   position: fixed; top: 56px; left: 0; width: 100%; max-height: calc(100vh - 56px); overflow-y: auto;
-  background: #161b22; padding: 0.75rem 1rem 1rem; z-index: 99; border-bottom: 1px solid #3c4a42;
+  background: var(--bg-161b22); padding: 0.75rem 1rem 1rem; z-index: 99; border-bottom: 1px solid var(--bd-3c4a42);
   animation: huntPageIn 0.18s ease both;
 }
 .mobile-nav-dropdown[hidden] { display: none; }
-.mobile-nav-dropdown .nav-link { display: block; padding: 0.6rem 0.25rem; color: #dfe2ee; border-radius: 0.25rem; transition: background 0.15s ease, color 0.15s ease; }
-.mobile-nav-dropdown .nav-link:hover { background: #1c2028; color: #4edea3; }
+.mobile-nav-dropdown .nav-link { display: block; padding: 0.6rem 0.25rem; color: var(--tx-dfe2ee); border-radius: 0.25rem; transition: background 0.15s ease, color 0.15s ease; }
+.mobile-nav-dropdown .nav-link:hover { background: var(--bg-1c2028); color: var(--tx-4edea3); }
 .mobile-logout-btn {
-  width: 100%; margin-top: 0.75rem; padding: 0.6rem; background: rgba(248, 81, 73, 0.15); color: #f85149;
-  border: 1px solid rgba(248, 81, 73, 0.3); border-radius: 6px; cursor: pointer; font-weight: 600;
+  width: 100%; margin-top: 0.75rem; padding: 0.6rem; background: rgba(var(--rgb-f85149), 0.15); color: var(--tx-f85149);
+  border: 1px solid rgba(var(--rgb-f85149), 0.3); border-radius: 6px; cursor: pointer; font-weight: 600;
 }
-.mobile-logout-btn:hover { background: rgba(248, 81, 73, 0.25); }
+.mobile-logout-btn:hover { background: rgba(var(--rgb-f85149), 0.25); }
 
 /* ---------- Bug Hunt map filters / zone cards ---------- */
 .lang-btn { transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.1s ease; }
@@ -147,9 +146,9 @@ button:disabled { cursor: not-allowed; }
 .cb-svg[data-flash="success"] { animation: cbOk 0.9s ease-out both; }
 .cb-svg[data-flash="success"] .cb-glow { opacity: 1; }
 @keyframes cbOk {
-  0% { filter: drop-shadow(0 0 4px rgba(34, 197, 94, 0.3)); }
-  45% { filter: drop-shadow(0 0 22px rgba(74, 222, 128, 0.95)); }
-  100% { filter: drop-shadow(0 0 8px rgba(34, 197, 94, 0.35)); }
+  0% { filter: drop-shadow(0 0 4px rgba(var(--rgb-22c55e), 0.3)); }
+  45% { filter: drop-shadow(0 0 22px rgba(var(--rgb-4ade80), 0.95)); }
+  100% { filter: drop-shadow(0 0 8px rgba(var(--rgb-22c55e), 0.35)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .cb-bulb, .cb-svg[data-flash] { animation: none !important; }
@@ -162,16 +161,49 @@ button:disabled { cursor: not-allowed; }
 /* ---------- Leaderboard empty / sparse states ---------- */
 .lb-empty {
   margin: 1.5rem auto; max-width: 34rem; text-align: center; padding: 2rem 1.5rem;
-  background: #181c24; border: 1px dashed #3c4a42; border-radius: 0.75rem; color: #bbcabf;
+  background: var(--bg-181c24); border: 1px dashed var(--bd-3c4a42); border-radius: 0.75rem; color: var(--tx-bbcabf);
 }
-.lb-empty h3 { margin: 0 0 0.4rem; color: #dfe2ee; font-size: 1.05rem; }
+.lb-empty h3 { margin: 0 0 0.4rem; color: var(--tx-dfe2ee); font-size: 1.05rem; }
 .lb-empty p { margin: 0; font-size: 0.88rem; line-height: 1.55; }
 .lb-empty .lb-empty-icon { font-size: 2rem; margin-bottom: 0.5rem; }
 .lb-skeleton-row td { padding: 0.9rem 1rem; }
-.lb-skeleton-bar { height: 0.8rem; border-radius: 4px; background: linear-gradient(90deg, #1c2028, #262a33, #1c2028); background-size: 200% 100%; animation: lbShimmer 1.2s linear infinite; }
+.lb-skeleton-bar { height: 0.8rem; border-radius: 4px; background: linear-gradient(90deg, var(--bg-1c2028), var(--bg-262a33), var(--bg-1c2028)); background-size: 200% 100%; animation: lbShimmer 1.2s linear infinite; }
 @keyframes lbShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   #app > *, .login-modal, .login-overlay, .mobile-nav-dropdown { animation: none !important; }
   *, *::before, *::after { transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ---------- Theme toggle ---------- */
+.theme-toggle {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 2rem; height: 2rem; margin-left: 0.15rem; flex-shrink: 0;
+  background: transparent; color: var(--text-secondary);
+  border: 1px solid var(--border-color); border-radius: 0.4rem; cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.theme-toggle:hover { color: var(--accent-primary); border-color: var(--accent-primary); background: rgb(var(--ink) / calc(0.04 * var(--ink-k))); }
+.theme-toggle:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.theme-toggle .material-symbols-outlined { font-size: 1.15rem; }
+
+/* ---------- Light theme: states that were tuned for dark ---------- */
+html[data-theme="light"] .zone-card.locked { opacity: 0.88; filter: saturate(0.6); }
+html[data-theme="light"] .why-callout code { background: rgba(15, 23, 42, 0.06); }
+
+/* ---------- Shuffle order button ---------- */
+.shuffle-order-btn {
+  display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.8rem; font: inherit; font-size: 0.8rem; font-weight: 600;
+  color: var(--text-secondary); background: transparent; border: 1px solid var(--border-color); border-radius: 0.45rem; cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.shuffle-order-btn:hover:not(:disabled) { color: var(--accent-primary); border-color: var(--accent-primary); }
+.shuffle-order-btn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.shuffle-order-btn:disabled { opacity: 0.55; cursor: progress; }
+.shuffle-order-btn .material-symbols-outlined { font-size: 1.05rem; }
+
+/* Very narrow phones: the brand, coins, theme toggle, avatar and hamburger no longer fit in one row.
+   Coins stay visible on the dashboard and profile, so the header drops the chip first. */
+@media (max-width: 420px) {
+  .hunt-stat-coins { display: none !important; }
 }

@@ -40,7 +40,7 @@ export const PREVIEW_BANNER_CSS = `
   .preview-banner { display: flex; align-items: center; justify-content: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.4rem 0.9rem; background: rgba(78, 222, 163, 0.08); border-bottom: 1px solid rgba(78, 222, 163, 0.25); color: var(--text-secondary, #b9c2cf); font-size: 0.8rem; line-height: 1.35; text-align: center; }
   @media (max-width: 480px) { .preview-banner { padding: 0.3rem 0.6rem; gap: 0.4rem; font-size: 0.74rem; } .preview-banner-count { display: none; } }
   .preview-banner strong { color: var(--accent-primary, #4edea3); font-weight: 700; }
-  .preview-banner-cta { background: var(--accent-primary, #4edea3); color: #002113; border: none; border-radius: 999px; padding: 0.2rem 0.8rem; font-size: 0.75rem; font-weight: 700; cursor: pointer; }
+  .preview-banner-cta { background: var(--accent-primary, #4edea3); color: var(--on-accent); border: none; border-radius: 999px; padding: 0.2rem 0.8rem; font-size: 0.75rem; font-weight: 700; cursor: pointer; }
   .preview-banner-cta:hover { filter: brightness(1.1); }
   .preview-lock-badge { display: inline-flex; align-items: center; gap: 0.35rem; background: rgba(255, 185, 95, 0.1); color: var(--accent-warning, #ffb95f); border: 1px solid rgba(255, 185, 95, 0.3); border-radius: 999px; padding: 0.15rem 0.6rem; font-size: 0.72rem; font-weight: 600; }
   .preview-free-pill { background: rgba(78, 222, 163, 0.15); color: var(--accent-primary, #4edea3); border: 1px solid rgba(78, 222, 163, 0.35); border-radius: 999px; padding: 0.05rem 0.5rem; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }

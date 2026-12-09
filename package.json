@@ -1,14 +1,14 @@
 {
   "name": "hunt",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "start": "node server/index.js",
-    "test": "node scripts/database-tests.js && node scripts/security-tests.js && node scripts/challenge-tests.js && node scripts/codeiq-tests.js && node scripts/interview-vault-tests.js && node scripts/boss-content-tests.js && node scripts/auth-api-tests.js"
+    "test": "node scripts/database-tests.js && node scripts/security-tests.js && node scripts/challenge-tests.js && node scripts/codeiq-tests.js && node scripts/interview-vault-tests.js && node scripts/boss-content-tests.js && node scripts/auth-api-tests.js && node scripts/theme-tests.js"
   },
   "devDependencies": {
     "vite": "^6.0.0"

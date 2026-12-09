@@ -631,6 +631,41 @@ test('interview vault: completed items persist, merge as a union, ignore junk id
   assert.deepStrictEqual(after.completedInterviews, []);
 });
 
+test('question-order salt: every account gets one, it is stable across logins and /me, and only its owner can rotate it', async () => {
+  resetRateLimits();
+  const reg = await call('POST', '/api/auth/register', { username: 'Shuffler_1', password: PASSWORD });
+  assert.strictEqual(reg.status, 201, JSON.stringify(reg.json));
+  const salt = reg.json.user.shuffle_salt;
+  assert(/^[0-9a-f]{16}$/.test(salt), 'a 16 hex character salt is issued at sign-up');
+
+  const login = await call('POST', '/api/auth/login', { username: 'Shuffler_1', password: PASSWORD });
+  assert.strictEqual(login.json.user.shuffle_salt, salt, 'login returns the same salt');
+  const me = await call('GET', '/api/auth/me', undefined, login.json.token);
+  assert.strictEqual(me.json.user.shuffle_salt, salt, '/me returns the same salt');
+
+  const other = await call('POST', '/api/auth/register', { username: 'Shuffler_2', password: PASSWORD });
+  assert.notStrictEqual(other.json.user.shuffle_salt, salt, 'accounts do not share a salt');
+
+  assert.strictEqual((await call('POST', '/api/player/shuffle', {})).status, 401, 'rotating needs a session');
+  const rotated = await call('POST', '/api/player/shuffle', {}, login.json.token);
+  assert.strictEqual(rotated.status, 200, JSON.stringify(rotated.json));
+  assert(/^[0-9a-f]{16}$/.test(rotated.json.shuffle_salt) && rotated.json.shuffle_salt !== salt, 'a new salt is issued');
+  const after = await call('GET', '/api/auth/me', undefined, login.json.token);
+  assert.strictEqual(after.json.user.shuffle_salt, rotated.json.shuffle_salt, 'the new salt is persisted');
+  const untouched = await call('GET', '/api/auth/me', undefined, other.json.token);
+  assert.strictEqual(untouched.json.user.shuffle_salt, other.json.user.shuffle_salt, "rotating one account leaves another's salt alone");
+});
+
+test('question-order salt: accounts that predate migration 007 get a salt on first use', async () => {
+  resetRateLimits();
+  const reg = await call('POST', '/api/auth/register', { username: 'Veteran_1', password: PASSWORD });
+  await db.prepare("UPDATE users SET shuffle_salt = '' WHERE id = ?").run(reg.json.user.id);
+  const me = await call('GET', '/api/auth/me', undefined, reg.json.token);
+  assert(/^[0-9a-f]{16}$/.test(me.json.user.shuffle_salt), 'an empty salt is filled in');
+  const again = await call('GET', '/api/auth/me', undefined, reg.json.token);
+  assert.strictEqual(again.json.user.shuffle_salt, me.json.user.shuffle_salt, 'and then stays stable');
+});
+
 test('reset wipes progress (and only through its own endpoint)', async () => {
   const r = await call('POST', '/api/player/reset', {}, alice.token);
   assert.strictEqual(r.status, 200, JSON.stringify(r.json));
