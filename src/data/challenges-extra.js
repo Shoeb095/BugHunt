@@ -12,6 +12,7 @@ import { parityChallenges } from './challenges-parity.js';
 import { balanceCChallenges } from './challenges-balance-c.js';
 import { balanceCppChallenges } from './challenges-balance-cpp.js';
 import { balanceJavaChallenges } from './challenges-balance-java.js';
+import { complexityChallenges } from './challenges-complexity.js';
 
 const r = String.raw;
 const clean = s => String(s).replace(/^\r?\n/, '').replace(/\r?\n$/, '');
@@ -1435,7 +1436,8 @@ export const allExtraChallenges = [
   ...parityChallenges,
   ...balanceCChallenges,
   ...balanceCppChallenges,
-  ...balanceJavaChallenges
+  ...balanceJavaChallenges,
+  ...complexityChallenges
 ];
 
 /** Zone id → ids of the extra missions, in authoring order (used by zones.js). */
