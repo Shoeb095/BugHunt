@@ -5,7 +5,7 @@ import { getAllCodeIqItems, validateCodeIqItem, CODEIQ_BLANK } from '../data/cod
 import { getPlayer, completeCodeIq } from '../game/player.js';
 import { escapeHtml, showToast } from '../utils/helpers.js';
 import { getTrack, setTrack, TRACKS } from '../utils/track.js';
-import { orderItems, shuffleButtonHtml } from '../game/order.js';
+import { orderByRank, shuffleButtonHtml } from '../game/order.js';
 
 let activeCategory = 'all';
 let currentItemIndex = 0;
@@ -50,7 +50,8 @@ function usableItems() {
 function itemsForCategory(cat) {
   const track = getTrack();
   const list = usableItems().filter(item => (cat === 'all' || item.type === cat) && (track === 'all' || item.language === track));
-  return orderItems(list, 'codeiq:' + cat);
+  // Lighter drills (fewer points) first; the per-account shuffle stays inside each points tier.
+  return orderByRank(list, 'codeiq:' + cat, item => Number(item.points) || 0);
 }
 
 function currentQuestion() {

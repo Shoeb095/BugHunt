@@ -376,7 +376,11 @@ public class Filter {
 }`,
     why: 'Removing index `i` shifts element `i + 1` left into position `i`, and the loop’s `i++` skips over it. Use `nums.removeIf(n -> n < 0)` or decrement `i` after removing.',
     hints: ['Trace `[-1, -2, 3]`: after removing `-1` at index 0, where does `-2` move?', 'The loop advances `i` to 1, skipping index 0.', 'Use `nums.removeIf(n -> n < 0);` (or `i--;` after `remove(i)`).'],
-    alts: [['nums.removeIf(n -> n < 0);', 'for (int i = nums.size() - 1; i >= 0; i--) {\n            if (nums.get(i) < 0) nums.remove(i);\n        }']],
+    alts: [
+      ['nums.removeIf(n -> n < 0);', 'for (int i = nums.size() - 1; i >= 0; i--) {\n            if (nums.get(i) < 0) nums.remove(i);\n        }'],
+      // the hint offers "i--; after remove(i)", so that classic fix is accepted too
+      ['nums.removeIf(n -> n < 0);', 'for (int i = 0; i < nums.size(); i++) {\n            if (nums.get(i) < 0) {\n                nums.remove(i);\n                i--;\n            }\n        }']
+    ],
     diag: ['nums.remove(i)', 'x', 'assert nums.equals(List.of(3)) for [-1, -2, 3] failed: got [-2, 3].\nRemoving at i shifts the next element into i, which i++ skips ({loc}).'],
     tags: ['collections', 'lists']
   }),
@@ -500,8 +504,11 @@ public class Pipeline {
     }
 }`,
     why: '`Stream.map()` is an intermediate, lazy operation: nothing executes until a terminal operation (like `.forEach`, `.collect`, or `.toList()`) is invoked.',
-    hints: ['Is `.map(...)` an intermediate or terminal stream operation?', 'Without a terminal operation, the lambda inside `.map` never runs.', 'Add a terminal operation like `.forEach(out::add)` (or `.toList()`).'],
-    alts: [['nums.stream().map(n -> n * 2).forEach(out::add);\n        return out;', 'return nums.stream().map(n -> n * 2).toList();']],
+    hints: ['Is `.map(...)` an intermediate or terminal stream operation?', 'Without a terminal operation, the lambda inside `.map` never runs.', 'Add a terminal operation such as `.forEach(out::add)`, or return the stream collected with `.toList()`.'],
+    alts: [
+      ['nums.stream().map(n -> n * 2).forEach(out::add);\n        return out;', 'return nums.stream().map(n -> n * 2).toList();'],
+      ['nums.stream().map(n -> n * 2).forEach(out::add);', 'out.addAll(nums.stream().map(n -> n * 2).toList());']
+    ],
     diag: ['nums.stream().map', 'x', 'assert Pipeline.doubleAll(List.of(1, 2)).equals(List.of(2, 4)) failed: got [].\nmap() is lazy and never ran without a terminal operation ({loc}).'],
     tags: ['streams', 'lazy-evaluation']
   }),

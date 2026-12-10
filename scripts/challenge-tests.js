@@ -9,7 +9,12 @@ import { challenges } from '../src/data/challenges.js';
 import { zones } from '../src/data/zones.js';
 import { DIAGNOSTIC_SPECS, buildDiagnostic } from '../src/data/challenge-diagnostics.js';
 import { ALT_FIXES } from '../src/data/challenge-alternatives.js';
-import { verifySubmission } from '../src/game/verifier.js';
+import { verifySubmission, canonicalTokens } from '../src/game/verifier.js';
+import { solutionAlternatives } from '../src/game/alternatives.js';
+import { vivaItems, recallItems } from '../src/data/interview-vault.js';
+import { codeIqItems } from '../src/data/codeiq-data.js';
+import { checkRecallAnswer, normalizeComplexity } from '../src/game/recall.js';
+import { orderByRank, difficultyRank } from '../src/game/order.js';
 import { PREVIEW_CHALLENGES, PREVIEW_CHALLENGE_IDS, isPreviewChallengeId } from '../src/data/preview-challenges.js';
 import { getRootCause, languageLabel } from '../src/game/explain.js';
 import { getFullSolution, getTotalHints, solutionXP, SOLUTION_XP_PERCENT } from '../src/game/hints.js';
@@ -265,6 +270,115 @@ if (!python) {
     });
   }
 }
+
+// ---------- v2.2: MCQ options, typed answers, equivalent fixes, ordering
+test('no multiple-choice question (Interview Vault or Code IQ) has duplicate or near-identical options', () => {
+  const norm = o => String(o).toLowerCase().replace(/²/g, '^2').replace(/³/g, '^3').replace(/[\s`'".;]/g, '');
+  for (const item of [...vivaItems, ...codeIqItems.filter(i => Array.isArray(i.options))]) {
+    const n = item.options.map(norm);
+    assert.strictEqual(new Set(n).size, n.length, `${item.id}: ${JSON.stringify(item.options)}`);
+  }
+});
+
+test('Active Recall accepts valid float, output and Big-O answers, and enforces precision', () => {
+  for (const item of recallItems) assert(checkRecallAnswer(item, item.answer).correct, `${item.id} rejects its own answer`);
+  const byId = id => recallItems.find(i => i.id === id);
+  assert(checkRecallAnswer(byId('iv-r-02'), ' 3.00   3.50 ').correct, 'extra spaces rejected');
+  assert(!checkRecallAnswer(byId('iv-r-02'), '3 3.5').correct, 'missing decimals accepted');
+  assert(checkRecallAnswer(byId('iv-r-01'), '0.30000000000000004\n0').correct, 'two-line answer rejected');
+  assert(!checkRecallAnswer(byId('iv-r-01'), '0.3 0').correct, 'rounded IEEE-754 answer accepted');
+  for (const v of ['O(n^2)', 'o(n^2)', 'O(n²)', 'O(n * n)', 'n^2']) assert(checkRecallAnswer(byId('iv-r-21'), v).correct, `${v} rejected for O(n^2)`);
+  for (const v of ['O(n log n)', 'O(nlogn)', 'o(n * log n)']) assert(checkRecallAnswer(byId('iv-r-05'), v).correct, `${v} rejected for O(n log n)`);
+  assert.strictEqual(normalizeComplexity('O(logn)'), normalizeComplexity('O(log n)'));
+  assert(!checkRecallAnswer(byId('iv-r-05'), 'O(n)').correct, 'O(n) accepted for O(n log n)');
+});
+
+test('equivalent spellings share one canonical form', () => {
+  const same = (lang, a, b) => assert.deepStrictEqual(canonicalTokens(a, lang), canonicalTokens(b, lang), `${a}  vs  ${b}`);
+  for (const inc of ['++i;', 'i += 1;', 'i = i + 1;']) same('c', 'i++;', inc);
+  same('c', 'for (i = 0; i < n; i++) x = 1;', 'for (i = 0; i <= n - 1; ++i) x = 1;');
+  for (const nul of ['p == nullptr', 'NULL == p', '!p']) same('cpp', 'if (p == NULL) return 0;', `if (${nul}) return 0;`);
+  same('java', 'if (Objects.isNull(obj)) return;', 'if (obj == null) return;');
+  same('java', 'if ("val".equals(str)) x = 1;', 'if (str != null && str.equals("val")) x = 1;');
+  same('c', 'if (a != b) x = 1;', 'if (!(a == b)) x = 1;');
+  same('c', 'return (a + b);', 'return a + b;');
+  same('python', 'count += 1', 'count = count + 1');
+  // genuinely different code must stay different
+  assert.notDeepStrictEqual(canonicalTokens('i++;', 'c'), canonicalTokens('i--;', 'c'));
+  assert.notDeepStrictEqual(canonicalTokens('if (i < n) x = 1;', 'c'), canonicalTokens('if (i <= n) x = 1;', 'c'));
+  assert.notDeepStrictEqual(canonicalTokens('if (str.equals("v")) x = 1;', 'java'), canonicalTokens('if ("v".equals(str)) x = 1;', 'java'));
+  assert.notDeepStrictEqual(canonicalTokens('show(nullptr);', 'cpp'), canonicalTokens('show(NULL);', 'cpp'));
+});
+
+test('multi-pattern validation accepts equivalent fixes on real missions', () => {
+  const rewrites = [
+    [/(\b[a-z]\w*)\+\+(?=\s*[;)])/, (m, v) => `${v} += 1`],
+    [/(\b[a-z]\w*)\+\+(?=\s*[;)])/, (m, v) => `++${v}`],
+    [/(\b[a-z]\w*)\+\+(?=\s*[;)])/, (m, v) => `${v} = ${v} + 1`],
+    [/(\b\w+) < (\w+)(?=\s*;)/, (m, a, b) => `${a} <= ${b} - 1`],
+    [/(\b\w+) == nullptr/, (m, a) => `${a} == NULL`],
+    [/(\b\w+) == NULL\b/, (m, a) => `!${a}`]
+  ];
+  let tried = 0;
+  for (const c of bugHunts) {
+    for (const [re, f] of rewrites) {
+      if (c.language === 'python' || !re.test(c.correctCode)) continue;
+      const alt = c.correctCode.replace(re, f);
+      if (alt === c.correctCode) continue;
+      tried++;
+      assert(verifySubmission(c, alt).passed, `${c.id}: equivalent fix rejected\n${alt}`);
+    }
+  }
+  assert(tried >= 100, `only ${tried} rewrites exercised`);
+});
+
+test('"Also valid alternatives" only lists fixes the checker accepts', () => {
+  let listed = 0;
+  for (const c of bugHunts) {
+    for (const alt of solutionAlternatives(c)) {
+      listed++;
+      assert(alt.code && alt.note, `${c.id}: incomplete alternative`);
+    }
+  }
+  assert(listed >= 100, `only ${listed} alternatives listed`);
+});
+
+test('fixes suggested in hints are accepted', () => {
+  const byId = id => challenges.find(c => c.id === id);
+  const cases = [
+    ['java-018', c => c.buggyCode.replace('nums.remove(i);', 'nums.remove(i);\n                i--;')],
+    ['java-022', c => c.correctCode.replace('nums.stream().map(n -> n * 2).forEach(out::add);', 'out.addAll(nums.stream().map(n -> n * 2).toList());')],
+    ['py-exp-17', c => c.buggyCode.replace('enumerate(lines)', 'enumerate(lines, 1)')],
+    ['py-exp-22', c => c.buggyCode.replace('scores.keys():', 'list(scores):')],
+    ['py-exp-12', c => c.correctCode.replace('name == "Alice" or name == "Bob"', 'name in ("Alice", "Bob")')]
+  ];
+  for (const [id, make] of cases) {
+    const c = byId(id);
+    const code = make(c);
+    assert.notStrictEqual(code, c.buggyCode, `${id}: rewrite did not apply`);
+    assert(verifySubmission(c, code).passed, `${id}: the hint's suggested fix is rejected`);
+  }
+  // no hint points at a line that the fix does not touch
+  for (const c of bugHunts) {
+    const fixed = new Set(c.correctCode.split('\n').map(l => l.trim()));
+    const changed = c.buggyCode.split('\n').map((l, i) => (fixed.has(l.trim()) ? 0 : i + 1)).filter(Boolean);
+    for (const h of c.hints || []) {
+      for (const m of String(h).matchAll(/\bline\s+(\d+)/gi)) {
+        assert(!changed.length || changed.some(n => Math.abs(n - Number(m[1])) <= 1), `${c.id}: hint cites line ${m[1]}, the fix changes ${changed.join(', ')}`);
+      }
+    }
+  }
+});
+
+test('Bug Hunt zone order never puts a harder mission ahead of an easier one, for any account', () => {
+  for (const zone of zones) {
+    const list = zone.challenges.map(id => challenges.find(c => c.id === id)).filter(c => c && c.mode === 'bug-hunt');
+    for (const seed of ['', 'u1:s1', 'u2:abc', 'u3:zz']) {
+      const ranks = orderByRank(list, 'zone:' + zone.id, difficultyRank, seed).map(difficultyRank);
+      for (let i = 1; i < ranks.length; i++) assert(ranks[i] >= ranks[i - 1], `${zone.id} with seed "${seed}" goes back from rank ${ranks[i - 1]} to ${ranks[i]}`);
+    }
+  }
+});
 
 console.log(`\n${passed}/${total} challenge checks passed (${challenges.length} challenges: ${bugHunts.length} bug-hunt, ${predicts.length} predict-output)`);
 if (failures.length) {

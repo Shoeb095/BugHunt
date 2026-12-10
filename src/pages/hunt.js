@@ -8,6 +8,7 @@ import { orderByDifficulty } from '../game/order.js';
 import { getTrack } from '../utils/track.js';
 import { simulateExecution, generateFivePointExplanation } from '../game/compiler-simulator.js';
 import { verifySubmission } from '../game/verifier.js';
+import { solutionAlternatives } from '../game/alternatives.js';
 import { getTotalHints } from '../game/hints.js';
 import { getPlayer } from '../game/player.js';
 import { navigate } from '../router.js';
@@ -722,6 +723,14 @@ export function render(params) {
         border-radius: var(--radius-sm); font-family: var(--font-code); font-size: 0.78rem; line-height: 1.55;
         color: var(--tx-dfe2ee); overflow: auto; max-height: 260px; white-space: pre; tab-size: 4;
       }
+      .solution-alts { margin-top: 0.6rem; }
+      .solution-alts-head { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.35rem; }
+      .solution-alt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+      .solution-alt { border-left: 2px solid rgba(var(--rgb-4edea3), 0.5); padding-left: 0.55rem; }
+      .solution-alt-code { margin: 0; padding: 0.35rem 0.55rem; background: var(--bg-0a0e16); border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-family: var(--font-code); font-size: 0.76rem; line-height: 1.5; color: var(--tx-dfe2ee); overflow-x: auto; white-space: pre; }
+      .solution-alt-replaces { font-size: 0.72rem; color: var(--text-muted); margin-top: 0.2rem; overflow-wrap: anywhere; }
+      .solution-alt-replaces code { font-family: var(--font-code); }
+      .solution-alt-note { font-size: 0.75rem; line-height: 1.5; color: var(--text-secondary); margin: 0.25rem 0 0; }
       .solution-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.6rem; }
       .btn-solution-action {
         display: flex; align-items: center; justify-content: center; gap: 0.35rem;
@@ -868,10 +877,11 @@ export function render(params) {
             </div>
             <div id="solution-open" class="hidden">
               <div class="solution-meta">
-                <span>${isPredict ? 'Expected output' : `Working ${meta.file}`}</span>
+                <span>${isPredict ? 'Expected output' : `Primary recommended fix · ${meta.file}`}</span>
                 <button type="button" class="solution-hide" id="btn-hide-solution">Hide</button>
               </div>
               <pre class="solution-code"><code id="solution-code"></code></pre>
+              <div class="solution-alts" id="solution-alts"></div>
               <div class="solution-actions">
                 <button type="button" class="btn-solution-action" id="btn-copy-solution">
                   <span class="material-symbols-outlined text-sm" data-icon="content_copy">content_copy</span>
@@ -1280,6 +1290,8 @@ export function init(params) {
     if (solCode) {
       solCode.innerHTML = solution.isPredict ? escapeHtml(solutionText) : highlightCode(solution.code, meta.key);
     }
+    const altsEl = document.getElementById('solution-alts');
+    if (altsEl && !solution.isPredict) altsEl.innerHTML = alternativesHtml(solutionAlternatives(challenge), meta.key);
     solLocked?.classList.add('hidden');
     solOpen?.classList.remove('hidden');
   };
@@ -1515,4 +1527,22 @@ export function init(params) {
 export function cleanup() {
   if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
   if (activeAbort) { activeAbort.abort(); activeAbort = null; }
+}
+
+
+/** "Also valid alternatives" under a revealed solution. Every entry has been accepted by the checker. */
+export function alternativesHtml(alts, langKey) {
+  const general = 'The checker also accepts formatting changes and equivalent forms such as i++ / ++i / i += 1, p == NULL / !p, and i < n / i <= n - 1.';
+  if (!alts.length) return `<div class="solution-alts-head">Also valid</div><p class="solution-alt-note">${escapeHtml(general)}</p>`;
+  const seenNotes = new Set();
+  const items = alts.map(a => {
+    const note = seenNotes.has(a.note) ? '' : a.note;
+    seenNotes.add(a.note);
+    return `<li class="solution-alt">
+      <pre class="solution-alt-code"><code>${highlightCode(a.code, langKey)}</code></pre>
+      ${a.replaces ? `<div class="solution-alt-replaces">instead of <code>${escapeHtml(a.replaces)}</code></div>` : ''}
+      ${note ? `<p class="solution-alt-note">${escapeHtml(note)}</p>` : ''}
+    </li>`;
+  }).join('');
+  return `<div class="solution-alts-head">Also valid alternatives</div><ul class="solution-alt-list">${items}</ul><p class="solution-alt-note">${escapeHtml(general)}</p>`;
 }

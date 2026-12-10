@@ -46,6 +46,18 @@
   --co-mediatek: #fb923c;
   --co-infosys: #22d3ee;
   --co-accenture: #c084fc;
+  --co-amazon: #fdba74;
+  --co-oracle: #f87171;
+  --co-cisco: #38bdf8;
+  --co-samsung: #93c5fd;
+  --co-zoho: #fde047;
+  --co-tcs: #a5b4fc;
+  --co-wipro: #5eead4;
+  --co-cognizant: #a78bfa;
+  --co-capgemini: #7dd3fc;
+  --co-hcltech: #86efac;
+  --co-techmahindra: #fca5a5;
+  --co-deloitte: #bef264;
   --tier-fresher: #22c55e;
   --tier-experienced: #f472b6;
   --c-tertiary-container: 25 174 232;
@@ -274,6 +286,18 @@ html[data-theme="light"] {
   --co-mediatek: #c2410c;
   --co-infosys: #0e7490;
   --co-accenture: #7e22ce;
+  --co-amazon: #c2410c;
+  --co-oracle: #b91c1c;
+  --co-cisco: #0369a1;
+  --co-samsung: #1e40af;
+  --co-zoho: #854d0e;
+  --co-tcs: #3730a3;
+  --co-wipro: #0f766e;
+  --co-cognizant: #6d28d9;
+  --co-capgemini: #075985;
+  --co-hcltech: #15803d;
+  --co-techmahindra: #be123c;
+  --co-deloitte: #3f6212;
   --tier-fresher: #15803d;
   --tier-experienced: #be185d;
 

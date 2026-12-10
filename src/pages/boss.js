@@ -8,7 +8,7 @@ import { bugFixStates, verifySubmission } from '../game/verifier.js';
 import { escapeHtml, showToast } from '../utils/helpers.js';
 import { highlightCode } from '../utils/syntax.js';
 import { getTrack, setTrack } from '../utils/track.js';
-import { orderItems, shuffleButtonHtml } from '../game/order.js';
+import { orderByRank, shuffleButtonHtml } from '../game/order.js';
 
 let currentBossId = 'boss-c-inventory';
 let languageFilter = 'all';
@@ -21,7 +21,10 @@ function langInfo(id) {
 }
 
 function visibleBosses() {
-  return orderItems(getBossesByLanguage(languageFilter), 'boss');
+  // Each language's bosses are authored from first to final encounter: keep that progression and shuffle per account
+  // only among bosses at the same stage.
+  const stage = boss => getBossesByLanguage(boss.language).indexOf(boss);
+  return orderByRank(getBossesByLanguage(languageFilter), 'boss', stage);
 }
 
 function selectedBossObject() {

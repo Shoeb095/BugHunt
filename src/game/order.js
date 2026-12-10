@@ -44,13 +44,21 @@ export function orderBySeed(items, seed, scope = '', idOf = (x) => x.id) {
 
 const DIFFICULTY_RANK = { Easy: 0, Medium: 1, Hard: 2 };
 
+/**
+ * Keep a fixed progression of tiers (lower rank first) and shuffle per account only INSIDE each tier, so a harder
+ * question is never placed ahead of an easier one. `rankOf(item)` returns the tier number.
+ */
+export function orderByRank(items, scope = '', rankOf = () => 0, seed = getShuffleSeed()) {
+  const groups = new Map();
+  items.forEach(it => { const r = rankOf(it); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(it); });
+  return [...groups.keys()].sort((a, b) => a - b).flatMap(r => orderBySeed(groups.get(r), seed, `${scope}|${r}`));
+}
+
+export const difficultyRank = (x) => DIFFICULTY_RANK[x.difficulty] ?? 9;
+
 /** Easy, then Medium, then Hard (the progression stays), shuffled per account inside each difficulty. */
 export function orderByDifficulty(items, scope = '') {
-  const seed = getShuffleSeed();
-  const rank = (x) => DIFFICULTY_RANK[x.difficulty] ?? 9;
-  const groups = new Map();
-  items.forEach(it => { const r = rank(it); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(it); });
-  return [...groups.keys()].sort((a, b) => a - b).flatMap(r => orderBySeed(groups.get(r), seed, `${scope}|${r}`));
+  return orderByRank(items, scope, difficultyRank);
 }
 
 /** `userId:salt` for the signed-in account, or '' for guests. */

@@ -182,6 +182,177 @@ export function tokenize(source, language) {
   return { tokens, errors };
 }
 
+// ---------------------------------------------------------------- equivalent forms
+//
+// Before any comparison, token streams are rewritten into one canonical spelling for constructs that mean the same
+// thing, so a fix is accepted however the player writes it. Both the reference and the submission go through the same
+// rewrite, so only genuinely equivalent spellings meet:
+//   increments      i++  ++i  i += 1  i = i + 1        (as a statement or a for-loop update)   -> i += 1
+//   null checks     p == nullptr  NULL == p  !p         (C/C++)                               -> p == NULL
+//                   Objects.isNull(o)  null == o        (Java)                                -> o == null
+//   string equals   s != null && s.equals("v")          (Java)                                -> "v".equals(s)
+//   loop bounds     i <= n - 1  -> i < n,   i < n + 1  -> i <= n
+//   negation        !(a == b)  -> a != b,   !(a != b)  -> a == b
+//   parentheses     return (x);  ((cond))  and Python  if (cond):  lose the redundant pair
+
+const NOT_OPERAND = new Set([
+  'return', 'if', 'else', 'elif', 'for', 'while', 'do', 'switch', 'case', 'new', 'delete', 'sizeof', 'not', 'and', 'or',
+  'in', 'is', 'def', 'class', 'lambda', 'throw', 'yield', 'typeof', 'instanceof', 'goto', 'break', 'continue', 'default'
+]);
+const isWord = t => typeof t === 'string' && /^[A-Za-z_$][\w$]*$/.test(t) && !NOT_OPERAND.has(t);
+const isNumber = t => typeof t === 'string' && /^[0-9]/.test(t);
+const isStringLit = t => typeof t === 'string' && (t[0] === '"' || t[0] === "'");
+const isIndent = t => typeof t === 'string' && t[0] === '⇥';
+
+/** End index (exclusive) of a simple operand starting at k: `a`, `3`, `a.b`, `p->len`, `v.size()`, `len(a)`; -1 if none. */
+function operandEnd(t, k) {
+  if (!(isWord(t[k]) || isNumber(t[k]))) return -1;
+  let e = k + 1;
+  while ((t[e] === '.' || t[e] === '->') && isWord(t[e + 1])) e += 2;
+  if (t[e] === '(' && t[e + 1] === ')') e += 2;
+  else if (t[e] === '(' && isWord(t[e + 1]) && t[e + 2] === ')') e += 3;
+  return e;
+}
+
+function matchClose(t, k) {
+  let depth = 0;
+  for (let j = k; j < t.length; j++) {
+    if (t[j] === '(' || t[j] === '[' || t[j] === '{') depth++;
+    else if (t[j] === ')' || t[j] === ']' || t[j] === '}') { depth--; if (depth === 0) return t[j] === ')' ? j : -1; }
+  }
+  return -1;
+}
+
+function hasTopLevelComma(t, from, to) {
+  let depth = 0;
+  for (let j = from; j < to; j++) {
+    if (t[j] === '(' || t[j] === '[' || t[j] === '{') depth++;
+    else if (t[j] === ')' || t[j] === ']' || t[j] === '}') depth--;
+    else if (t[j] === ',' && depth === 0) return true;
+  }
+  return false;
+}
+
+function dropRedundantParens(t, lang) {
+  const drop = new Set();
+  const isPy = lang === 'python';
+  for (let k = 0; k < t.length; k++) {
+    if (t[k] !== '(' || drop.has(k)) continue;
+    const close = matchClose(t, k);
+    if (close < 0 || close === k + 1) continue;
+    const prev = t[k - 1];
+    const after = t[close + 1];
+    const innerComma = hasTopLevelComma(t, k + 1, close);
+    // return (expr);   return (expr)<newline>
+    if (prev === 'return' && !innerComma && (after === ';' || after === '\n' || after === undefined)) { drop.add(k); drop.add(close); continue; }
+    // Python: if (cond):  while (cond):  elif (cond):
+    if (isPy && (prev === 'if' || prev === 'while' || prev === 'elif') && after === ':' && !innerComma) { drop.add(k); drop.add(close); continue; }
+    // ((expr)) -> (expr)
+    if (t[k + 1] === '(' && matchClose(t, k + 1) === close - 1) { drop.add(k + 1); drop.add(close - 1); }
+  }
+  return drop.size ? t.filter((_, i) => !drop.has(i)) : t;
+}
+
+const STMT_PREV = new Set([';', '{', '}', ')', ':', '\n', 'else', 'do']);
+const STMT_NEXT = new Set([';', ')', '\n']);
+const COND_PREV = new Set(['(', ';', '&&', '||', 'and', 'or', 'return', '=', ',', '?', '\n', ':']);
+const COND_NEXT = new Set([';', ')', '&&', '||', 'and', 'or', '\n', ':', '?', ',']);
+
+/** Rewrite equivalent spellings into one canonical token sequence (see the table above). */
+export function canonicalize(tokens, language) {
+  const lang = normalizeLang(language);
+  const t = dropRedundantParens(tokens, lang);
+  const cFamily = lang === 'c' || lang === 'cpp';
+  const out = [];
+  const stmtPrev = p => p === undefined || STMT_PREV.has(p) || isIndent(p);
+  const stmtNext = n => n === undefined || STMT_NEXT.has(n);
+  const condPrev = p => p === undefined || COND_PREV.has(p) || isIndent(p) || p === 'if' || p === 'while';
+  const condNext = n => n === undefined || COND_NEXT.has(n);
+
+  let k = 0;
+  while (k < t.length) {
+    const prev = out[out.length - 1];
+    const a = t[k], b = t[k + 1], c = t[k + 2];
+
+    // ---- increments / decrements as statements
+    if (stmtPrev(prev)) {
+      if (isWord(a) && (b === '++' || b === '--') && stmtNext(c)) { out.push(a, b === '++' ? '+=' : '-=', '1'); k += 2; continue; }
+      if ((a === '++' || a === '--') && isWord(b) && stmtNext(c)) { out.push(b, a === '++' ? '+=' : '-=', '1'); k += 2; continue; }
+      if (isWord(a) && b === '=' && c === a && (t[k + 3] === '+' || t[k + 3] === '-') && t[k + 4] === '1' && stmtNext(t[k + 5])) {
+        out.push(a, t[k + 3] + '=', '1'); k += 5; continue;
+      }
+      if (isWord(a) && b === '=' && c === '1' && t[k + 3] === '+' && t[k + 4] === a && stmtNext(t[k + 5])) {
+        out.push(a, '+=', '1'); k += 5; continue;
+      }
+    }
+
+    // ---- null checks
+    if (cFamily) {
+      if (a === 'nullptr' && (prev === '==' || prev === '!=')) { out.push('NULL'); k += 1; continue; }
+      if ((a === 'NULL' || a === 'nullptr') && (b === '==' || b === '!=') && isWord(c) && !['.', '->', '(', '['].includes(t[k + 3])) {
+        out.push(c, b, 'NULL'); k += 3; continue;
+      }
+      if (a === '!' && isWord(b) && !['.', '->', '(', '['].includes(c) && condPrev(prev) && condNext(c)) {
+        out.push(b, '==', 'NULL'); k += 2; continue;
+      }
+    }
+    if (lang === 'java') {
+      if (a === 'Objects' && b === '.' && (c === 'isNull' || c === 'nonNull') && t[k + 3] === '(' && isWord(t[k + 4]) && t[k + 5] === ')') {
+        out.push(t[k + 4], c === 'isNull' ? '==' : '!=', 'null'); k += 6; continue;
+      }
+      if (a === 'null' && (b === '==' || b === '!=') && isWord(c) && !['.', '('].includes(t[k + 3])) { out.push(c, b, 'null'); k += 3; continue; }
+      // s != null && s.equals("v")  ->  "v".equals(s)
+      if (isWord(a) && b === '!=' && c === 'null' && t[k + 3] === '&&' && t[k + 4] === a && t[k + 5] === '.' &&
+          t[k + 6] === 'equals' && t[k + 7] === '(' && isStringLit(t[k + 8]) && t[k + 9] === ')') {
+        out.push(t[k + 8], '.', 'equals', '(', a, ')'); k += 10; continue;
+      }
+      if (a === 'null' && b === '!=' && isWord(c) && t[k + 3] === '&&' && t[k + 4] === c && t[k + 5] === '.' &&
+          t[k + 6] === 'equals' && t[k + 7] === '(' && isStringLit(t[k + 8]) && t[k + 9] === ')') {
+        out.push(t[k + 8], '.', 'equals', '(', c, ')'); k += 10; continue;
+      }
+    }
+
+    // ---- !(a == b) -> a != b
+    if (a === '!' && b === '(' && lang !== 'python') {
+      const lEnd = operandEnd(t, k + 2);
+      const op = t[lEnd];
+      if (lEnd > 0 && (op === '==' || op === '!=')) {
+        const rStart = lEnd + 1;
+        const rEnd = isStringLit(t[rStart]) ? rStart + 1 : operandEnd(t, rStart);
+        if (rEnd > 0 && t[rEnd] === ')') {
+          out.push(...t.slice(k + 2, lEnd), op === '==' ? '!=' : '==', ...t.slice(rStart, rEnd));
+          k = rEnd + 1;
+          continue;
+        }
+      }
+    }
+
+    // ---- loop bounds: i <= n - 1  ->  i < n ;  i < n + 1  ->  i <= n
+    if (condPrev(prev)) {
+      const lEnd = operandEnd(t, k);
+      const op = lEnd > 0 ? t[lEnd] : null;
+      if (op === '<=' || op === '<') {
+        const rEnd = operandEnd(t, lEnd + 1);
+        if (rEnd > 0 && t[rEnd + 1] === '1' && condNext(t[rEnd + 2]) &&
+            ((op === '<=' && t[rEnd] === '-') || (op === '<' && t[rEnd] === '+'))) {
+          out.push(...t.slice(k, lEnd), op === '<=' ? '<' : '<=', ...t.slice(lEnd + 1, rEnd));
+          k = rEnd + 2;
+          continue;
+        }
+      }
+    }
+
+    out.push(a);
+    k += 1;
+  }
+  return out;
+}
+
+/** Tokens in canonical form, as every comparison in this module sees them. */
+export function canonicalTokens(source, language) {
+  return canonicalize(tokenize(source, language).tokens, language);
+}
+
 function prevIsLineBreakContext(src, idx) {
   for (let k = idx - 1; k >= 0; k--) {
     const c = src[k];
@@ -301,9 +472,9 @@ const analysisCache = new WeakMap();
 function analyse(challenge) {
   if (analysisCache.has(challenge)) return analysisCache.get(challenge);
   const lang = challenge.language;
-  const buggy = tokenize(challenge.buggyCode || challenge.initialCode || '', lang).tokens;
-  const correct = tokenize(challenge.correctCode || '', lang).tokens;
-  const alts = (challenge.altSolutions || []).map(s => tokenize(s, lang).tokens);
+  const buggy = canonicalTokens(challenge.buggyCode || challenge.initialCode || '', lang);
+  const correct = canonicalTokens(challenge.correctCode || '', lang);
+  const alts = (challenge.altSolutions || []).map(s => canonicalTokens(s, lang));
   const hunks = diffHunks(buggy, correct).map(h => {
     const left = buggy.slice(Math.max(0, h.aStart - CONTEXT_TOKENS), h.aStart);
     const right = buggy.slice(h.aEnd, h.aEnd + CONTEXT_TOKENS);
@@ -383,8 +554,9 @@ export function verifyCode(challenge, userCode) {
   if (userCode.length > MAX_SOURCE_CHARS) return fail('Source exceeds the 64 KB sandbox limit.');
 
   const { correct, alts, hunks } = analyse(challenge);
-  const { tokens, errors } = tokenize(userCode, challenge.language);
-  const problems = checkStructure(tokens, errors, challenge.language);
+  const raw = tokenize(userCode, challenge.language);
+  const problems = checkStructure(raw.tokens, raw.errors, challenge.language);
+  const tokens = canonicalize(raw.tokens, challenge.language);
   const structureOk = problems.length === 0;
 
   const exact = sameTokens(tokens, correct) || alts.some(a => sameTokens(tokens, a));
@@ -476,8 +648,8 @@ function countSequence(haystack, needle) {
  */
 function analyseRegion(variant) {
   if (regionCache.has(variant)) return regionCache.get(variant);
-  const a = tokenize(variant.buggyCode, variant.language).tokens;
-  const b = tokenize(variant.correctCode, variant.language).tokens;
+  const a = canonicalTokens(variant.buggyCode, variant.language);
+  const b = canonicalTokens(variant.correctCode, variant.language);
   let p = 0;
   while (p < a.length && p < b.length && a[p] === b[p]) p++;
   let s = 0;
@@ -537,7 +709,7 @@ function analyseGroup(variants) {
 export function bugFixStates(variants, userCode) {
   if (!Array.isArray(variants) || !variants.length) return [];
   if (typeof userCode !== 'string' || userCode.length > MAX_SOURCE_CHARS) return variants.map(() => false);
-  const tokens = tokenize(userCode, variants[0].language).tokens;
+  const tokens = canonicalTokens(userCode, variants[0].language);
   return analyseGroup(variants).map(({ patterns, bugSeq, bugAllowed, checkBug, wideSeq, wideAllowed }) => {
     const fixed = patterns.some(({ seq, need }) => countSequence(tokens, seq) >= need);
     return fixed && countSequence(tokens, wideSeq) <= wideAllowed && (!checkBug || countSequence(tokens, bugSeq) <= bugAllowed);

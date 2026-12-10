@@ -1,0 +1,132 @@
+/* mobile.css: native-app feel on phones and small tablets.
+ *
+ * EVERY rule in this file sits inside @media (max-width: 768px) or @media (max-width: 480px), so nothing above 768px
+ * (desktop and laptop) changes. scripts/theme-tests.js enforces that. Selectors start with `html` so they win over the
+ * <style> blocks pages inject at runtime without needing !important.
+ */
+
+@media (max-width: 768px) {
+  /* ---------- no sideways scrolling, no blank strip on the right */
+  html, body { max-width: 100%; overflow-x: hidden; }
+  html #app, html main { max-width: 100%; overflow-x: hidden; }
+  html img, html svg, html video { max-width: 100%; height: auto; }
+  html pre { max-width: 100%; }
+  /* page roots are flex children of <main>: without min-width: 0 they grow to their widest line of content */
+  html main > *, html .boss-page, html .errors-page { min-width: 0; max-width: 100%; }
+
+  /* ---------- signed-in top bar: 56px, sticky; brand, theme switch, XP pill, avatar and the menu button */
+  html .hunt-header { height: 56px; min-height: 56px; padding-left: 12px; padding-right: 12px; gap: 8px; }
+  html .hunt-header .hunt-brand { font-size: 1.05rem; gap: 6px; }
+  html .hunt-header .hunt-stat-level,
+  html .hunt-header .hunt-stat-streak,
+  html .hunt-header .hunt-stat-coins { display: none !important; }
+  html .mobile-menu-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; }
+
+  /* slide-down drawer under the bar */
+  html .mobile-nav-dropdown {
+    position: fixed; top: 56px; left: 0; right: 0; z-index: 60;
+    max-height: calc(100dvh - 56px); overflow-y: auto; overscroll-behavior: contain;
+    padding: 8px 12px 16px; border-bottom: 1px solid var(--border-color);
+    background: var(--bg-secondary); box-shadow: 0 12px 28px rgb(15 23 42 / 0.12);
+    animation: bh-drawer-down 0.18s ease-out both;
+  }
+  html .mobile-nav-dropdown .nav-link,
+  html .mobile-nav-dropdown .mobile-logout-btn {
+    display: flex; align-items: center; min-height: 48px; padding: 0 12px; border-radius: 10px; font-size: 1rem;
+  }
+
+  /* ---------- public landing page bar: brand, theme switch, Sign In and the menu button */
+  html .landing-nav-bar { height: 56px; padding: 0 12px; gap: 8px; }
+  html .landing-brand { font-size: 1rem; white-space: nowrap; }
+  html .landing-nav-links { gap: 8px; flex-wrap: nowrap; }
+  html .landing-menu-btn {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;
+    border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-tertiary);
+    color: var(--text-heading); font-size: 1.25rem; cursor: pointer;
+  }
+  html .btn-nav-auth { min-height: 40px; display: inline-flex; align-items: center; white-space: nowrap; }
+  html .landing-nav-menu { display: none; }
+  html .landing-nav-bar.is-open .landing-nav-menu {
+    display: flex; flex-direction: column; position: fixed; top: 56px; left: 0; right: 0; z-index: 99;
+    padding: 8px 12px 16px; background: var(--bg-secondary); border-bottom: 1px solid var(--border-color);
+    box-shadow: 0 12px 28px rgb(15 23 42 / 0.12); animation: bh-drawer-down 0.18s ease-out both;
+  }
+  html .landing-nav-bar.is-open .nav-link-item { display: flex; align-items: center; min-height: 48px; padding: 0 12px; border-radius: 10px; font-size: 1rem; }
+
+  /* ---------- landing hero and the interactive main.c demo */
+  html .hero-wrap { padding-left: 16px; padding-right: 16px; }
+  html .live-compiler-card { width: 100%; max-width: 100%; min-width: 0; }
+  html .compiler-window-bar { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+  html .demo-lang-tabs { order: 3; width: 100%; overflow-x: auto; }
+  html .compiler-demo-controls { display: flex; gap: 8px; }
+  html .btn-demo-action { min-height: 44px; }
+  html .compiler-demo-code {
+    font-size: 12.5px; line-height: 1.55; white-space: pre; overflow-x: auto; -webkit-overflow-scrolling: touch;
+    word-break: normal; overflow-wrap: normal; max-width: 100%;
+  }
+  html .compiler-demo-terminal { display: block; width: 100%; font-size: 12px; white-space: pre; overflow-x: auto; max-width: 100%; }
+  html .btn-hero-primary, html .btn-hero-secondary { min-height: 48px; }
+
+  /* ---------- dashboard: language cards, 2 x 2 stats, module cards stacked */
+  html .track-panel { padding: 16px; }
+  html .track-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  html .track-cards > :first-child { grid-column: 1 / -1; }
+  html .track-card { min-height: 44px; }
+
+  /* ---------- touch targets */
+  html .iv-btn, html .iv-tab, html .iv-option, html .shuffle-order-btn,
+  html .btn-solution-action, html .btn-reveal-solution, html .btn-hint-trigger { min-height: 44px; }
+  html .iv-pill, html .iv-link { min-height: 40px; }
+  html .iv-chip { width: 2.5rem; height: 2.5rem; }
+
+  /* ---------- Interview Vault: stacked mode tabs, swipeable filter rows */
+  html .iv-root { padding: 16px 16px 40px; }
+  html .iv-tabs { grid-template-columns: minmax(0, 1fr); }
+  html .iv-filter-label { min-width: 100%; }
+  html .iv-pills { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; max-width: 100%; }
+  html .iv-pill { flex: none; }
+  html .iv-options, html .iv-looks-grid { grid-template-columns: minmax(0, 1fr); }
+  html .iv-recall-input { font-size: 16px; } /* 16px stops iOS from zooming into the field */
+  html .iv-ins-chip { min-height: 44px; min-width: 44px; }
+  html .iv-row-split { flex-direction: column; align-items: stretch; }
+  html .iv-row-split > .iv-btn { width: 100%; }
+
+  /* ---------- mission editor: briefing, editor and terminal stacked */
+  html .hunt-main-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; overflow-y: auto; }
+  html .hunt-briefing-col { border-right: none; border-bottom: 1px solid var(--border-color); }
+
+  /* ---------- leaderboard "your rank" bar: wrap instead of running off the right edge */
+  html .player-sticky { padding: 10px 12px; }
+  html .sticky-content { flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
+  html .sticky-rank { font-size: 1rem; gap: 8px; flex-wrap: wrap; min-width: 0; }
+  html .sticky-rank > span { overflow-wrap: anywhere; min-width: 0; }
+  html .sticky-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+  html .sticky-stats .hide-mobile { display: none; }
+  html .share-btn { min-height: 44px; }
+
+  /* the XP pill stays in the top bar (value only) */
+  html .hunt-header .hunt-stat-xp { display: flex !important; }
+
+  /* ---------- wide tables scroll inside their own box */
+  html .lb-table, html .ad-table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; }
+}
+
+@media (max-width: 480px) {
+  html .hunt-header .hunt-stat-xp .hunt-stat-label,
+  html .hunt-header .hunt-xp-bar { display: none; }
+  html .landing-brand span + span { letter-spacing: -0.01em; }
+  html .iv-head h1 { font-size: 1.55rem; }
+  html .iv-card { padding: 14px; }
+  html .iv-chips { gap: 6px; }
+  html .compiler-demo-controls { width: 100%; }
+  html .compiler-demo-controls .btn-demo-action { flex: 1; }
+}
+
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+  html .mobile-nav-dropdown, html .landing-nav-bar.is-open .landing-nav-menu { animation: none; }
+}
+
+@keyframes bh-drawer-down {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}

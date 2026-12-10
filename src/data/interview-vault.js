@@ -1,9 +1,15 @@
 // interview-vault.js — Interview Vault module (#/interviews): company/tier metadata, normalised items, validators.
-// Content lives in interview-viva.js (Tab A flashcards) and interview-debug.js (Tab B debugging challenges).
+// Three modes. Mode 1 Conceptual & Trap MCQs: interview-viva.js + interview-viva-placement.js. Mode 2 Active Recall
+// (type-in, no options): interview-recall.js, checked by src/game/recall.js. Mode 3 Multi-Line Debugging:
+// interview-debug.js + interview-debug-placement.js, checked by the token verifier.
 import { vivaItems as rawViva } from './interview-viva.js';
+import { placementVivaItems } from './interview-viva-placement.js';
+import { recallItems as rawRecall } from './interview-recall.js';
 import { debugItems as rawDebug } from './interview-debug.js';
+import { placementDebugItems } from './interview-debug-placement.js';
 
 export const VIVA_XP = 15;
+export const RECALL_XP = 20;
 export const DEBUG_XP = 35;
 
 /** Company tags are interview *patterns*, not claims about specific official papers.
@@ -14,8 +20,20 @@ export const COMPANIES = [
   { id: 'nvidia', label: 'NVIDIA', color: 'var(--co-nvidia)' },
   { id: 'qualcomm', label: 'Qualcomm', color: 'var(--co-qualcomm)' },
   { id: 'mediatek', label: 'MediaTek', color: 'var(--co-mediatek)' },
-  { id: 'infosys', label: 'Infosys', color: 'var(--co-infosys)' },
-  { id: 'accenture', label: 'Accenture', color: 'var(--co-accenture)' }
+  { id: 'amazon', label: 'Amazon', color: 'var(--co-amazon)' },
+  { id: 'oracle', label: 'Oracle', color: 'var(--co-oracle)' },
+  { id: 'cisco', label: 'Cisco', color: 'var(--co-cisco)' },
+  { id: 'samsung', label: 'Samsung R&D', color: 'var(--co-samsung)' },
+  { id: 'zoho', label: 'Zoho', color: 'var(--co-zoho)' },
+  { id: 'tcs', label: 'TCS (NQT / Digital)', color: 'var(--co-tcs)' },
+  { id: 'infosys', label: 'Infosys (SP / DSE)', color: 'var(--co-infosys)' },
+  { id: 'wipro', label: 'Wipro', color: 'var(--co-wipro)' },
+  { id: 'cognizant', label: 'Cognizant (GenC)', color: 'var(--co-cognizant)' },
+  { id: 'accenture', label: 'Accenture', color: 'var(--co-accenture)' },
+  { id: 'capgemini', label: 'Capgemini', color: 'var(--co-capgemini)' },
+  { id: 'hcltech', label: 'HCLTech', color: 'var(--co-hcltech)' },
+  { id: 'techmahindra', label: 'Tech Mahindra', color: 'var(--co-techmahindra)' },
+  { id: 'deloitte', label: 'Deloitte', color: 'var(--co-deloitte)' }
 ];
 
 export const TIERS = [
@@ -33,14 +51,20 @@ export const LANGUAGES = [
 export const COMPANY_BY_ID = Object.fromEntries(COMPANIES.map(c => [c.id, c]));
 export const TIER_BY_ID = Object.fromEntries(TIERS.map(t => [t.id, t]));
 
-export const vivaItems = rawViva.map(item => ({
+export const vivaItems = [...rawViva, ...placementVivaItems].map(item => ({
   ...item,
   kind: 'viva',
   xp: VIVA_XP,
   question: item.question || 'What is the correct answer?'
 }));
 
-export const debugItems = rawDebug.map(item => ({
+export const recallItems = rawRecall.map(item => ({
+  ...item,
+  kind: 'recall',
+  xp: RECALL_XP
+}));
+
+export const debugItems = [...rawDebug, ...placementDebugItems].map(item => ({
   ...item,
   kind: 'debug',
   xp: DEBUG_XP,
@@ -48,7 +72,7 @@ export const debugItems = rawDebug.map(item => ({
   mode: 'fix-code'
 }));
 
-export const allInterviewItems = [...vivaItems, ...debugItems];
+export const allInterviewItems = [...vivaItems, ...recallItems, ...debugItems];
 
 export function getInterviewItem(id) {
   return allInterviewItems.find(i => i.id === id) || null;
@@ -91,6 +115,18 @@ export function validateInterviewItem(item) {
     if (!nonEmpty(item.explanation)) problems.push('missing explanation');
     if (!nonEmpty(item.howToSay)) problems.push('missing viva tip');
     if (item.xp !== VIVA_XP) problems.push('wrong xp');
+  } else if (item.kind === 'recall') {
+    if (!nonEmpty(item.code)) problems.push('empty code snippet');
+    else {
+      const lines = item.code.split('\n').filter(l => l.trim()).length;
+      if (lines < 1 || lines > 12) problems.push(`snippet has ${lines} non-empty lines (needs 1-12)`);
+    }
+    if (!nonEmpty(item.question)) problems.push('missing question');
+    if (!['output', 'complexity'].includes(item.answerType)) problems.push(`unknown answerType ${item.answerType}`);
+    if (!nonEmpty(item.answer)) problems.push('missing answer');
+    if ('options' in item) problems.push('active recall items must not have options');
+    if (!nonEmpty(item.explanation)) problems.push('missing explanation');
+    if (item.xp !== RECALL_XP) problems.push('wrong xp');
   } else if (item.kind === 'debug') {
     if (!nonEmpty(item.scenario)) problems.push('missing scenario');
     if (/\bline\s*\d+/i.test(item.scenario || '')) problems.push('scenario reveals a line number');

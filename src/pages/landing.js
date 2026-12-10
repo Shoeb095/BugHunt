@@ -1,10 +1,11 @@
 // landing.js — Minimalist Compiler-Style Landing Page for HUNT
 import { getPlayer, savePlayer, initPlayer } from '../game/player.js';
-import { getChallengesByDifficulty } from '../data/challenges.js';
+import { getChallengesByDifficulty, getAllChallenges } from '../data/challenges.js';
 import { getZones } from '../data/zones.js';
 import { getAllRanks } from '../game/xp.js';
 import { navigate } from '../router.js';
 import { themeToggleHtml } from '../utils/theme.js';
+import { escapeHtml } from '../utils/helpers.js';
 import { isLoggedIn, renderLoginModal, initLoginModal } from '../game/auth.js';
 
 // Interactive snippets for live compiler demo on the hero
@@ -95,6 +96,10 @@ export function render(params) {
         gap: 1.5rem;
         align-items: center;
       }
+
+      /* Desktop: the wrapper disappears from layout, so the links sit in the nav exactly as before. */
+      .landing-nav-menu { display: contents; }
+      .landing-menu-btn { display: none; }
 
       .nav-link-item {
         color: var(--text-secondary);
@@ -547,18 +552,21 @@ export function render(params) {
         <span>BUG HUNT</span>
       </a>
 
-      <nav class="landing-nav-links">
-        <a href="#/learn" class="nav-link-item">Learn</a>
-        <a href="#/map" class="nav-link-item">Bug Hunt</a>
-        <a href="#/errors" class="nav-link-item">Why It Failed</a>
-        <a href="#/codeiq" class="nav-link-item">Code IQ</a>
-        <a href="#/boss" class="nav-link-item">Boss Battles</a>
-        <a href="#/interviews" class="nav-link-item">Interview Vault</a>
+      <nav class="landing-nav-links" aria-label="Primary">
+        <div class="landing-nav-menu" id="landingNavMenu">
+          <a href="#/learn" class="nav-link-item">Learn</a>
+          <a href="#/map" class="nav-link-item">Bug Hunt</a>
+          <a href="#/errors" class="nav-link-item">Why It Failed</a>
+          <a href="#/codeiq" class="nav-link-item">Code IQ</a>
+          <a href="#/boss" class="nav-link-item">Boss Battles</a>
+          <a href="#/interviews" class="nav-link-item">Interview Vault</a>
+        </div>
         ${themeToggleHtml()}
         ${isLoggedIn() 
           ? `<a href="#/dashboard" class="btn-nav-auth">Dashboard &rarr;</a>` 
           : `<button class="btn-nav-auth" id="btn-login-header">Sign In</button>`
         }
+        <button type="button" class="landing-menu-btn" id="landingMenuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="landingNavMenu">☰</button>
       </nav>
     </header>
 
@@ -610,10 +618,10 @@ export function render(params) {
           </div>
         </div>
 
-        <pre class="compiler-demo-code" id="demo-code-view">${DEMO_SNIPPETS.c.buggy}</pre>
+        <pre class="compiler-demo-code" id="demo-code-view">${escapeHtml(DEMO_SNIPPETS.c.buggy)}</pre>
 
         <div class="compiler-demo-terminal" id="demo-terminal-view" style="color: var(--tx-f85149);">
-${DEMO_SNIPPETS.c.diagBug}
+${escapeHtml(DEMO_SNIPPETS.c.diagBug)}
         </div>
       </div>
     </section>
@@ -622,7 +630,7 @@ ${DEMO_SNIPPETS.c.diagBug}
     <section class="numbers-strip">
       <div class="numbers-grid">
         <div class="number-item">
-          <h3>30+</h3>
+          <h3>${Math.floor(getAllChallenges().length / 50) * 50}+</h3>
           <p>Hand-crafted debugging challenges</p>
         </div>
         <div class="number-item">
@@ -630,8 +638,8 @@ ${DEMO_SNIPPETS.c.diagBug}
           <p>C (GCC), C++ (Clang), Java, Python</p>
         </div>
         <div class="number-item">
-          <h3>5 Modules</h3>
-          <p>Hunts, Lessons, Errors, Code IQ, Bosses</p>
+          <h3>6 Systems</h3>
+          <p>Lessons, Hunts, Errors, Code IQ, Bosses, Interviews</p>
         </div>
         <div class="number-item">
           <h3>0ms</h3>
@@ -640,11 +648,11 @@ ${DEMO_SNIPPETS.c.diagBug}
       </div>
     </section>
 
-    <!-- 5 Core Modules -->
+    <!-- 6 Core Learning Systems -->
     <section class="pillars-section">
       <div class="section-heading-area">
         <div class="section-eyebrow">Platform Architecture</div>
-        <h2 class="section-main-title">Five Core Learning Systems</h2>
+        <h2 class="section-main-title">Six Core Learning Systems</h2>
         <p class="section-desc">Designed to replace passive video lectures with hands-on diagnostic practice and clear cause-and-effect understanding.</p>
       </div>
 
@@ -708,6 +716,18 @@ ${DEMO_SNIPPETS.c.diagBug}
           </div>
           <span class="pillar-tag">Multi-Bug Trials · Boss HP</span>
         </div>
+
+        <div class="pillar-card">
+          <div>
+            <div class="pillar-header">
+              <span class="pillar-icon">🎯</span>
+              <span class="pillar-num">MODULE 06</span>
+            </div>
+            <h3>Interview Vault</h3>
+            <p>Placement-style rounds in three modes: trap MCQs, typed answers with no options (exact output, float precision, Big-O), and multi-line debugging, tagged by company pattern.</p>
+          </div>
+          <span class="pillar-tag">MCQ · Type-In · Debugging</span>
+        </div>
       </div>
     </section>
 
@@ -754,6 +774,20 @@ ${DEMO_SNIPPETS.c.diagBug}
 }
 
 export function init(params) {
+  // Mobile (<= 768px) slide-down menu; on desktop the button is hidden and the links are always shown
+  const navBar = document.querySelector('.landing-nav-bar');
+  const menuBtn = document.getElementById('landingMenuBtn');
+  if (navBar && menuBtn) {
+    const setOpen = (open) => {
+      navBar.classList.toggle('is-open', open);
+      menuBtn.textContent = open ? '✕' : '☰';
+      menuBtn.setAttribute('aria-expanded', String(open));
+      menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    };
+    menuBtn.addEventListener('click', () => setOpen(!navBar.classList.contains('is-open')));
+    document.getElementById('landingNavMenu')?.addEventListener('click', (e) => { if (e.target.closest('a')) setOpen(false); });
+  }
+
   // Auth flow triggers
   const startBtn = document.getElementById('btn-start-hunting');
   const enterBtn = document.getElementById('btn-enter-workspace');

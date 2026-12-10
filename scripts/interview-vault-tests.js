@@ -14,8 +14,10 @@
 import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import {
-  vivaItems, debugItems, allInterviewItems, COMPANIES, TIERS, LANGUAGES, VIVA_XP, DEBUG_XP, validateInterviewItem, filterItems
+  vivaItems, recallItems, debugItems, allInterviewItems, COMPANIES, TIERS, LANGUAGES, VIVA_XP, RECALL_XP, DEBUG_XP,
+  validateInterviewItem, filterItems
 } from '../src/data/interview-vault.js';
+import { checkRecallAnswer, normalizeComplexity } from '../src/game/recall.js';
 import { verifySubmission, tokenize, checkStructure } from '../src/game/verifier.js';
 
 console.log('--- RUNNING INTERVIEW VAULT SUITE ---\n');
@@ -46,15 +48,77 @@ test('XP values: +15 per flashcard, +35 per debugging challenge', () => {
   debugItems.forEach(i => assert.strictEqual(i.xp, 35));
 });
 
-test('every company appears in both tabs, every language in both tabs', () => {
-  for (const [name, items] of [['flashcards', vivaItems], ['debugging', debugItems]]) {
-    for (const c of COMPANIES) assert.ok(items.some(i => i.company === c.id), `${name}: no ${c.label} item`);
+test('every company appears in at least two of the three modes; every language and tier in every mode', () => {
+  const modes = [['MCQs', vivaItems, 6], ['active recall', recallItems, 6], ['debugging', debugItems, 4]];
+  for (const c of COMPANIES) {
+    const inModes = modes.filter(([, items]) => items.some(i => i.company === c.id)).length;
+    assert.ok(inModes >= 2, `${c.label} appears in only ${inModes} mode(s)`);
+  }
+  for (const [name, items, min] of modes) {
     for (const l of LANGUAGES) {
       const n = items.filter(i => i.language === l.id).length;
-      assert.ok(n >= (name === 'flashcards' ? 6 : 4), `${name}: only ${n} ${l.label} items`);
+      assert.ok(n >= min, `${name}: only ${n} ${l.label} items`);
     }
     for (const t of TIERS) assert.ok(items.some(i => i.tier === t.id), `${name}: no ${t.label} item`);
   }
+});
+
+test('Indian mass-recruiting and product companies are all tagged', () => {
+  const ids = new Set(COMPANIES.map(c => c.id));
+  for (const id of ['tcs', 'infosys', 'wipro', 'cognizant', 'accenture', 'capgemini', 'hcltech', 'techmahindra', 'zoho', 'deloitte', 'oracle', 'cisco', 'amazon', 'samsung']) {
+    assert.ok(ids.has(id), `missing company ${id}`);
+  }
+});
+
+test('MCQ options are strictly distinct (case, spacing, quotes and ² vs ^2 ignored)', () => {
+  const norm = o => String(o).toLowerCase().replace(/²/g, '^2').replace(/³/g, '^3').replace(/[\s`'"]/g, '');
+  for (const item of vivaItems) {
+    const n = item.options.map(norm);
+    assert.strictEqual(new Set(n).size, n.length, `${item.id} has duplicate options: ${JSON.stringify(item.options)}`);
+  }
+});
+
+test('Active Recall: 24+ type-in items, 6+ per language, no options, +${RECALL_XP} XP, output and complexity both present', () => {
+  assert.ok(recallItems.length >= 24, `only ${recallItems.length}`);
+  assert.strictEqual(RECALL_XP, 20);
+  recallItems.forEach(i => { assert.ok(!('options' in i), `${i.id} has options`); assert.strictEqual(i.xp, RECALL_XP); });
+  assert.ok(recallItems.some(i => i.answerType === 'complexity') && recallItems.some(i => i.answerType === 'output'));
+  const floatItems = recallItems.filter(i => /\d\.\d/.test(i.answer));
+  assert.ok(floatItems.length >= 6, `only ${floatItems.length} floating-point output items`);
+});
+
+test('Active Recall: every item accepts its own answer, also with extra whitespace and line breaks', () => {
+  for (const item of recallItems) {
+    assert.ok(checkRecallAnswer(item, item.answer).correct, `${item.id} rejects its answer`);
+    assert.ok(checkRecallAnswer(item, `  ${item.answer.replace(/ /g, '\n')}  `).correct, `${item.id} rejects a line-broken answer`);
+    assert.ok(!checkRecallAnswer(item, '').correct && checkRecallAnswer(item, '   ').empty, `${item.id} accepts an empty answer`);
+  }
+});
+
+test('Active Recall: Big-O spellings are equivalent', () => {
+  const same = [
+    ['O(n^2)', 'o(n^2)', 'O(n²)', 'O(n * n)', 'O(n**2)', 'n^2', ' O( n^2 ) '],
+    ['O(log n)', 'O(logn)', 'O(log(n))', 'O(log2 n)', 'o(LOG N)'],
+    ['O(n log n)', 'O(nlogn)', 'O(n * log n)', 'O(log n * n)', 'n log n'],
+    ['O(2^n)', 'O(2ⁿ)', 'o(2**n)'],
+    ['O(1)', 'o(1)', '1']
+  ];
+  for (const group of same) for (const v of group) assert.strictEqual(normalizeComplexity(v), normalizeComplexity(group[0]), `${v} != ${group[0]}`);
+  assert.notStrictEqual(normalizeComplexity('O(n)'), normalizeComplexity('O(n log n)'));
+  assert.notStrictEqual(normalizeComplexity('O(n^2)'), normalizeComplexity('O(2^n)'));
+  assert.notStrictEqual(normalizeComplexity('O(log n)'), normalizeComplexity('O(n)'));
+});
+
+test('Active Recall: float precision is enforced', () => {
+  const item = recallItems.find(i => i.id === 'iv-r-02');
+  assert.ok(checkRecallAnswer(item, '3.00 3.50').correct);
+  for (const wrong of ['3 3.5', '3.0 3.5', '3.00 3.5', '3.50 3.50']) assert.ok(!checkRecallAnswer(item, wrong).correct, `${wrong} accepted`);
+  assert.ok(checkRecallAnswer(item, '3 3.5').hint.length > 0, 'no formatting hint for a near miss');
+  const ieee = recallItems.find(i => i.id === 'iv-r-01');
+  assert.ok(checkRecallAnswer(ieee, '0.30000000000000004\n0').correct);
+  assert.ok(!checkRecallAnswer(ieee, '0.3 0').correct);
+  const py = recallItems.find(i => i.id === 'iv-r-24');
+  assert.ok(!checkRecallAnswer(py, 'false 0.9999999999999999 0.30000000000000004').correct, 'case is ignored for output');
 });
 
 test('the default filter (Fresher / Campus) is rich enough in both tabs', () => {
@@ -164,6 +228,35 @@ print(json.dumps(out))
       assert.strictEqual(r.status, 0, r.stderr);
       assert.strictEqual(norm(r.stdout), norm(item.options[item.correctIndex]));
       item.options.forEach((o, i) => { if (i !== item.correctIndex) assert.notStrictEqual(norm(o), norm(r.stdout), `distractor ${i} is also correct`); });
+    });
+  }
+
+  // ---- active recall: ports print the answer, complexity models grow at the stated rate
+  for (const item of recallItems.filter(i => i.port)) {
+    test(`${item.id}: Python port prints the typed-in answer`, () => {
+      const r = runPy(item.port);
+      assert.strictEqual(r.status, 0, r.stderr);
+      assert.ok(checkRecallAnswer(item, r.stdout).correct, `port printed ${JSON.stringify(r.stdout)}, answer is ${item.answer}`);
+    });
+  }
+  test('every Python active-recall output item has an executed port', () => {
+    recallItems.filter(i => i.language === 'python' && i.answerType === 'output').forEach(i => assert.ok(i.port, `${i.id} has no port`));
+  });
+  const recallModels = recallItems.filter(i => i.model);
+  test('every complexity recall item has an executed model', () => {
+    recallItems.filter(i => i.answerType === 'complexity').forEach(i => assert.ok(i.model, `${i.id} has no model`));
+  });
+  const recallClass = { 'o(1)': 'const', 'o(logn)': 'log', 'o(n)': 'linear', 'o(nlogn)': 'nlogn', 'o(n^2)': 'quad', 'o(2^n)': 'exp' };
+  const recallRun = runPy(driver, JSON.stringify(recallModels.map(i => ({ id: i.id, src: i.model, sizes: SIZES(recallClass[normalizeComplexity(i.answer)]) }))));
+  let recallCounts = {};
+  try { recallCounts = JSON.parse(recallRun.stdout); } catch (e) { /* reported below */ }
+  for (const item of recallModels) {
+    test(`${item.id}: measured growth matches ${item.answer}`, () => {
+      assert.strictEqual(recallRun.status, 0, recallRun.stderr);
+      const kind = recallClass[normalizeComplexity(item.answer)];
+      assert.ok(kind, `unknown class ${item.answer}`);
+      const [a, b] = recallCounts[item.id];
+      assert.ok(classify(kind, a, b), `ops grew ${a} -> ${b} (x${(b / a).toFixed(2)}), which is not ${item.answer}`);
     });
   }
 

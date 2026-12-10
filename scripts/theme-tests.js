@@ -281,5 +281,31 @@ check('shuffle salt migration exists', () => {
   assert.ok(fs.existsSync(new URL('../server/migrations/007_shuffle_salt.sql', import.meta.url)));
 });
 
+check('mobile.css only styles phones and small tablets (desktop above 768px is untouched)', () => {
+  const mobile = fs.readFileSync(new URL('../src/styles/mobile.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  let i = 0;
+  while (i < mobile.length) {
+    const open = mobile.indexOf('{', i);
+    if (open < 0) { assert.strictEqual(mobile.slice(i).trim(), '', 'stray text at the end of mobile.css'); break; }
+    const head = mobile.slice(i, open).trim();
+    const ok = /^@media \(max-width: (768|480)px\)( and \(prefers-reduced-motion: reduce\))?$/.test(head) || /^@keyframes [\w-]+$/.test(head);
+    assert.ok(ok, 'top-level rule outside a phone media query: ' + head);
+    let depth = 0;
+    let j = open;
+    for (; j < mobile.length; j++) {
+      if (mobile[j] === '{') depth++;
+      else if (mobile[j] === '}' && --depth === 0) break;
+    }
+    assert.strictEqual(depth, 0, 'unbalanced braces in mobile.css');
+    i = j + 1;
+  }
+  assert.ok(html.includes('/src/styles/mobile.css'), 'mobile.css is not linked from index.html');
+});
+
+check('index.html has the viewport meta and Open Graph tags', () => {
+  assert.ok(html.includes('<meta name="viewport" content="width=device-width, initial-scale=1.0">'));
+  for (const prop of ['og:title', 'og:description', 'og:type', 'og:url']) assert.ok(html.includes('property="' + prop + '"'), 'missing ' + prop);
+});
+
 console.log(passed + ' theme/track/order checks passed');
 if (process.exitCode) console.error('SOME CHECKS FAILED');

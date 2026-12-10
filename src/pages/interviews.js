@@ -1,20 +1,27 @@
-// interviews.js — Interview Vault (#/interviews).
-// Tab A: Rapid Complexity & Viva Flashcards (MCQs, +15 XP).  Tab B: Multi-Line Code Debugging Arena (+35 XP).
-// Code is never executed: debugging answers are graded by the same token-based verifier as the main game.
+// interviews.js — Interview Vault (#/interviews), three modes:
+//   Mode 1 Conceptual & Trap MCQs (+15 XP)   Mode 2 Active Recall, typed answers with no options (+20 XP)
+//   Mode 3 Multi-Line Interview Debugging (+35 XP)
+// Code is never executed: debugging answers are graded by the same token-based verifier as the main game, typed answers
+// by src/game/recall.js.
 import {
-  vivaItems, debugItems, COMPANIES, TIERS, LANGUAGES, COMPANY_BY_ID, TIER_BY_ID,
-  filterItems, validateInterviewItem, VIVA_XP, DEBUG_XP
+  vivaItems, recallItems, debugItems, COMPANIES, TIERS, LANGUAGES, COMPANY_BY_ID, TIER_BY_ID,
+  filterItems, validateInterviewItem, VIVA_XP, RECALL_XP, DEBUG_XP
 } from '../data/interview-vault.js';
 import { verifySubmission } from '../game/verifier.js';
+import { checkRecallAnswer, RECALL_CHIPS } from '../game/recall.js';
+import { solutionAlternatives } from '../game/alternatives.js';
 import { getPlayer, completeInterview } from '../game/player.js';
 import { highlightCode } from '../utils/syntax.js';
 import { escapeHtml, showToast } from '../utils/helpers.js';
 import { getTrack, setTrack } from '../utils/track.js';
-import { orderItems, shuffleButtonHtml, canShuffle } from '../game/order.js';
+import { orderByRank, shuffleButtonHtml, canShuffle } from '../game/order.js';
 
 // Only items that would render and grade completely are ever offered.
 const VIVA = vivaItems.filter(i => validateInterviewItem(i).length === 0);
+const RECALL = recallItems.filter(i => validateInterviewItem(i).length === 0);
 const DEBUG = debugItems.filter(i => validateInterviewItem(i).length === 0);
+const SOURCE = { viva: VIVA, recall: RECALL, debug: DEBUG };
+const TIER_RANK = { fresher: 0, experienced: 1 };
 
 const TIER_FILTERS = [
   { id: 'all', label: 'All Levels' },
@@ -38,9 +45,12 @@ let hintLevel = 0; // debugging: hints revealed
 let lastRun = null; // debugging: result of the last Run / Test or Submit
 let showReference = false;
 const drafts = {}; // debugging: editor text per challenge, kept while switching cards
+const recallDrafts = {}; // active recall: typed answer per item
+let recallResult = null; // active recall: { correct, firstTime, xp, hint, revealed }
 
+/** Fresher / campus questions first, then experienced rounds; the per-account shuffle stays inside each tier. */
 function listForTab() {
-  return orderItems(filterItems(tab === 'viva' ? VIVA : DEBUG, filters), 'vault:' + tab);
+  return orderByRank(filterItems(SOURCE[tab], filters), 'vault:' + tab, i => TIER_RANK[i.tier] ?? 9);
 }
 
 function currentCard() {
@@ -54,6 +64,7 @@ function currentCard() {
     hintLevel = 0;
     lastRun = null;
     showReference = false;
+    recallResult = null;
   }
   return { items, item };
 }
@@ -92,7 +103,7 @@ function pill(group, opt, count) {
 }
 
 function filterBar() {
-  const source = tab === 'viva' ? VIVA : DEBUG;
+  const source = SOURCE[tab];
   const count = (group, id) => filterItems(source, { ...filters, [group]: id }).length;
   const row = (label, group, opts) => `
     <div class="iv-filter-row">
@@ -183,7 +194,63 @@ function vivaCard(item, items) {
     </article>`;
 }
 
-// ---------------------------------------------------------------- Tab B: debugging arena
+// ---------------------------------------------------------------- Mode 2: active recall (type-in)
+function recallCard(item, items) {
+  const done = completedIds();
+  const typed = recallDrafts[item.id] || '';
+  const r = recallResult;
+  const isComplexity = item.answerType === 'complexity';
+  const reveal = r && (r.correct || r.revealed) ? `
+    <div class="iv-reveal ${r.correct ? 'is-right' : 'is-wrong'}" role="status">
+      <div class="iv-reveal-head">${r.correct
+        ? (r.firstTime ? `Correct! +${r.xp} XP` : 'Correct! (already solved, no repeat XP)')
+        : 'Answer revealed (no XP this time)'}</div>
+      <h3 class="iv-reveal-title">Answer: <code class="iv-answer">${escapeHtml(item.answer)}</code></h3>
+      <p class="iv-reveal-text">${escapeHtml(item.explanation)}</p>
+      <div class="iv-row"><button type="button" class="iv-btn iv-btn-primary" data-act="next">${index + 1 < items.length ? 'Next question →' : 'Back to the first question'}</button></div>
+    </div>` : '';
+  const miss = r && !r.correct && !r.revealed ? `
+    <div class="iv-miss" role="status">
+      <strong>Not quite.</strong> ${escapeHtml(r.hint || 'Trace the code again line by line.')}
+      <button type="button" class="iv-link" data-act="reveal-recall">Show the answer</button>
+    </div>` : '';
+  const locked = r && (r.correct || r.revealed);
+
+  return `
+    <article class="iv-card">
+      <div class="iv-badges">
+        ${companyBadge(item)}${tierBadge(item)}
+        <span class="iv-tag">${escapeHtml(LANG_LABEL[item.language])}</span>
+        <span class="iv-tag">${escapeHtml(item.topic)}</span>
+        <span class="iv-xp">+${RECALL_XP} XP</span>
+        ${done.has(item.id) ? '<span class="iv-solved">Solved</span>' : ''}
+      </div>
+      <h2 class="iv-title">${escapeHtml(item.title)}</h2>
+      ${codeBlock(item.code, item.language, FILE_NAME[item.language] || 'snippet')}
+      <p class="iv-question">${escapeHtml(item.question)}</p>
+      <form class="iv-recall" data-recall-form autocomplete="off">
+        <label class="iv-recall-label" for="iv-recall-input">${isComplexity ? 'Your Big-O answer' : 'Exact output'}</label>
+        <input id="iv-recall-input" class="iv-recall-input" type="text" value="${escapeHtml(typed)}"
+          placeholder="${isComplexity ? 'e.g. O(n log n)' : 'Type exactly what is printed'}"
+          autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ${locked ? 'disabled' : ''}>
+        ${isComplexity ? `<div class="iv-ins" role="group" aria-label="Insert notation">${RECALL_CHIPS.map(c => `<button type="button" class="iv-ins-chip" data-act="ins" data-ins="${escapeHtml(c)}" ${locked ? 'disabled' : ''}>${escapeHtml(c)}</button>`).join('')}</div>` : ''}
+        <p class="iv-recall-help">${isComplexity
+          ? 'Any spelling works: O(n^2), O(n²), O(n * n) and n^2 are the same answer. Give the tightest bound.'
+          : 'Separate lines with spaces. Case and every digit count: 0.30 and 0.3 are different answers.'}</p>
+      </form>
+      ${miss}
+      <div class="iv-row iv-row-split">
+        <div class="iv-row">
+          <button type="button" class="iv-link" data-act="prev" ${index === 0 ? 'disabled' : ''}>← Previous</button>
+          <button type="button" class="iv-link" data-act="next">Skip →</button>
+        </div>
+        <button type="button" class="iv-btn iv-btn-primary" data-act="submit-recall" ${locked ? 'disabled' : ''}>Check answer</button>
+      </div>
+      ${reveal}
+    </article>`;
+}
+
+// ---------------------------------------------------------------- Mode 3: debugging arena
 function currentCode(item) {
   return Object.prototype.hasOwnProperty.call(drafts, item.id) ? drafts[item.id] : item.buggyCode;
 }
@@ -245,8 +312,16 @@ function interviewerPanel(item) {
         <div><h4>Optimal complexity</h4><p>${escapeHtml(iv.complexity)}</p></div>
       </div>
       <button type="button" class="iv-link" data-act="toggle-ref">${showReference ? 'Hide' : 'Show'} the reference fix</button>
-      ${showReference ? `<div class="iv-ref">${codeBlock(item.correctCode, item.language, 'reference fix')}</div>` : ''}
+      ${showReference ? `<div class="iv-ref">${codeBlock(item.correctCode, item.language, 'primary recommended fix')}${altsMarkup(item)}</div>` : ''}
     </section>`;
+}
+
+function altsMarkup(item) {
+  const alts = solutionAlternatives(item);
+  if (!alts.length) return '<p class="iv-alt-note">The checker also accepts formatting changes and equivalent forms such as i++ / ++i, p == NULL / !p and i < n / i <= n - 1.</p>';
+  return `<h4 class="iv-alts-head">Also valid alternatives</h4><ul class="iv-alts">${alts.map(a => `
+    <li><pre class="iv-alt-code"><code>${highlightCode(a.code, item.language)}</code></pre>
+    ${a.replaces ? `<div class="iv-alt-note">instead of <code>${escapeHtml(a.replaces)}</code>. ${escapeHtml(a.note)}</div>` : `<div class="iv-alt-note">${escapeHtml(a.note)}</div>`}</li>`).join('')}</ul>`;
 }
 
 function debugCard(item, items) {
@@ -307,13 +382,16 @@ export function render() {
   const { items, item } = currentCard();
   const done = completedIds();
   const solvedViva = VIVA.filter(i => done.has(i.id)).length;
+  const solvedRecall = RECALL.filter(i => done.has(i.id)).length;
   const solvedDebug = DEBUG.filter(i => done.has(i.id)).length;
-  const xpEarned = solvedViva * VIVA_XP + solvedDebug * DEBUG_XP;
+  const xpEarned = solvedViva * VIVA_XP + solvedRecall * RECALL_XP + solvedDebug * DEBUG_XP;
+  const cardFor = { viva: vivaCard, recall: recallCard, debug: debugCard }[tab];
+  const unit = { viva: 'Question', recall: 'Question', debug: 'Challenge' }[tab];
 
   const body = item
     ? `${chipStrip(items, done)}
-       <div class="iv-counter">${tab === 'viva' ? 'Flashcard' : 'Challenge'} <strong>${index + 1}</strong> of ${items.length}</div>
-       ${tab === 'viva' ? vivaCard(item, items) : debugCard(item, items)}`
+       <div class="iv-counter">${unit} <strong>${index + 1}</strong> of ${items.length}</div>
+       ${cardFor(item, items)}`
     : `<div class="iv-empty">
          <h3>No questions match these filters</h3>
          <p>Try another company or language, or widen the experience tier.</p>
@@ -325,10 +403,11 @@ export function render() {
     <header class="iv-head">
       <div>
         <h1>Interview Vault</h1>
-        <p>Company-style complexity flashcards and real debugging rounds. Start with the Fresher / Campus set, then step up to Systems rounds.</p>
+        <p>Placement-style questions in three modes: trap MCQs, typed answers with no options, and multi-line debugging rounds. Start with the Fresher / Campus set, then step up to Experienced / Systems rounds.</p>
       </div>
       <div class="iv-stats">
-        <span><strong>${solvedViva}</strong>/${VIVA.length} flashcards</span>
+        <span><strong>${solvedViva}</strong>/${VIVA.length} MCQs</span>
+        <span><strong>${solvedRecall}</strong>/${RECALL.length} type-in</span>
         <span><strong>${solvedDebug}</strong>/${DEBUG.length} debug rounds</span>
         <span><strong>${xpEarned}</strong> XP earned here</span>
       </div>
@@ -336,16 +415,19 @@ export function render() {
 
     <div class="iv-tabs" role="tablist" aria-label="Interview Vault sections">
       <button type="button" role="tab" aria-selected="${tab === 'viva'}" class="iv-tab${tab === 'viva' ? ' is-active' : ''}" data-act="tab" data-tab="viva">
-        <span>Rapid Complexity &amp; Viva Flashcards</span><small>${VIVA.length} MCQs · +${VIVA_XP} XP each</small>
+        <em>Mode 1</em><span>Conceptual &amp; Trap MCQs</span><small>${VIVA.length} questions · +${VIVA_XP} XP each</small>
+      </button>
+      <button type="button" role="tab" aria-selected="${tab === 'recall'}" class="iv-tab${tab === 'recall' ? ' is-active' : ''}" data-act="tab" data-tab="recall">
+        <em>Mode 2</em><span>Active Recall (Type-In)</span><small>${RECALL.length} questions · no options · +${RECALL_XP} XP each</small>
       </button>
       <button type="button" role="tab" aria-selected="${tab === 'debug'}" class="iv-tab${tab === 'debug' ? ' is-active' : ''}" data-act="tab" data-tab="debug">
-        <span>Multi-Line Code Debugging Arena</span><small>${DEBUG.length} bugs · +${DEBUG_XP} XP each</small>
+        <em>Mode 3</em><span>Multi-Line Interview Debugging</span><small>${DEBUG.length} rounds · +${DEBUG_XP} XP each</small>
       </button>
     </div>
 
     ${filterBar()}
     ${body}
-    <p class="iv-foot">Company tags show the interview pattern each question is modelled on, not official past papers. Flashcard answers and Big-O claims are machine-checked; C, C++ and Java debugging fixes are graded by token matching.</p>
+    <p class="iv-foot">Company tags show the interview pattern each question is modelled on, not official past papers. Python answers and Big-O claims are machine-checked by running them; C, C++ and Java items are hand-traced, and debugging fixes are graded by token matching.</p>
   </div>`;
 }
 
@@ -424,6 +506,39 @@ export function init() {
         }
         break;
       }
+      case 'ins': {
+        const input = document.getElementById('iv-recall-input');
+        if (!input || input.disabled) return;
+        const ins = el.dataset.ins;
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? input.value.length;
+        const pad = /^[a-z0-9]/i.test(ins) && start > 0 && /[a-z0-9]$/i.test(input.value.slice(0, start)) ? ' ' : '';
+        input.value = input.value.slice(0, start) + pad + ins + input.value.slice(end);
+        const caret = start + pad.length + ins.length;
+        recallDrafts[item.id] = input.value;
+        input.focus();
+        input.setSelectionRange(caret, caret);
+        return; // no re-render: keep focus and the on-screen keyboard
+      }
+      case 'submit-recall': {
+        if (!item || (recallResult && (recallResult.correct || recallResult.revealed))) return;
+        const typed = readRecall(item);
+        const verdict = checkRecallAnswer(item, typed);
+        if (verdict.empty) { showToast('Type your answer first', 'warning'); return; }
+        if (verdict.correct) {
+          const award = completeInterview(item.id, RECALL_XP);
+          recallResult = { correct: true, firstTime: award.firstTime, xp: award.xpEarned };
+          showToast(award.firstTime ? `Correct! +${award.xpEarned} XP` : 'Correct! Already solved, so no repeat XP.', 'success');
+          if (award.leveledUp) showToast(`Level up! You reached level ${award.newLevel}.`, 'success', 4500);
+        } else {
+          recallResult = { correct: false, hint: verdict.hint };
+          showToast('Not quite. Check the hint and try again.', 'error');
+        }
+        break;
+      }
+      case 'reveal-recall':
+        recallResult = { correct: false, revealed: true };
+        break;
       case 'hint':
         hintLevel = Math.min(item.hints.length, hintLevel + 1);
         break;
@@ -461,6 +576,16 @@ export function init() {
     refresh();
   });
 
+  // Active recall: keep the typed text, Enter checks the answer
+  const recallInput = document.getElementById('iv-recall-input');
+  if (recallInput && item) {
+    recallInput.addEventListener('input', () => { recallDrafts[item.id] = recallInput.value; });
+    root.querySelector('[data-recall-form]')?.addEventListener('submit', e => {
+      e.preventDefault();
+      root.querySelector('[data-act="submit-recall"]')?.click();
+    });
+  }
+
   // Debugging editor: live highlighting, scroll sync, Tab inserts four spaces
   const editor = document.getElementById('iv-editor');
   if (editor && item) {
@@ -481,6 +606,13 @@ export function init() {
       }
     });
   }
+}
+
+function readRecall(item) {
+  const el = document.getElementById('iv-recall-input');
+  const text = el ? el.value : (recallDrafts[item.id] || '');
+  recallDrafts[item.id] = text;
+  return text;
 }
 
 function readEditor(item) {
@@ -509,7 +641,9 @@ function ensureStyles() {
   .iv-stats span { background: var(--bg-181c24); border: 1px solid var(--bd-262a33); border-radius: 0.5rem; padding: 0.35rem 0.7rem; font-size: 0.8rem; color: var(--tx-9aa4b2); }
   .iv-stats strong { color: var(--tx-22c55e); }
 
-  .iv-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 1rem; }
+  .iv-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 1rem; }
+  .iv-tab em { font-style: normal; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tx-6b7686); }
+  .iv-tab.is-active em { color: var(--tx-4ade80); }
   .iv-tab { text-align: left; background: var(--bg-12161d); border: 1px solid var(--bd-262a33); border-radius: 0.7rem; padding: 0.8rem 1rem; color: var(--tx-9aa4b2); cursor: pointer; display: flex; flex-direction: column; gap: 0.15rem; font: inherit; transition: border-color .15s, background .15s, color .15s; }
   .iv-tab span { font-weight: 700; font-size: 0.95rem; }
   .iv-tab small { font-size: 0.75rem; opacity: 0.92; }
@@ -621,6 +755,23 @@ function ensureStyles() {
   .iv-looks h4 { margin: 0 0 0.25rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--tx-86efac); }
   .iv-looks p { margin: 0; line-height: 1.55; color: var(--tx-cdd3de); font-size: 0.88rem; }
   .iv-ref { margin-top: 0.6rem; }
+
+  .iv-recall { display: flex; flex-direction: column; gap: 0.5rem; }
+  .iv-recall-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--tx-6b7686); }
+  .iv-recall-input { width: 100%; min-height: 2.9rem; padding: 0.65rem 0.85rem; border-radius: 0.55rem; background: var(--bg-0c1017); border: 1px solid var(--bd-2a303b); color: var(--tx-dfe2ee); font: 1rem/1.4 var(--font-code), monospace; }
+  .iv-recall-input:focus { outline: none; border-color: var(--bd-22c55e); box-shadow: 0 0 0 3px rgba(var(--rgb-22c55e), 0.18); }
+  .iv-recall-input:disabled { opacity: 0.75; }
+  .iv-ins { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .iv-ins-chip { min-width: 2.6rem; min-height: 2.25rem; padding: 0.3rem 0.65rem; border-radius: 0.45rem; background: var(--bg-181c24); border: 1px solid var(--bd-2a303b); color: var(--tx-dfe2ee); font: 0.85rem var(--font-code), monospace; cursor: pointer; }
+  .iv-ins-chip:hover:not(:disabled) { border-color: var(--bd-22c55e); color: var(--tx-4ade80); }
+  .iv-recall-help { margin: 0; font-size: 0.78rem; color: var(--tx-9aa4b2); line-height: 1.5; }
+  .iv-miss { border: 1px solid var(--bd-f87171); background: rgba(var(--rgb-f87171), 0.07); border-radius: 0.6rem; padding: 0.7rem 0.9rem; color: var(--tx-dfe2ee); font-size: 0.88rem; line-height: 1.5; display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; align-items: baseline; }
+  .iv-answer { font-family: var(--font-code), monospace; background: var(--bg-0c1017); padding: 0.1rem 0.4rem; border-radius: 0.3rem; overflow-wrap: anywhere; }
+  .iv-alts-head { margin: 0.8rem 0 0.4rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--tx-86efac); }
+  .iv-alts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+  .iv-alt-code { margin: 0; padding: 0.45rem 0.7rem; background: var(--bg-0c1017); border: 1px solid var(--bd-262a33); border-radius: 0.45rem; font: 0.8rem/1.5 var(--font-code), monospace; color: var(--tx-dfe2ee); overflow-x: auto; white-space: pre; }
+  .iv-alt-note { margin: 0.25rem 0 0; font-size: 0.8rem; color: var(--tx-9aa4b2); line-height: 1.5; overflow-wrap: anywhere; }
+  .iv-alt-note code { font-family: var(--font-code), monospace; }
 
   .iv-empty { text-align: center; padding: 2.5rem 1rem; background: var(--bg-12161d); border: 1px dashed var(--bd-3a4150); border-radius: 0.9rem; }
   .iv-empty h3 { margin: 0 0 0.4rem; }
