@@ -6,6 +6,7 @@ import { getPlayer, completeCodeIq } from '../game/player.js';
 import { escapeHtml, showToast } from '../utils/helpers.js';
 import { getTrack, setTrack, TRACKS } from '../utils/track.js';
 import { orderByRank, shuffleButtonHtml } from '../game/order.js';
+import { feedbackBarHtml, recordAttempt } from '../game/feedback.js';
 
 let activeCategory = 'all';
 let currentItemIndex = 0;
@@ -347,6 +348,7 @@ export function render() {
       </div>
 
       ${explanationBox}
+      ${feedbackBarHtml({ id: item.id, title: item.title, module: 'codeiq', language: item.language })}
     </section>
   </div>
   `;
@@ -463,7 +465,9 @@ export function init(params) {
         showToast(item.type === 'find-line' ? 'Click the line you think is wrong first' : 'Please select one of the options first', 'warning');
         return;
       }
-      if (isAnswerCorrect(item)) {
+      const correct = isAnswerCorrect(item);
+      recordAttempt({ id: item.id, title: item.title, module: 'codeiq', language: item.language }, correct);
+      if (correct) {
         const award = completeCodeIq(item.id, item.points);
         const earned = award && award.firstTime ? (award.pointsEarned || item.points) : 0;
         answered = { correct: true, earned };

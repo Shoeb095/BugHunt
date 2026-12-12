@@ -1,7 +1,8 @@
 import { getPlayer, updateSettings, savePlayer } from '../game/player.js';
 import { getAllChallenges } from '../data/challenges.js';
 import { navigate } from '../router.js';
-import { apiResetProgress, apiGetMe, apiChangePassword } from '../utils/api.js';
+import { apiResetProgress, apiGetMe, apiChangePassword, apiGetProfile, apiUpdateLab } from '../utils/api.js';
+import { isLoggedIn } from '../game/auth.js';
 import { mergeServerProgress } from '../game/player.js';
 import { showToast, escapeHtml } from '../utils/helpers.js';
 
@@ -98,6 +99,19 @@ export function render(params) {
               <small class="setting-note" id="username-note">Username is permanent and cannot be changed once created.</small>
             </div>
           </div>
+
+          <form class="pw-form" id="lab-details-form" autocomplete="on" novalidate>
+            <h3 class="pw-title">🎓 Lab record (optional)</h3>
+            <p class="setting-desc" style="margin:0 0 0.5rem">Your name and college email help your instructor match this account to the lab register. Only the administrator can see them; they never appear on the leaderboard.</p>
+            <label>Full name
+              <input type="text" class="setting-input" id="lab-full-name" maxlength="80" autocomplete="name" placeholder="e.g. Asha Rao">
+            </label>
+            <label>Email
+              <input type="email" class="setting-input" id="lab-email" maxlength="254" autocomplete="email" placeholder="e.g. asha@college.edu">
+            </label>
+            <button type="submit" class="action-btn" id="lab-save">Save lab details</button>
+            <div class="pw-feedback" id="lab-feedback" role="status" aria-live="polite"></div>
+          </form>
 
           <form class="pw-form" id="change-password-form" autocomplete="off" novalidate>
             <h3 class="pw-title">🔑 Change Password</h3>
@@ -299,6 +313,29 @@ export function init(params) {
       fontSize: document.getElementById('set-font').value
     };
     updateSettings(newSettings);
+  }
+
+  // Lab record: optional name and email, visible to the administrator only
+  const labForm = document.getElementById('lab-details-form');
+  if (labForm) {
+    if (!isLoggedIn()) labForm.hidden = true;
+    else {
+      const nameEl = document.getElementById('lab-full-name');
+      const emailEl = document.getElementById('lab-email');
+      const labFeedback = document.getElementById('lab-feedback');
+      apiGetProfile().then(res => {
+        if (res.ok && res.lab) { nameEl.value = res.lab.full_name || ''; emailEl.value = res.lab.email || ''; }
+      }).catch(() => {});
+      labForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('lab-save');
+        btn.disabled = true;
+        const res = await apiUpdateLab({ full_name: nameEl.value, email: emailEl.value });
+        btn.disabled = false;
+        labFeedback.textContent = res.ok && res.success ? 'Saved.' : (res.message || 'Could not save.');
+        labFeedback.className = `pw-feedback ${res.ok && res.success ? 'ok' : 'err'}`;
+      });
+    }
   }
 
   // Change password (the server re-checks everything; these checks just save a round trip)

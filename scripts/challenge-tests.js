@@ -15,6 +15,10 @@ import { vivaItems, recallItems } from '../src/data/interview-vault.js';
 import { codeIqItems } from '../src/data/codeiq-data.js';
 import { checkRecallAnswer, normalizeComplexity } from '../src/game/recall.js';
 import { orderByRank, difficultyRank } from '../src/game/order.js';
+import { detectOs, deviceSummary, deviceRecord } from '../src/utils/device.js';
+import { summarizeMock } from '../src/game/mock-timer.js';
+import { catalogItem, catalogTotals } from '../src/data/catalog.js';
+import { studentsCsv, filterStudents } from '../src/pages/admin.js';
 import { PREVIEW_CHALLENGES, PREVIEW_CHALLENGE_IDS, isPreviewChallengeId } from '../src/data/preview-challenges.js';
 import { getRootCause, languageLabel } from '../src/game/explain.js';
 import { getFullSolution, getTotalHints, solutionXP, SOLUTION_XP_PERCENT } from '../src/game/hints.js';
@@ -378,6 +382,68 @@ test('Bug Hunt zone order never puts a harder mission ahead of an easier one, fo
       for (let i = 1; i < ranks.length; i++) assert(ranks[i] >= ranks[i - 1], `${zone.id} with seed "${seed}" goes back from rank ${ranks[i - 1]} to ${ranks[i]}`);
     }
   }
+});
+
+test('OS detection: Android and iPhone/iPad are matched before Linux and macOS', () => {
+  const cases = [
+    ['Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36', 'Android'],
+    ['Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36', 'Android'],
+    ['Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/23.0 Chrome/115.0 Mobile Safari/537.36', 'Android'],
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1', 'iOS'],
+    ['Mozilla/5.0 (iPad; CPU OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0 Mobile/15E148 Safari/604.1', 'iOS'],
+    ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', 'Linux'],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15', 'macOS'],
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0', 'Windows'],
+    ['Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', 'ChromeOS']
+  ];
+  for (const [ua, os] of cases) assert.strictEqual(detectOs(ua), os, ua);
+  // Android Chrome in "desktop site" mode sends a Linux User-Agent; the Sec-CH-UA-Platform hint still says Android
+  assert.strictEqual(detectOs(deviceRecord('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36', '"Android"')), 'Android');
+  assert.strictEqual(deviceSummary(cases[0][0]), 'Chrome on Android');
+  assert.strictEqual(deviceSummary(cases[2][0]), 'Samsung Internet on Android');
+  assert.strictEqual(deviceSummary(''), 'Unknown device');
+});
+
+test('mock-test summary: accuracy, first-try rate, average time and weak topics', () => {
+  const t0 = 1_000_000;
+  const session = { module: 'bughunt', minutes: 15, startedAt: t0, endsAt: t0 + 15 * 60000, results: [
+    { id: 'a', title: 'A', topic: 'memory', passed: false, at: t0 + 60000 },
+    { id: 'a', title: 'A', topic: 'memory', passed: true, at: t0 + 120000 },
+    { id: 'b', title: 'B', topic: 'logic', passed: true, at: t0 + 180000 },
+    { id: 'c', title: 'C', topic: 'memory', passed: false, at: t0 + 240000 }
+  ] };
+  const sum = summarizeMock(session, t0 + 300000);
+  assert.strictEqual(sum.attempted, 3);
+  assert.strictEqual(sum.solved, 2);
+  assert.strictEqual(sum.accuracy, 67);
+  assert.strictEqual(sum.firstTry, 33);
+  assert.strictEqual(sum.avgSecondsPerQuestion, 100);
+  assert.deepStrictEqual(sum.weakTopics, ['memory']);
+  assert.strictEqual(summarizeMock({ ...session, results: [] }, t0 + 1000).accuracy, 0);
+});
+
+test('catalog: every question id in every module resolves to a title, module and route', () => {
+  for (const c of challenges) { const e = catalogItem(c.id); assert(e && e.module === 'bughunt' && e.title && e.route, c.id); }
+  for (const i of [...vivaItems, ...recallItems]) assert.strictEqual(catalogItem(i.id).module, 'interview', i.id);
+  const totals = catalogTotals();
+  assert.strictEqual(totals.byModule.bughunt, challenges.length);
+  assert.strictEqual(totals.byVaultMode.recall, recallItems.length);
+  assert(!('errors' in totals.byModule), 'the reading module has nothing to complete');
+});
+
+test('admin CSV export neutralises spreadsheet formulas and quotes every cell; student filters work', () => {
+  const csv = studentsCsv([{ full_name: '=HYPERLINK("http://x")', username: 'a"b', email: '+1@x.test', xp: 5, solved: { bughunt: 2, learn: 1 }, streak: 1, created_at: '2026-12-01T00:00:00Z', last_active: null, device: 'Chrome on Android', is_disabled: 0 }]);
+  const row = csv.split('\r\n')[1];
+  assert(row.startsWith('"\'=HYPERLINK(""http://x"")"'), row);
+  assert(row.includes('"a""b"') && row.includes('"\'+1@x.test"') && row.includes('"3"'), row);
+  const users = [
+    { username: 'zed', full_name: 'Asha Rao', email: 'asha@x.test', solved: { bughunt: 0 }, last_active: new Date().toISOString() },
+    { username: 'bo', full_name: '', email: '', solved: { bughunt: 3 }, last_active: '2020-01-01T00:00:00Z' }
+  ];
+  assert.deepStrictEqual(filterStudents(users, 'ASHA', 'all').map(u => u.username), ['zed']);
+  assert.deepStrictEqual(filterStudents(users, 'asha@', 'all').map(u => u.username), ['zed']);
+  assert.deepStrictEqual(filterStudents(users, '', 'active').map(u => u.username), ['zed']);
+  assert.deepStrictEqual(filterStudents(users, '', 'inactive').map(u => u.username), ['zed']);
 });
 
 console.log(`\n${passed}/${total} challenge checks passed (${challenges.length} challenges: ${bugHunts.length} bug-hunt, ${predicts.length} predict-output)`);

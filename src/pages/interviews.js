@@ -1,6 +1,6 @@
 // interviews.js — Interview Vault (#/interviews), three modes:
-//   Mode 1 Conceptual & Trap MCQs (+15 XP)   Mode 2 Active Recall, typed answers with no options (+20 XP)
-//   Mode 3 Multi-Line Interview Debugging (+35 XP)
+//   Mode 1 Conceptual & Trap MCQs (+25 XP)   Mode 2 Active Recall, typed answers with no options (+40 XP)
+//   Mode 3 Multi-Line Interview Debugging (+50 XP)
 // Code is never executed: debugging answers are graded by the same token-based verifier as the main game, typed answers
 // by src/game/recall.js.
 import {
@@ -10,6 +10,8 @@ import {
 import { verifySubmission } from '../game/verifier.js';
 import { checkRecallAnswer, RECALL_CHIPS } from '../game/recall.js';
 import { solutionAlternatives } from '../game/alternatives.js';
+import { feedbackBarHtml, recordAttempt } from '../game/feedback.js';
+import { mockTimerControlHtml } from '../game/mock-timer.js';
 import { getPlayer, completeInterview } from '../game/player.js';
 import { highlightCode } from '../utils/syntax.js';
 import { escapeHtml, showToast } from '../utils/helpers.js';
@@ -116,6 +118,7 @@ function filterBar() {
       ${row('Company', 'company', COMPANY_FILTERS)}
       ${row('Language', 'language', LANGUAGE_FILTERS)}
       ${canShuffle() ? `<div class="iv-filter-row"><span class="iv-filter-label">Question order</span>${shuffleButtonHtml()}</div>` : ''}
+      <div class="iv-filter-row">${mockTimerControlHtml('interview')}</div>
     </div>`;
 }
 
@@ -191,8 +194,11 @@ function vivaCard(item, items) {
         <button type="button" class="iv-btn iv-btn-primary" data-act="submit-viva" ${answered ? 'disabled' : ''}>Submit answer</button>
       </div>
       ${explanation}
+      ${feedbackBarHtml(fbCtx(item))}
     </article>`;
 }
+
+const fbCtx = item => ({ id: item.id, title: item.title, module: 'interview', language: item.language });
 
 // ---------------------------------------------------------------- Mode 2: active recall (type-in)
 function recallCard(item, items) {
@@ -247,6 +253,7 @@ function recallCard(item, items) {
         <button type="button" class="iv-btn iv-btn-primary" data-act="submit-recall" ${locked ? 'disabled' : ''}>Check answer</button>
       </div>
       ${reveal}
+      ${feedbackBarHtml(fbCtx(item))}
     </article>`;
 }
 
@@ -373,6 +380,7 @@ function debugCard(item, items) {
       </div>
       ${checksPanel()}
       ${solved ? interviewerPanel(item) : ''}
+      ${feedbackBarHtml(fbCtx(item))}
     </article>`;
 }
 
@@ -495,6 +503,7 @@ export function init() {
         if (!item || answered) return;
         if (selected === null) { showToast('Pick one of the four options first', 'warning'); return; }
         const correct = selected === item.correctIndex;
+        recordAttempt(fbCtx(item), correct);
         if (correct) {
           const award = completeInterview(item.id, VIVA_XP);
           answered = { correct: true, firstTime: award.firstTime, xp: award.xpEarned };
@@ -525,6 +534,7 @@ export function init() {
         const typed = readRecall(item);
         const verdict = checkRecallAnswer(item, typed);
         if (verdict.empty) { showToast('Type your answer first', 'warning'); return; }
+        recordAttempt(fbCtx(item), verdict.correct);
         if (verdict.correct) {
           const award = completeInterview(item.id, RECALL_XP);
           recallResult = { correct: true, firstTime: award.firstTime, xp: award.xpEarned };
@@ -559,6 +569,7 @@ export function init() {
       case 'submit-fix': {
         const code = readEditor(item);
         const result = evaluate(item, code);
+        recordAttempt(fbCtx(item), result.verdict.passed);
         if (!result.verdict.passed) {
           lastRun = { ...result, solved: false };
           showToast(result.verdict.summary, 'error');

@@ -9,6 +9,8 @@ import { getTrack } from '../utils/track.js';
 import { simulateExecution, generateFivePointExplanation } from '../game/compiler-simulator.js';
 import { verifySubmission } from '../game/verifier.js';
 import { solutionAlternatives } from '../game/alternatives.js';
+import { feedbackBarHtml } from '../game/feedback.js';
+import { mockTimerControlHtml } from '../game/mock-timer.js';
 import { getTotalHints } from '../game/hints.js';
 import { getPlayer } from '../game/player.js';
 import { navigate } from '../router.js';
@@ -216,6 +218,9 @@ export function render(params) {
         padding: 1.25rem;
         gap: 1.25rem;
       }
+
+      .hunt-side-extras { display: flex; flex-direction: column; gap: 0.9rem; }
+      .hunt-side-extras .fb-bar { margin-top: 0; }
 
       .briefing-card-header {
         display: flex;
@@ -910,6 +915,10 @@ export function render(params) {
             <div class="matrix-top"><span>○ Test 3 · No regressions</span><span class="matrix-status-pill">Pending</span></div>
             <p class="matrix-desc">${isPredict ? 'Whitespace and case tolerant comparison' : 'The original buggy pattern is gone'}</p>
           </div>
+        </div>
+        <div class="hunt-side-extras">
+          ${mockTimerControlHtml('bughunt')}
+          ${feedbackBarHtml({ id: challenge.id, title: challenge.title, module: 'bughunt', language: challenge.language })}
         </div>
       </aside>
 

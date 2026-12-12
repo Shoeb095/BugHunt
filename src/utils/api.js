@@ -152,6 +152,17 @@ export function apiAdminDeleteLoginLogs(fromDate, toDate, tzOffset) {
   return apiRequest('/api/admin/login-logs', 'DELETE', { fromDate, toDate, tzOffset });
 }
 
+// Lab tooling (migration 008)
+export function apiUpdateLab(lab) { return apiRequest('/api/player/profile', 'PUT', { lab }); }
+export function apiVote(ctx, vote) { return apiRequest('/api/feedback/vote', 'POST', { ...ctx, vote }); }
+export function apiSendFeedback(ctx, message, vote) { return apiRequest('/api/feedback', 'POST', { ...ctx, message, vote }); }
+export function apiRecordAttempt(ctx, passed) { return apiRequest('/api/player/attempt', 'POST', { ...ctx, passed }, { keepalive: true }); }
+export function apiMyMistakes() { return apiRequest('/api/player/mistakes', 'GET'); }
+export function apiAdminStudent(id) { return apiRequest('/api/admin/student?id=' + encodeURIComponent(id), 'GET'); }
+export function apiAdminFeedback(status = 'open') { return apiRequest('/api/admin/feedback?status=' + encodeURIComponent(status), 'GET'); }
+export function apiAdminResolveFeedback(id, resolved = true) { return apiRequest('/api/admin/feedback/resolve', 'POST', { id, resolved }); }
+export function apiAdminAnalytics() { return apiRequest('/api/admin/analytics', 'GET'); }
+
 export function apiGetLeaderboard() {
   return apiRequest('/api/leaderboard', 'GET');
 }

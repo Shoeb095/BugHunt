@@ -9,6 +9,7 @@ import { openAuthModal } from '../game/auth.js';
 import { escapeHtml } from '../utils/helpers.js';
 import { getTrack, setTrack } from '../utils/track.js';
 import { orderByDifficulty, shuffleButtonHtml } from '../game/order.js';
+import { mockTimerControlHtml } from '../game/mock-timer.js';
 
 let activeLanguage = 'all';
 let activeDifficulty = 'all';
@@ -644,6 +645,7 @@ export function render(params) {
       />
       ${shuffleButtonHtml()}
     </div>
+    <div class="map-mock-row" style="margin: 0 0 1rem;">${mockTimerControlHtml('bughunt')}</div>
 
     <!-- Zones Grid -->
     <div class="zones-grid" id="zones-grid">

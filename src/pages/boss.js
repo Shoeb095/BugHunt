@@ -9,6 +9,7 @@ import { escapeHtml, showToast } from '../utils/helpers.js';
 import { highlightCode } from '../utils/syntax.js';
 import { getTrack, setTrack } from '../utils/track.js';
 import { orderByRank, shuffleButtonHtml } from '../game/order.js';
+import { feedbackBarHtml, recordAttempt } from '../game/feedback.js';
 
 let currentBossId = 'boss-c-inventory';
 let languageFilter = 'all';
@@ -255,6 +256,7 @@ export function render(params) {
     </div>
 
     <div id="boss-solution-slot">${(isDefeated || viewed) ? renderSolutionPanel(selectedBoss, isDefeated) : ''}</div>
+    ${feedbackBarHtml({ id: selectedBoss.id, title: selectedBoss.name || selectedBoss.title, module: 'boss', language: selectedBoss.language })}
   </div>
   `;
 }
@@ -382,6 +384,7 @@ export function init(params) {
     submitBtn.addEventListener('click', () => {
       const code = editor.value;
       const verdict = verifySubmission(boss, code);
+      recordAttempt({ id: boss.id, title: boss.name || boss.title, module: 'boss', language: boss.language }, verdict.passed);
 
       if (verdict.passed) {
         const alreadyDefeated = hasCompletedBoss(boss.id);

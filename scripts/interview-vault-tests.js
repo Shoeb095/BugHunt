@@ -41,11 +41,12 @@ test('content volume: 24+ flashcards and 16+ debugging challenges', () => {
   assert.strictEqual(new Set(allInterviewItems.map(i => i.id)).size, allInterviewItems.length, 'duplicate ids');
 });
 
-test('XP values: +15 per flashcard, +35 per debugging challenge', () => {
-  assert.strictEqual(VIVA_XP, 15);
-  assert.strictEqual(DEBUG_XP, 35);
-  vivaItems.forEach(i => assert.strictEqual(i.xp, 15));
-  debugItems.forEach(i => assert.strictEqual(i.xp, 35));
+test('XP values: +25 per MCQ, +40 per typed answer, +50 per debugging round', () => {
+  assert.strictEqual(VIVA_XP, 25);
+  assert.strictEqual(DEBUG_XP, 50);
+  vivaItems.forEach(i => assert.strictEqual(i.xp, 25));
+  debugItems.forEach(i => assert.strictEqual(i.xp, 50));
+  recallItems.forEach(i => assert.strictEqual(i.xp, 40));
 });
 
 test('every company appears in at least two of the three modes; every language and tier in every mode', () => {
@@ -80,7 +81,7 @@ test('MCQ options are strictly distinct (case, spacing, quotes and ² vs ^2 igno
 
 test('Active Recall: 24+ type-in items, 6+ per language, no options, +${RECALL_XP} XP, output and complexity both present', () => {
   assert.ok(recallItems.length >= 24, `only ${recallItems.length}`);
-  assert.strictEqual(RECALL_XP, 20);
+  assert.strictEqual(RECALL_XP, 40);
   recallItems.forEach(i => { assert.ok(!('options' in i), `${i.id} has options`); assert.strictEqual(i.xp, RECALL_XP); });
   assert.ok(recallItems.some(i => i.answerType === 'complexity') && recallItems.some(i => i.answerType === 'output'));
   const floatItems = recallItems.filter(i => /\d\.\d/.test(i.answer));

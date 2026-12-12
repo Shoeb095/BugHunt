@@ -674,6 +674,99 @@ test('reset wipes progress (and only through its own endpoint)', async () => {
   assert.deepStrictEqual(me.json.progress.completedMissions, []);
 });
 
+test('feedback: votes and reports need a session, are validated, and reach the admin inbox with full context', async () => {
+  resetRateLimits();
+  const ctx = { itemId: 'c-x11', module: 'bughunt', language: 'c', title: 'Factorial Times Zero' };
+  assert.strictEqual((await call('POST', '/api/feedback/vote', { ...ctx, vote: 1 })).status, 401, 'anonymous vote');
+  assert.strictEqual((await call('POST', '/api/feedback', { ...ctx, message: 'hint is unclear' })).status, 401, 'anonymous report');
+
+  const student = await registerAs('Fb_Student');
+  await call('PUT', '/api/player/profile', { lab: { full_name: 'Asha Rao', email: 'asha@example.test' } }, student.token);
+  const bad = [{ ...ctx, itemId: '../x', vote: 1 }, { ...ctx, module: 'nope', vote: 1 }, { ...ctx, language: 'rust', vote: 1 }, { ...ctx, vote: 7 }];
+  for (const b of bad) assert.strictEqual((await call('POST', '/api/feedback/vote', b, student.token)).status, 400, JSON.stringify(b));
+  assert.strictEqual((await call('POST', '/api/feedback/vote', { ...ctx, vote: 1 }, student.token)).status, 200);
+  assert.strictEqual((await call('POST', '/api/feedback/vote', { ...ctx, vote: -1 }, student.token)).status, 200, 'a vote can change');
+  assert.strictEqual((await call('POST', '/api/feedback/vote', { ...ctx, vote: -1 }, student.token)).status, 200, 'and repeat');
+  const votes = await db.prepare('SELECT vote FROM challenge_votes WHERE item_id = ?').all('c-x11');
+  assert.deepStrictEqual(votes.map(v => Number(v.vote)), [-1], 'one vote per student and question');
+  assert.strictEqual((await call('POST', '/api/feedback', { ...ctx, message: 'x' }, student.token)).status, 400, 'too short');
+  const sent = await call('POST', '/api/feedback', { ...ctx, vote: -1, message: 'My ++i fix was rejected <script>alert(1)</script>' }, student.token);
+  assert.strictEqual(sent.status, 201, JSON.stringify(sent.json));
+
+  assert.strictEqual((await call('GET', '/api/admin/feedback', undefined, student.token)).status, 403, 'students cannot read the inbox');
+  const admin = await adminSession();
+  const inbox = await call('GET', '/api/admin/feedback', undefined, admin.token);
+  assert.strictEqual(inbox.status, 200);
+  const mine = inbox.json.items.filter(i => i.username === 'Fb_Student');
+  assert.strictEqual(mine.length, 2, 'one thumbs-down entry (not two) plus one written report');
+  const report = mine.find(i => i.kind === 'report');
+  assert.strictEqual(report.item_id, 'c-x11');
+  assert.strictEqual(report.item_title, 'Factorial Times Zero');
+  assert.strictEqual(report.module, 'bughunt');
+  assert.strictEqual(report.language, 'c');
+  assert.strictEqual(report.vote, -1);
+  assert.strictEqual(report.full_name, 'Asha Rao');
+  assert.strictEqual(report.email, 'asha@example.test');
+  assert.ok(report.created_at && report.message.includes('<script>'), 'message is stored as plain text (escaped when shown)');
+  assert.ok(inbox.json.open_count >= 2);
+  const resolved = await call('POST', '/api/admin/feedback/resolve', { id: report.id }, admin.token);
+  assert.strictEqual(resolved.status, 200);
+  assert.strictEqual(resolved.json.open_count, inbox.json.open_count - 1);
+  const users = await call('GET', '/api/admin/users', undefined, admin.token);
+  assert.strictEqual(users.json.open_feedback, resolved.json.open_count, 'the unread badge count matches');
+});
+
+test('attempts: wrong answers feed Review Mistakes and the admin analytics; the profile never leaks secrets', async () => {
+  resetRateLimits();
+  const s = await registerAs('Att_Student');
+  const ctx = { itemId: 'java-x23', module: 'bughunt', language: 'java', title: 'Post-Increment in a return' };
+  assert.strictEqual((await call('POST', '/api/player/attempt', { ...ctx, passed: 'yes' }, s.token)).status, 400);
+  for (const passed of [false, false, false, true]) assert.strictEqual((await call('POST', '/api/player/attempt', { ...ctx, passed }, s.token)).status, 200);
+  await call('POST', '/api/player/attempt', { itemId: 'iv-r-01', module: 'interview', language: 'c', passed: true }, s.token);
+  const mistakes = await call('GET', '/api/player/mistakes', undefined, s.token);
+  assert.deepStrictEqual(mistakes.json.mistakes.map(m => [m.item_id, Number(m.fails), Number(m.solves)]), [['java-x23', 3, 1]]);
+
+  const admin = await adminSession();
+  const stats = await call('GET', '/api/admin/analytics', undefined, admin.token);
+  assert.strictEqual(stats.status, 200);
+  const row = stats.json.struggled.find(r => r.item_id === 'java-x23');
+  assert.ok(row && row.fails === 3 && row.solves === 1 && row.ratio === 3, JSON.stringify(row));
+  assert.ok(Array.isArray(stats.json.votes) && Array.isArray(stats.json.modules));
+
+  const profile = await call('GET', '/api/admin/student?id=' + s.user.id, undefined, admin.token);
+  assert.strictEqual(profile.status, 200, JSON.stringify(profile.json));
+  const text = JSON.stringify(profile.json);
+  for (const secret of ['password_hash', '"salt"', 'token', s.token]) assert.ok(!text.includes(secret), 'profile exposes ' + secret);
+  assert.strictEqual(profile.json.student.username, 'Att_Student');
+  assert.ok(profile.json.student.attempts.some(a => a.item_id === 'iv-r-01'));
+  assert.strictEqual((await call('GET', '/api/admin/student?id=' + s.user.id, undefined, s.token)).status, 403, 'students cannot open profiles');
+  assert.strictEqual((await call('GET', '/api/admin/analytics', undefined, s.token)).status, 403);
+});
+
+test('lab details: optional name and email are validated', async () => {
+  resetRateLimits();
+  const s = await registerAs('Lab_Details');
+  const bad = await call('PUT', '/api/player/profile', { lab: { full_name: 'X', email: 'not-an-email' } }, s.token);
+  assert.strictEqual(bad.status, 400);
+  const ok = await call('PUT', '/api/player/profile', { lab: { full_name: '  Ravi\u0000 Kumar ', email: 'Ravi@Example.TEST' } }, s.token);
+  assert.strictEqual(ok.status, 200);
+  assert.deepStrictEqual(ok.json.lab, { full_name: 'Ravi Kumar', email: 'ravi@example.test' });
+});
+
+test('devices: an Android phone in desktop-site mode is still recorded as Android', async () => {
+  resetRateLimits();
+  const res = await fetch(base + '/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36', 'Sec-CH-UA-Platform': '"Android"' },
+    body: JSON.stringify({ username: 'Droid_User', password: PASSWORD })
+  });
+  assert.strictEqual(res.status, 201);
+  const admin = await adminSession();
+  const users = await call('GET', '/api/admin/users', undefined, admin.token);
+  const droid = users.json.users.find(u => u.username === 'Droid_User');
+  assert.strictEqual(droid.device, 'Chrome on Android');
+});
+
 for (const { name, fn } of queue) {
   total++;
   try {

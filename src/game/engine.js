@@ -7,6 +7,7 @@ import { updateStreak } from './streaks.js';
 import { checkAchievements } from './achievements.js';
 import { calculateXPReward, getLevelFromXP } from './xp.js';
 import { verifySubmission } from './verifier.js';
+import { recordAttempt } from './feedback.js';
 import { isLoggedIn } from './auth.js';
 import { recordPreviewSolve } from './preview-store.js';
 import { isPreviewChallengeId } from '../data/preview-challenges.js';
@@ -77,6 +78,7 @@ export function submitAnswer(userAnswer) {
 
   const challenge = mission.challenge;
   const verdict = verifySubmission(challenge, typeof userAnswer === 'string' ? userAnswer : '');
+  recordAttempt({ id: challenge.id, title: challenge.title, module: 'bughunt', language: challenge.language }, verdict.passed);
   const timeTaken = Math.max(1, Math.min(3600, Math.round((Date.now() - mission.startTime) / 1000)));
 
   if (!verdict.passed) {

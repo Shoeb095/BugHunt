@@ -15,6 +15,36 @@ import { TRACKS, getTrack, setTrack, trackLabel, countFor } from '../utils/track
 import { getCurrentMission } from '../game/engine.js';
 import { navigate } from '../router.js';
 import { formatNumber, escapeHtml } from '../utils/helpers.js';
+import { getReviewMistakes, syncMistakesFromServer, REVIEW_THRESHOLD } from '../game/feedback.js';
+import { MODULE_BY_ID, LANGUAGE_LABEL } from '../data/catalog.js';
+
+let showMistakes = false;
+
+/** "Review Mistakes": every question answered wrong REVIEW_THRESHOLD+ times, with a link to practise it again. */
+function mistakesPanelHtml() {
+  const list = getReviewMistakes();
+  if (!showMistakes) return '';
+  if (!list.length) {
+    return `<div class="rm-panel"><p class="rm-empty">Nothing to review yet. Any question you get wrong ${REVIEW_THRESHOLD} or more times is bookmarked here automatically, so you can come back to your weak spots.</p></div>`;
+  }
+  return `<div class="rm-panel"><ul class="rm-list">${list.slice(0, 30).map(m => {
+    const item = m.item;
+    const mod = MODULE_BY_ID[m.module] || MODULE_BY_ID[item && item.module] || { label: m.module, n: '' };
+    const route = (item && item.route) || (mod.route || '#/dashboard');
+    return `<li class="rm-item">
+      <div class="rm-main">
+        <a class="rm-title" href="${escapeHtml(route)}">${escapeHtml((item && item.title) || m.title || m.id)}</a>
+        <span class="rm-meta">${escapeHtml(mod.n ? `${mod.n}. ${mod.label}` : mod.label)}${m.language ? ` · ${escapeHtml(LANGUAGE_LABEL[m.language] || m.language)}` : ''} · ${m.fails} wrong${m.solves ? ' · since solved' : ''}</span>
+      </div>
+      <a class="rm-go" href="${escapeHtml(route)}">Practise again</a>
+    </li>`;
+  }).join('')}</ul></div>`;
+}
+
+function reviewPillHtml() {
+  const n = getReviewMistakes().length;
+  return `<button type="button" class="rm-pill${showMistakes ? ' is-on' : ''}" id="review-mistakes-pill" aria-expanded="${showMistakes}" aria-controls="review-mistakes-slot">📌 Review Mistakes <span class="rm-count">${n}</span></button>`;
+}
 
 export function render(params) {
   const player = getPlayer();
@@ -100,13 +130,32 @@ export function render(params) {
         .track-card-bar { display: block; height: 4px; border-radius: 999px; background: rgb(var(--ink) / calc(0.07 * var(--ink-k))); overflow: hidden; }
         .track-card-bar > span { display: block; height: 100%; min-width: 0; border-radius: inherit; background: var(--accent-brand); }
         .track-card.is-active { border-color: var(--accent-brand); box-shadow: inset 0 0 0 1px var(--accent-brand); background: color-mix(in srgb, var(--accent-brand) 7%, var(--bg-card)); }
+        .rm-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.6rem 1rem; }
+        .rm-pill { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.4rem; padding: 0.3rem 0.9rem; border-radius: 999px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-primary); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+        .rm-pill:hover, .rm-pill.is-on { border-color: var(--accent-brand); }
+        .rm-pill.is-on { background: color-mix(in srgb, var(--accent-brand) 8%, var(--bg-card)); }
+        .rm-count { min-width: 1.4rem; padding: 0 0.4rem; border-radius: 999px; background: rgba(var(--danger-rgb), 0.16); color: var(--text-heading); font-size: 0.75rem; text-align: center; }
+        .rm-panel { margin-top: 0.9rem; border: 1px solid var(--border-color); border-radius: 0.8rem; background: var(--bg-card); }
+        .rm-empty { margin: 0; padding: 1rem; color: var(--text-secondary); font-size: 0.88rem; line-height: 1.5; }
+        .rm-list { list-style: none; margin: 0; padding: 0; }
+        .rm-item { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.7rem 1rem; border-top: 1px solid var(--border-color); }
+        .rm-item:first-child { border-top: none; }
+        .rm-main { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+        .rm-title { color: var(--text-heading); font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+        .rm-title:hover { text-decoration: underline; }
+        .rm-meta { font-size: 0.78rem; color: var(--text-muted); }
+        .rm-go { flex: none; padding: 0.35rem 0.8rem; border-radius: 999px; border: 1px solid var(--accent-brand); color: var(--text-heading); font-size: 0.8rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
         .track-card.is-active .track-card-badge { color: var(--on-brand); background: var(--accent-brand); border-color: var(--accent-brand); }
       </style>
-      <div>
-        <h2 class="track-panel-title">Choose your language</h2>
-        <p class="track-panel-sub">Counts show Bug Hunt missions solved. Your choice carries into every module.</p>
+      <div class="rm-head">
+        <div>
+          <h2 class="track-panel-title">Choose your language</h2>
+          <p class="track-panel-sub">Counts show Bug Hunt missions solved. Your choice carries into every module.</p>
+        </div>
+        <span id="review-mistakes-pill-slot">${reviewPillHtml()}</span>
       </div>
       <div class="track-cards" role="group" aria-label="Language">${trackCards}</div>
+      <div id="review-mistakes-slot">${mistakesPanelHtml()}</div>
     </section>
 
     <!-- 1. PROMINENT PLAYER PROFILE CARD (Level 2 Elevation) -->
@@ -442,7 +491,20 @@ export function render(params) {
   `;
 }
 
+function paintMistakes() {
+  const pill = document.getElementById('review-mistakes-pill-slot');
+  const slot = document.getElementById('review-mistakes-slot');
+  if (pill) pill.innerHTML = reviewPillHtml();
+  if (slot) slot.innerHTML = mistakesPanelHtml();
+}
+
 export function init(params) {
+  document.getElementById('review-mistakes-pill-slot')?.addEventListener('click', (e) => {
+    if (!e.target.closest('#review-mistakes-pill')) return;
+    showMistakes = !showMistakes;
+    paintMistakes();
+  });
+  syncMistakesFromServer().then(changed => { if (changed) paintMistakes(); }).catch(() => {});
   document.querySelectorAll('[data-track]').forEach(btn => {
     btn.addEventListener('click', () => {
       setTrack(btn.getAttribute('data-track'));

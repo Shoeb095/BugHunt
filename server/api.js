@@ -22,6 +22,7 @@ import crypto from 'node:crypto';
 import { PREVIEW_CHALLENGES, isPreviewChallengeId } from '../src/data/preview-challenges.js';
 import { getLevelFromXP } from '../src/game/xp.js';
 import { BOSS_IDS, BOSS_SOLUTION_PENALTY_XP } from '../src/data/boss-data.js';
+import { deviceRecord, deviceSummary } from '../src/utils/device.js';
 
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_LIST_ITEMS = 500;
@@ -33,6 +34,31 @@ const BOSS_ID_SET = new Set(BOSS_IDS);
 const LOGIN_IP_LIMIT = { limit: 30, windowMs: 10 * 60 * 1000 };
 const REGISTER_IP_LIMIT = { limit: 10, windowMs: 60 * 60 * 1000 };
 const CHANGE_PASSWORD_LIMIT = { limit: 10, windowMs: 15 * 60 * 1000 };
+const FEEDBACK_LIMIT = { limit: 20, windowMs: 60 * 60 * 1000 };
+const VOTE_LIMIT = { limit: 120, windowMs: 10 * 60 * 1000 };
+const ATTEMPT_LIMIT = { limit: 600, windowMs: 10 * 60 * 1000 };
+
+// Lab tooling (migration 008): modules a vote / report / attempt can belong to, and the languages it can carry.
+const FEEDBACK_MODULES = new Set(['learn', 'bughunt', 'errors', 'codeiq', 'boss', 'interview']);
+const FEEDBACK_LANGS = new Set(['', 'c', 'cpp', 'java', 'python']);
+const EMAIL_REGEX = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[A-Za-z]{2,24}$/;
+
+/** Plain text from untrusted input: control characters removed (newlines kept when allowed), trimmed, length-capped. */
+function cleanText(value, max, { multiline = false } = {}) {
+  const text = String(value == null ? '' : value)
+    .replace(multiline ? /[\u0000-\u0009\u000B-\u001F\u007F]/g : /[\u0000-\u001F\u007F]/g, '')
+    .trim();
+  return text.slice(0, max);
+}
+
+/** The {itemId, module, language, title} context every vote, report and attempt carries; null when invalid. */
+function itemContext(body) {
+  const itemId = typeof body.itemId === 'string' ? body.itemId : '';
+  const module = typeof body.module === 'string' ? body.module : '';
+  const language = typeof body.language === 'string' ? body.language.toLowerCase() : '';
+  if (!ID_REGEX.test(itemId) || !FEEDBACK_MODULES.has(module) || !FEEDBACK_LANGS.has(language)) return null;
+  return { itemId, module, language, title: cleanText(body.title, 120) };
+}
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -271,7 +297,20 @@ function adminUserView(r) {
     level: getLevelFromXP(xp).level,
     is_disabled: r.is_disabled ? 1 : 0,
     created_at: r.created_at,
-    last_login: r.last_login_at || null
+    last_login: r.last_login_at || null,
+    full_name: r.full_name || '',
+    email: r.email || '',
+    streak: Number(r.streak) || 0,
+    // the later of the last login and the last progress sync
+    last_active: [r.last_login_at, r.progress_updated_at].filter(Boolean).sort().pop() || null,
+    device: r.last_device ? deviceSummary(r.last_device) : 'Unknown device',
+    solved: {
+      bughunt: safeJsonParse(r.completed_missions, []).length,
+      learn: safeJsonParse(r.completed_lessons, []).length,
+      codeiq: safeJsonParse(r.completed_codeiq, []).length,
+      boss: safeJsonParse(r.completed_bosses, []).length,
+      interview: safeJsonParse(r.completed_interviews, []).length
+    }
   };
 }
 
@@ -300,7 +339,7 @@ async function adminTarget(rawId, res) {
 async function logAuthEvent(userId, username, eventType, userAgent) {
   try {
     await db.prepare('INSERT INTO login_logs (user_id, username, event_type, user_agent, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(userId, username, eventType, String(userAgent || '').slice(0, 200), new Date().toISOString());
+      .run(userId, username, eventType, String(userAgent || '').slice(0, 300), new Date().toISOString());
     await db.prepare(`DELETE FROM login_logs WHERE id NOT IN (SELECT id FROM login_logs ORDER BY id DESC LIMIT ${LOGIN_LOG_KEEP})`).run();
   } catch (err) {
     console.error('[HUNT API] could not write login log:', err.message);
@@ -421,7 +460,7 @@ export async function handleApiRoute(req, res) {
 
       const session = await createSession(userId, clientIp(req), req.headers['user-agent'] || '');
       const progress = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(userId);
-      await logAuthEvent(userId, trimmedUsername, 'signup', req.headers['user-agent']);
+      await logAuthEvent(userId, trimmedUsername, 'signup', deviceRecord(req.headers['user-agent'], req.headers['sec-ch-ua-platform']));
 
       sendJson(res, 201, {
         success: true,
@@ -504,7 +543,7 @@ export async function handleApiRoute(req, res) {
 
       const session = await createSession(user.id, clientIp(req), req.headers['user-agent'] || '');
       const progress = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(user.id);
-      await logAuthEvent(user.id, user.username, 'login', req.headers['user-agent']);
+      await logAuthEvent(user.id, user.username, 'login', deviceRecord(req.headers['user-agent'], req.headers['sec-ch-ua-platform']));
 
       sendJson(res, 200, {
         success: true,
@@ -552,13 +591,25 @@ export async function handleApiRoute(req, res) {
           await db.prepare('UPDATE player_progress SET settings = ?, updated_at = ? WHERE user_id = ?')
             .run(JSON.stringify(settings), new Date().toISOString(), sessionUser.user_id);
         }
+        // Optional lab-record details (shown only to the administrator)
+        if (body.lab && typeof body.lab === 'object') {
+          const fullName = cleanText(body.lab.full_name, 80);
+          const email = cleanText(body.lab.email, 254).toLowerCase();
+          if (email && !EMAIL_REGEX.test(email)) {
+            sendJson(res, 400, { success: false, message: 'That email address does not look valid.' });
+            return true;
+          }
+          await db.prepare('UPDATE users SET full_name = ?, email = ? WHERE id = ?').run(fullName, email, sessionUser.user_id);
+        }
       }
 
       const progress = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(sessionUser.user_id);
+      const lab = await db.prepare('SELECT full_name, email FROM users WHERE id = ?').get(sessionUser.user_id);
       sendJson(res, 200, {
         success: true,
         message: req.method === 'PUT' ? 'Profile updated successfully.' : undefined,
         user: await publicUserWithSalt(sessionUser),
+        lab: { full_name: (lab && lab.full_name) || '', email: (lab && lab.email) || '' },
         progress: formatProgressResponse(progress)
       });
       return true;
@@ -773,19 +824,104 @@ export async function handleApiRoute(req, res) {
     // -------------------------------------------------------------
     // ADMIN (/api/admin/*): only the verified Shoeb_095 session. Everyone else gets 403, whatever the path.
     // -------------------------------------------------------------
+    // -------------------------------------------------------------
+    // FEEDBACK: 👍 / 👎 on any question, and written reports (both reach the admin inbox)
+    // -------------------------------------------------------------
+    if (pathname === '/api/feedback/vote' && req.method === 'POST') {
+      const sessionUser = await requireSession(req, res);
+      if (!sessionUser) return true;
+      const limited = rateLimit(`vote:${sessionUser.user_id}`, VOTE_LIMIT.limit, VOTE_LIMIT.windowMs);
+      if (!limited.allowed) { sendJson(res, 429, { success: false, message: 'Too many votes. Try again in a few minutes.' }); return true; }
+      const body = await parseJsonBody(req);
+      const ctx = itemContext(body);
+      const vote = Number(body.vote);
+      if (!ctx || ![1, -1, 0].includes(vote)) { sendJson(res, 400, { success: false, message: 'Invalid vote.' }); return true; }
+      const now = new Date().toISOString();
+      if (vote === 0) {
+        await db.prepare('DELETE FROM challenge_votes WHERE user_id = ? AND item_id = ?').run(sessionUser.user_id, ctx.itemId);
+      } else {
+        await db.prepare(`INSERT INTO challenge_votes (user_id, item_id, module, language, vote, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+          ON CONFLICT(user_id, item_id) DO UPDATE SET vote = excluded.vote, module = excluded.module, language = excluded.language, updated_at = excluded.updated_at`)
+          .run(sessionUser.user_id, ctx.itemId, ctx.module, ctx.language, vote, now);
+      }
+      // A thumbs-down is a signal the administrator should see: one open inbox entry per student and question
+      if (vote === -1) {
+        const open = await db.prepare("SELECT id FROM feedback WHERE user_id = ? AND item_id = ? AND kind = 'dislike' AND resolved_at IS NULL").get(sessionUser.user_id, ctx.itemId);
+        if (!open) {
+          await db.prepare(`INSERT INTO feedback (user_id, username, item_id, item_title, module, language, vote, kind, message, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, -1, 'dislike', '', ?)`).run(sessionUser.user_id, sessionUser.username, ctx.itemId, ctx.title, ctx.module, ctx.language, now);
+        }
+      }
+      sendJson(res, 200, { success: true, vote });
+      return true;
+    }
+
+    if (pathname === '/api/feedback' && req.method === 'POST') {
+      const sessionUser = await requireSession(req, res);
+      if (!sessionUser) return true;
+      const limited = rateLimit(`feedback:${sessionUser.user_id}`, FEEDBACK_LIMIT.limit, FEEDBACK_LIMIT.windowMs);
+      if (!limited.allowed) { sendJson(res, 429, { success: false, message: 'You have sent a lot of reports. Please try again later.' }); return true; }
+      const body = await parseJsonBody(req);
+      const ctx = itemContext(body);
+      const message = cleanText(body.message, 1000, { multiline: true });
+      const vote = [1, -1].includes(Number(body.vote)) ? Number(body.vote) : 0;
+      if (!ctx) { sendJson(res, 400, { success: false, message: 'Invalid question.' }); return true; }
+      if (message.length < 3) { sendJson(res, 400, { success: false, message: 'Write a short note first (at least 3 characters).' }); return true; }
+      const info = await db.prepare(`INSERT INTO feedback (user_id, username, item_id, item_title, module, language, vote, kind, message, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'report', ?, ?)`).run(sessionUser.user_id, sessionUser.username, ctx.itemId, ctx.title, ctx.module, ctx.language, vote, message, new Date().toISOString());
+      sendJson(res, 201, { success: true, id: Number(info && info.lastInsertRowid) || null, message: 'Thanks! Your note was sent to the administrator.' });
+      return true;
+    }
+
+    // -------------------------------------------------------------
+    // ATTEMPTS: right / wrong answers per question (Review Mistakes, admin analytics)
+    // -------------------------------------------------------------
+    if (pathname === '/api/player/attempt' && req.method === 'POST') {
+      const sessionUser = await requireSession(req, res);
+      if (!sessionUser) return true;
+      const limited = rateLimit(`attempt:${sessionUser.user_id}`, ATTEMPT_LIMIT.limit, ATTEMPT_LIMIT.windowMs);
+      if (!limited.allowed) { sendJson(res, 429, { success: false, message: 'Too many attempts recorded. Slow down a little.' }); return true; }
+      const body = await parseJsonBody(req);
+      const ctx = itemContext(body);
+      if (!ctx || typeof body.passed !== 'boolean') { sendJson(res, 400, { success: false, message: 'Invalid attempt.' }); return true; }
+      const now = new Date().toISOString();
+      const fail = body.passed ? 0 : 1;
+      const solve = body.passed ? 1 : 0;
+      await db.prepare(`INSERT INTO challenge_attempts (user_id, item_id, module, language, fails, solves, last_attempt_at, last_solved_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, item_id) DO UPDATE SET fails = fails + excluded.fails, solves = solves + excluded.solves,
+          last_attempt_at = excluded.last_attempt_at, last_solved_at = COALESCE(excluded.last_solved_at, challenge_attempts.last_solved_at)`)
+        .run(sessionUser.user_id, ctx.itemId, ctx.module, ctx.language, fail, solve, now, body.passed ? now : null);
+      sendJson(res, 200, { success: true });
+      return true;
+    }
+
+    if (pathname === '/api/player/mistakes' && req.method === 'GET') {
+      const sessionUser = await requireSession(req, res);
+      if (!sessionUser) return true;
+      const rows = await db.prepare(`SELECT item_id, module, language, fails, solves, last_attempt_at FROM challenge_attempts
+        WHERE user_id = ? AND fails >= 2 ORDER BY last_attempt_at DESC LIMIT 200`).all(sessionUser.user_id);
+      sendJson(res, 200, { success: true, mistakes: rows });
+      return true;
+    }
+
     if (pathname.startsWith('/api/admin/')) {
       const admin = await requireAdmin(req, res);
       if (!admin) return true;
 
       if (pathname === '/api/admin/users' && req.method === 'GET') {
         const rows = await db.prepare(`
-          SELECT u.id, u.username, u.created_at, u.last_login_at, u.is_disabled,
-                 COALESCE(p.xp, 0) AS xp, COALESCE(p.total_bugs_fixed, 0) AS solved_count
+          SELECT u.id, u.username, u.full_name, u.email, u.created_at, u.last_login_at, u.is_disabled,
+                 COALESCE(p.xp, 0) AS xp, COALESCE(p.total_bugs_fixed, 0) AS solved_count,
+                 COALESCE(p.streak_current, 0) AS streak, p.updated_at AS progress_updated_at,
+                 p.completed_missions, p.completed_lessons, p.completed_codeiq, p.completed_bosses, p.completed_interviews,
+                 (SELECT l.user_agent FROM login_logs l WHERE l.user_id = u.id ORDER BY l.id DESC LIMIT 1) AS last_device
           FROM users u
           LEFT JOIN player_progress p ON p.user_id = u.id
           ORDER BY COALESCE(p.xp, 0) DESC, u.created_at ASC
           LIMIT 1000
         `).all();
+        const open = await db.prepare('SELECT COUNT(*) AS n FROM feedback WHERE resolved_at IS NULL').get();
         const logs = await db.prepare(`
           SELECT id, user_id, username, event_type, user_agent, created_at
           FROM login_logs ORDER BY id DESC LIMIT ${ADMIN_LOG_LIMIT}
@@ -793,7 +929,8 @@ export async function handleApiRoute(req, res) {
         sendJson(res, 200, {
           success: true,
           users: rows.map(adminUserView),
-          login_logs: logs
+          login_logs: logs,
+          open_feedback: Number(open && open.n) || 0
         });
         return true;
       }
@@ -860,6 +997,88 @@ export async function handleApiRoute(req, res) {
         return true;
       }
 
+      // One student's full record for the profile drawer. Never returns the password hash, salt or session tokens.
+      if (pathname === '/api/admin/student' && req.method === 'GET') {
+        const id = url.searchParams.get('id') || '';
+        if (!ID_REGEX.test(id)) { sendJson(res, 400, { success: false, message: 'A valid user id is required.' }); return true; }
+        const user = await db.prepare(`SELECT id, username, full_name, email, created_at, last_login_at, is_disabled, role
+          FROM users WHERE id = ?`).get(id);
+        if (!user) { sendJson(res, 404, { success: false, message: 'User not found.' }); return true; }
+        const progress = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(id);
+        const devices = await db.prepare('SELECT user_agent, event_type, created_at FROM login_logs WHERE user_id = ? ORDER BY id DESC LIMIT 5').all(id);
+        const attempts = await db.prepare(`SELECT item_id, module, language, fails, solves, last_attempt_at, last_solved_at
+          FROM challenge_attempts WHERE user_id = ? ORDER BY last_attempt_at DESC LIMIT 500`).all(id);
+        const votes = await db.prepare('SELECT vote, COUNT(*) AS n FROM challenge_votes WHERE user_id = ? GROUP BY vote').all(id);
+        const reports = await db.prepare("SELECT COUNT(*) AS n FROM feedback WHERE user_id = ? AND kind = 'report'").get(id);
+        sendJson(res, 200, {
+          success: true,
+          student: {
+            id: user.id,
+            username: user.username,
+            full_name: user.full_name || '',
+            email: user.email || '',
+            created_at: user.created_at,
+            last_login: user.last_login_at || null,
+            is_disabled: user.is_disabled ? 1 : 0,
+            last_active: [user.last_login_at, progress && progress.updated_at].filter(Boolean).sort().pop() || null,
+            devices: devices.map(d => ({ summary: deviceSummary(d.user_agent), event: d.event_type, at: d.created_at })),
+            progress: formatProgressResponse(progress),
+            attempts,
+            likes: Number((votes.find(v => Number(v.vote) === 1) || {}).n) || 0,
+            dislikes: Number((votes.find(v => Number(v.vote) === -1) || {}).n) || 0,
+            reports: Number(reports && reports.n) || 0
+          }
+        });
+        return true;
+      }
+
+      if (pathname === '/api/admin/feedback' && req.method === 'GET') {
+        const status = url.searchParams.get('status') || 'open';
+        const where = status === 'resolved' ? 'WHERE f.resolved_at IS NOT NULL' : status === 'all' ? '' : 'WHERE f.resolved_at IS NULL';
+        const items = await db.prepare(`SELECT f.id, f.user_id, f.username, f.item_id, f.item_title, f.module, f.language, f.vote, f.kind,
+            f.message, f.created_at, f.resolved_at, COALESCE(u.full_name, '') AS full_name, COALESCE(u.email, '') AS email
+          FROM feedback f LEFT JOIN users u ON u.id = f.user_id ${where} ORDER BY f.id DESC LIMIT 300`).all();
+        const open = await db.prepare('SELECT COUNT(*) AS n FROM feedback WHERE resolved_at IS NULL').get();
+        sendJson(res, 200, { success: true, items, open_count: Number(open && open.n) || 0 });
+        return true;
+      }
+
+      if (pathname === '/api/admin/feedback/resolve' && req.method === 'POST') {
+        const body = await parseJsonBody(req);
+        const id = Number(body.id);
+        if (!Number.isInteger(id) || id < 1) { sendJson(res, 400, { success: false, message: 'A valid feedback id is required.' }); return true; }
+        const reopen = body.resolved === false;
+        const found = await db.prepare('SELECT id FROM feedback WHERE id = ?').get(id);
+        if (!found) { sendJson(res, 404, { success: false, message: 'Feedback not found.' }); return true; }
+        await db.prepare('UPDATE feedback SET resolved_at = ? WHERE id = ?').run(reopen ? null : new Date().toISOString(), id);
+        const open = await db.prepare('SELECT COUNT(*) AS n FROM feedback WHERE resolved_at IS NULL').get();
+        sendJson(res, 200, { success: true, id, resolved: !reopen, open_count: Number(open && open.n) || 0, message: reopen ? 'Reopened.' : 'Marked resolved.' });
+        return true;
+      }
+
+      if (pathname === '/api/admin/analytics' && req.method === 'GET') {
+        const grouped = await db.prepare(`SELECT item_id, module, language, SUM(fails) AS fails, SUM(solves) AS solves,
+            SUM(CASE WHEN solves > 0 THEN 1 ELSE 0 END) AS solvers, COUNT(*) AS learners
+          FROM challenge_attempts GROUP BY item_id, module, language HAVING SUM(fails) > 0 ORDER BY SUM(fails) DESC LIMIT 500`).all();
+        const struggled = grouped
+          .map(r => ({ item_id: r.item_id, module: r.module, language: r.language, fails: Number(r.fails) || 0, solves: Number(r.solves) || 0,
+            solvers: Number(r.solvers) || 0, learners: Number(r.learners) || 0,
+            ratio: Math.round(((Number(r.fails) || 0) / Math.max(1, Number(r.solves) || 0)) * 100) / 100 }))
+          .sort((a, b) => b.ratio - a.ratio || b.fails - a.fails)
+          .slice(0, 8);
+        const votes = await db.prepare(`SELECT module, SUM(CASE WHEN vote = 1 THEN 1 ELSE 0 END) AS likes,
+            SUM(CASE WHEN vote = -1 THEN 1 ELSE 0 END) AS dislikes FROM challenge_votes GROUP BY module`).all();
+        const modules = await db.prepare(`SELECT module, SUM(fails) AS fails, SUM(solves) AS solves, COUNT(DISTINCT user_id) AS learners
+          FROM challenge_attempts GROUP BY module`).all();
+        sendJson(res, 200, {
+          success: true,
+          struggled,
+          votes: votes.map(v => ({ module: v.module, likes: Number(v.likes) || 0, dislikes: Number(v.dislikes) || 0 })),
+          modules: modules.map(m => ({ module: m.module, fails: Number(m.fails) || 0, solves: Number(m.solves) || 0, learners: Number(m.learners) || 0 }))
+        });
+        return true;
+      }
+
       if (pathname === '/api/admin/delete-user' && req.method === 'DELETE') {
         let body = {};
         try { body = await parseJsonBody(req); } catch { /* the id may come in the query string instead */ }
@@ -869,6 +1088,9 @@ export async function handleApiRoute(req, res) {
           { sql: 'DELETE FROM sessions WHERE user_id = ?', args: [target.id] },
           { sql: 'DELETE FROM login_logs WHERE user_id = ?', args: [target.id] },
           { sql: 'DELETE FROM player_progress WHERE user_id = ?', args: [target.id] },
+          { sql: 'DELETE FROM challenge_votes WHERE user_id = ?', args: [target.id] },
+          { sql: 'DELETE FROM challenge_attempts WHERE user_id = ?', args: [target.id] },
+          { sql: 'DELETE FROM feedback WHERE user_id = ?', args: [target.id] },
           { sql: 'DELETE FROM login_attempts WHERE username = ? COLLATE NOCASE', args: [target.username] },
           { sql: 'DELETE FROM users WHERE id = ?', args: [target.id] }
         ]);

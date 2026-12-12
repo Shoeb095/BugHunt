@@ -3,6 +3,7 @@ import { getAllErrors, getErrorsByCategory, errorCategories } from '../data/erro
 import { simulateExecution } from '../game/compiler-simulator.js';
 import { escapeHtml } from '../utils/helpers.js';
 import { TRACKS, getTrack, setTrack } from '../utils/track.js';
+import { feedbackBarHtml } from '../game/feedback.js';
 
 let selectedCategory = 'all';
 let searchQuery = '';
@@ -317,6 +318,7 @@ export function render(params) {
             <span>💡</span>
             <div><strong>How to prevent this:</strong> ${escapeHtml(err.preventionTip)}</div>
           </div>
+          ${feedbackBarHtml({ id: err.id, title: err.title, module: 'errors', language: err.language })}
         </div>
       `).join('')}
     </div>

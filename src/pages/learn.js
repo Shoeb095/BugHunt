@@ -4,6 +4,7 @@ import { getPlayer, completeLesson, hasCompletedLesson } from '../game/player.js
 import { escapeHtml, showToast } from '../utils/helpers.js';
 import { LESSON_LANGUAGES } from '../data/lesson-examples.js';
 import { getTrack, setTrack } from '../utils/track.js';
+import { feedbackBarHtml, recordAttempt } from '../game/feedback.js';
 
 let activeCategory = 'all';
 let activeLessonId = null;
@@ -256,6 +257,7 @@ function renderLessonModal(lesson, number) {
               </div>
               <div class="text-xs text-on-surface-variant" id="check-explanation" role="status"></div>
             </div>` : ''}
+            ${feedbackBarHtml({ id: lesson.id, title: lesson.title, module: 'learn', language: '' })}
           </div>
 
           <!-- Modal Footer -->
@@ -345,7 +347,9 @@ export function init(params) {
   const exHintBtn = document.getElementById('btn-exercise-hint');
   if (exInput && exCheckBtn && lesson) {
     exCheckBtn.addEventListener('click', () => {
-      if (isExerciseCorrect(lesson, exInput.value)) {
+      const fixed = isExerciseCorrect(lesson, exInput.value);
+      recordAttempt({ id: lesson.id, title: lesson.title, module: 'learn', language: '' }, fixed);
+      if (fixed) {
         exFeedback.textContent = '✓ Correct!';
         exFeedback.className = 'text-xs text-primary font-semibold';
       } else {
@@ -369,6 +373,7 @@ export function init(params) {
       btn.addEventListener('click', (e) => {
         const idx = parseInt(e.currentTarget.getAttribute('data-idx'), 10);
         const isCorrect = idx === lesson.check.correctIndex;
+        recordAttempt({ id: lesson.id, title: lesson.title, module: 'learn', language: '' }, isCorrect);
         if (checkFirstTry[lesson.id] === undefined) checkFirstTry[lesson.id] = isCorrect;
         if (isCorrect) {
           e.currentTarget.classList.add('border-primary', 'text-primary');
