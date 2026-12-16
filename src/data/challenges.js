@@ -1,3 +1,4 @@
+import { BUG_HUNT_XP } from '../game/xp-ladder.js';
 import { allExtraChallenges } from './challenges-extra.js';
 import { applyAlternatives } from './challenge-alternatives.js';
 import { attachDiagnostic } from './challenge-diagnostics.js';
@@ -833,7 +834,7 @@ const baseChallenges = [
 ];
 
 const DIFFICULTY_RANK = { Easy: 0, Medium: 1, Hard: 2 };
-const XP_BY_DIFFICULTY = { Easy: 100, Medium: 150, Hard: 250 };
+const XP_BY_DIFFICULTY = BUG_HUNT_XP; // v3 ladder: Easy 30, Medium 50, Hard 80 (src/game/xp-ladder.js)
 const COINS_BY_DIFFICULTY = { Easy: 20, Medium: 30, Hard: 50 };
 
 const DIFFICULTY_OVERRIDE = {

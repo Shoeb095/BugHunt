@@ -28,9 +28,12 @@ challenges.forEach(c => add(c.id, {
   route: `#/hunt/${c.id}`, mode: c.mode
 }));
 lessons.forEach((l, i) => add(l.id, { module: 'learn', title: `Lesson ${i + 1}: ${l.title}`, language: '', topic: l.category || '', route: '#/learn' }));
-getAllErrors().forEach(e => add(e.id, { module: 'errors', title: e.title, language: e.language || '', topic: e.category || '', route: '#/errors' }));
-codeIqItems.forEach(q => add(q.id, { module: 'codeiq', title: q.title, language: q.language, topic: q.type || '', route: '#/codeiq' }));
-bossBattles.forEach(b => add(b.id, { module: 'boss', title: b.name || b.title, language: b.language, topic: b.zone || '', difficulty: b.difficulty || '', route: '#/boss' }));
+getAllErrors().forEach(e => add(e.id, { module: 'errors', title: e.title, language: e.language || '', topic: e.category || '', severity: e.severity || '', route: '#/errors' }));
+codeIqItems.forEach(q => add(q.id, { module: 'codeiq', title: q.title, language: q.language, topic: q.type || '', points: q.points, route: '#/codeiq' }));
+bossBattles.forEach(b => add(b.id, {
+  module: 'boss', title: b.name || b.title, language: b.language, topic: b.zone || '', difficulty: b.difficulty || '', route: '#/boss',
+  stage: bossBattles.filter(x => x.language === b.language).indexOf(b)
+}));
 vivaItems.forEach(i => add(i.id, { module: 'interview', title: i.title, language: i.language, topic: i.topic, vaultMode: 'mcq', route: '#/interviews' }));
 recallItems.forEach(i => add(i.id, { module: 'interview', title: i.title, language: i.language, topic: i.topic, vaultMode: 'recall', route: '#/interviews' }));
 debugItems.forEach(i => add(i.id, { module: 'interview', title: i.title, language: i.language, topic: i.topic, vaultMode: 'debug', route: '#/interviews' }));
@@ -43,7 +46,6 @@ export function catalogItem(id) {
 export function catalogTotals() {
   const totals = { byModule: {}, byLanguage: { c: 0, cpp: 0, java: 0, python: 0 }, byVaultMode: { mcq: 0, recall: 0, debug: 0 } };
   for (const e of entries.values()) {
-    if (e.module === 'errors') continue; // a reading module: nothing to complete
     totals.byModule[e.module] = (totals.byModule[e.module] || 0) + 1;
     if (totals.byLanguage[e.language] !== undefined) totals.byLanguage[e.language]++;
     if (e.vaultMode) totals.byVaultMode[e.vaultMode]++;

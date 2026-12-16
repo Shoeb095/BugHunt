@@ -23,6 +23,8 @@ function currentUserRow() {
     xp: player.xp || 0,
     level: getLevelFromXP(player.xp || 0).level,
     bugsFixed: player.totalBugsFixed || 0,
+    solved: ['completedMissions', 'completedLessons', 'completedCodeIq', 'completedBosses', 'completedInterviews', 'completedErrors']
+      .reduce((n, k) => n + (Array.isArray(player[k]) ? player[k].length : 0), 0),
     streak: player.streak ? player.streak.current : 0,
     isPlayer: true
   };
@@ -34,11 +36,15 @@ function sortPlayers(players, sortKey) {
     value(b) - value(a) || b.xp - a.xp || a.name.localeCompare(b.name));
 }
 
-function podiumHtml(top3, sortKey) {
+const PODIUM_SIZE = 5;
+
+/** The top five on a stepped podium, laid out 4-2-1-3-5 so #1 stands in the middle. */
+function podiumHtml(top, sortKey) {
   const { text } = SORTS[sortKey];
-  const ordered = [top3[1], top3[0], top3[2]];
-  const classes = ['podium-2', 'podium-1', 'podium-3'];
-  const medals = ['🥈', '🥇', '🥉'];
+  const layout = [3, 1, 0, 2, 4].filter(i => i < top.length);
+  const ordered = layout.map(i => top[i]);
+  const classes = layout.map(i => `podium-${i + 1}`);
+  const medals = layout.map(i => ['🥇', '🥈', '🥉', '#4', '#5'][i]);
   return ordered.map((p, i) => `
     <div class="podium-place ${classes[i]} ${p.isPlayer ? 'is-player' : ''}">
       <div class="podium-avatar">${escapeHtml(p.name.charAt(0).toUpperCase())}</div>
@@ -50,7 +56,7 @@ function podiumHtml(top3, sortKey) {
         ${p.isPlayer ? '<button type="button" class="share-btn" data-share-result title="Copy your result to share">📋 Share Result</button>' : ''}
         <div class="podium-score">${text(p)}</div>
         <div class="podium-meta">
-          ${sortKey !== 'xp' ? `${formatNumber(p.xp)} XP · ` : ''}${p.bugsFixed} Bugs · Lvl ${p.level}
+          ${sortKey !== 'xp' ? `${formatNumber(p.xp)} XP · ` : ''}${p.solved ?? p.bugsFixed} solved · Lvl ${p.level}
         </div>
       </div>
     </div>`).join('');
@@ -129,12 +135,13 @@ function paint() {
 
   const sorted = sortPlayers(state.players, state.sort);
   const hasPodium = sorted.length >= 3;
-  const rest = hasPodium ? sorted.slice(3) : sorted;
-  const startRank = hasPodium ? 4 : 1;
+  const podiumCount = hasPodium ? Math.min(PODIUM_SIZE, sorted.length) : 0;
+  const rest = sorted.slice(podiumCount);
+  const startRank = podiumCount + 1;
 
   if (count) count.textContent = `🎮 ${sorted.length} Hunter${sorted.length !== 1 ? 's' : ''} Registered`;
   if (podium) {
-    podium.innerHTML = hasPodium ? podiumHtml(sorted.slice(0, 3), state.sort) : '';
+    podium.innerHTML = hasPodium ? podiumHtml(sorted.slice(0, podiumCount), state.sort) : '';
     podium.style.display = hasPodium ? '' : 'none';
   }
   if (tableWrap) tableWrap.style.display = rest.length ? '' : 'none';
@@ -187,6 +194,11 @@ export function render(params) {
       
       .podium-1 { height: 180px; background: linear-gradient(to top, var(--bg-card), rgba(var(--rgb-ffb95f), 0.1)); border: 1px solid var(--bd-ffb95f); border-bottom: none; z-index: 3; box-shadow: 0 -10px 30px rgba(var(--rgb-ffb95f), 0.2); }
       .podium-2 { height: 140px; background: linear-gradient(to top, var(--bg-card), rgba(var(--rgb-c0c0c0), 0.1)); border: 1px solid var(--bd-c0c0c0); border-bottom: none; z-index: 2; }
+      .podium-4 { height: 90px; width: 120px; background: linear-gradient(to top, var(--bg-card), rgb(var(--brand-rgb) / 0.06)); border: 1px solid var(--border-color); border-bottom: none; }
+      .podium-5 { height: 75px; width: 120px; background: linear-gradient(to top, var(--bg-card), rgb(var(--brand-rgb) / 0.04)); border: 1px solid var(--border-color); border-bottom: none; }
+      .podium-4 .podium-avatar, .podium-5 .podium-avatar { width: 50px; height: 50px; top: -25px; font-size: 1.2rem; border: 2px solid var(--border-color); }
+      .podium-4 .podium-medal, .podium-5 .podium-medal { font-size: 0.95rem; font-weight: 800; color: var(--text-secondary); top: -8px; right: 0; }
+      .podium-4 .podium-info, .podium-5 .podium-info { margin-top: 30px; }
       .podium-3 { height: 110px; background: linear-gradient(to top, var(--bg-card), rgba(var(--rgb-cd7f32), 0.1)); border: 1px solid var(--bd-cd7f32); border-bottom: none; z-index: 1; }
       
       .podium-avatar { width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: bold; position: absolute; top: -30px; background: var(--bg-tertiary); box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
@@ -359,6 +371,7 @@ export async function init(params) {
       xp: Number(u.xp) || 0,
       level: getLevelFromXP(Number(u.xp) || 0).level,
       bugsFixed: Number(u.bugsFixed) || 0,
+      solved: Number(u.solved) || 0,
       streak: Number(u.streak) || 0,
       isPlayer: !!u.isCurrentUser
     }));

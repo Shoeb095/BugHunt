@@ -5,10 +5,10 @@
 // of truth when it credits a guest's trial solves to a brand-new account. scripts/challenge-tests.js checks
 // that every entry still matches the real mission (language, zone, difficulty, XP and coin reward).
 export const PREVIEW_CHALLENGES = Object.freeze({
-  'beginner-001': Object.freeze({ language: 'c', xp: 100, coins: 20 }),
-  'cpp-001': Object.freeze({ language: 'cpp', xp: 100, coins: 20 }),
-  'java-001': Object.freeze({ language: 'java', xp: 100, coins: 20 }),
-  'beginner-011': Object.freeze({ language: 'python', xp: 100, coins: 20 })
+  'beginner-001': Object.freeze({ language: 'c', xp: 30, coins: 20 }),
+  'cpp-001': Object.freeze({ language: 'cpp', xp: 30, coins: 20 }),
+  'java-001': Object.freeze({ language: 'java', xp: 30, coins: 20 }),
+  'beginner-011': Object.freeze({ language: 'python', xp: 30, coins: 20 })
 });
 
 export const PREVIEW_CHALLENGE_IDS = Object.freeze(Object.keys(PREVIEW_CHALLENGES));

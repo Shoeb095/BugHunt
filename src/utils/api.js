@@ -163,6 +163,23 @@ export function apiAdminFeedback(status = 'open') { return apiRequest('/api/admi
 export function apiAdminResolveFeedback(id, resolved = true) { return apiRequest('/api/admin/feedback/resolve', 'POST', { id, resolved }); }
 export function apiAdminAnalytics() { return apiRequest('/api/admin/analytics', 'GET'); }
 
+// Password help, contests, backup (migration 009)
+export function apiForgotPassword(username, note) { return apiRequest('/api/auth/forgot', 'POST', { username, note }, { token: null }); }
+export function apiAdminResetPassword(userId, newPassword) { return apiRequest('/api/admin/reset-password', 'POST', newPassword ? { userId, newPassword } : { userId }); }
+export function apiAdminResolvePasswordRequest(id, resolved = true) { return apiRequest('/api/admin/password-requests/resolve', 'POST', { id, resolved }); }
+export function apiAdminBackup() { return apiRequest('/api/admin/backup', 'GET'); }
+export function apiAdminContests() { return apiRequest('/api/admin/contests', 'GET'); }
+export function apiAdminSaveContest(contest) { return apiRequest('/api/admin/contests', 'POST', contest); }
+export function apiAdminDeleteContest(id) { return apiRequest('/api/admin/contests?id=' + encodeURIComponent(id), 'DELETE'); }
+export function apiAdminContestStandings(id) { return apiRequest('/api/admin/contests/standings?id=' + encodeURIComponent(id), 'GET'); }
+export function apiActiveContests() { return apiRequest('/api/contests/active', 'GET'); }
+export function apiContest(slug) { return apiRequest('/api/contests/' + encodeURIComponent(slug), 'GET'); }
+export function apiJoinContest(slug, pin) { return apiRequest('/api/contests/' + encodeURIComponent(slug) + '/join', 'POST', { pin: pin || '' }); }
+export function apiContestSubmit(slug, challengeId, answer) { return apiRequest('/api/contests/' + encodeURIComponent(slug) + '/submit', 'POST', { challengeId, answer }); }
+export function apiContestTabSwitch(slug) { return apiRequest('/api/contests/' + encodeURIComponent(slug) + '/tab-switch', 'POST', {}, { keepalive: true }); }
+export function apiContestLeaderboard(slug) { return apiRequest('/api/contests/' + encodeURIComponent(slug) + '/leaderboard', 'GET'); }
+export function apiRecordAttempts(attempts, keepalive = false) { return apiRequest('/api/player/attempt', 'POST', { attempts }, { keepalive }); }
+
 export function apiGetLeaderboard() {
   return apiRequest('/api/leaderboard', 'GET');
 }

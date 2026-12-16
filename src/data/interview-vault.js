@@ -8,9 +8,9 @@ import { recallItems as rawRecall } from './interview-recall.js';
 import { debugItems as rawDebug } from './interview-debug.js';
 import { placementDebugItems } from './interview-debug-placement.js';
 
-export const VIVA_XP = 25;
-export const RECALL_XP = 40;
-export const DEBUG_XP = 50;
+export const VIVA_XP = 60;
+export const RECALL_XP = 90;
+export const DEBUG_XP = 120;
 
 /** Company tags are interview *patterns*, not claims about specific official papers.
  *  `color` is a CSS variable (see theme.css) so each theme can use a readable shade. */

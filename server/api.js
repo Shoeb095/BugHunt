@@ -23,6 +23,11 @@ import { PREVIEW_CHALLENGES, isPreviewChallengeId } from '../src/data/preview-ch
 import { getLevelFromXP } from '../src/game/xp.js';
 import { BOSS_IDS, BOSS_SOLUTION_PENALTY_XP } from '../src/data/boss-data.js';
 import { deviceRecord, deviceSummary } from '../src/utils/device.js';
+import { XP_LADDER_VERSION } from '../src/game/xp-ladder.js';
+import {
+  contestItem, contestPoints, checkContestAnswer, contestStatus, entryDeadline, rankStandings,
+  CONTEST_SLUG_REGEX, MAX_CONTEST_QUESTIONS
+} from '../src/game/contest-check.js';
 
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_LIST_ITEMS = 500;
@@ -37,6 +42,33 @@ const CHANGE_PASSWORD_LIMIT = { limit: 10, windowMs: 15 * 60 * 1000 };
 const FEEDBACK_LIMIT = { limit: 20, windowMs: 60 * 60 * 1000 };
 const VOTE_LIMIT = { limit: 120, windowMs: 10 * 60 * 1000 };
 const ATTEMPT_LIMIT = { limit: 600, windowMs: 10 * 60 * 1000 };
+const FORGOT_LIMIT = { limit: 5, windowMs: 60 * 60 * 1000 };
+const CONTEST_PIN_LIMIT = { limit: 10, windowMs: 10 * 60 * 1000 };
+const CONTEST_SUBMIT_LIMIT = { limit: 300, windowMs: 10 * 60 * 1000 };
+const TAB_SWITCH_LIMIT = { limit: 120, windowMs: 10 * 60 * 1000 };
+const MAX_ATTEMPT_BATCH = 50;
+
+// Lab-scale read caching (200-800 students hitting the same pages at once): short-lived, per server instance.
+const READ_CACHE_MS = 30 * 1000;
+const readCache = new Map();
+async function cached(key, ttlMs, load) {
+  const hit = readCache.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.value;
+  const value = await load();
+  readCache.set(key, { at: Date.now(), value });
+  if (readCache.size > 500) readCache.delete(readCache.keys().next().value);
+  return value;
+}
+export function clearReadCache() { readCache.clear(); }
+
+/** A memorable temporary password for an admin reset, e.g. "Hunt@4829kqz" (12 chars; the student changes it later). */
+function temporaryPassword() {
+  const digits = String(crypto.randomInt(1000, 10000));
+  const letters = Array.from({ length: 3 }, () => 'abcdefghjkmnpqrstuvwxyz'[crypto.randomInt(0, 23)]).join('');
+  return `Hunt@${digits}${letters}`;
+}
+
+const LEADERBOARD_TOP_UNMASKED = 5;
 
 // Lab tooling (migration 008): modules a vote / report / attempt can belong to, and the languages it can carry.
 const FEEDBACK_MODULES = new Set(['learn', 'bughunt', 'errors', 'codeiq', 'boss', 'interview']);
@@ -307,6 +339,7 @@ function adminUserView(r) {
     solved: {
       bughunt: safeJsonParse(r.completed_missions, []).length,
       learn: safeJsonParse(r.completed_lessons, []).length,
+      errors: safeJsonParse(r.completed_errors, []).length,
       codeiq: safeJsonParse(r.completed_codeiq, []).length,
       boss: safeJsonParse(r.completed_bosses, []).length,
       interview: safeJsonParse(r.completed_interviews, []).length
@@ -396,11 +429,11 @@ async function createUserRecord(username, password, preview = { ids: [], xp: 0, 
                 streak_current, streak_best, streak_last_play_date,
                 total_bugs_fixed, total_time_played, perfect_solves, perfect_streak,
                 iq_score, completed_missions, completed_lessons, completed_codeiq,
-                completed_bosses, achievements, settings, updated_at
-              ) VALUES (?, ?, ?, 5, 5, 0, 0, NULL, ?, 0, 0, 0, 0, ?, '[]', '[]', '[]', '[]', ?, ?)`,
+                completed_bosses, achievements, settings, updated_at, xp_ladder
+              ) VALUES (?, ?, ?, 5, 5, 0, 0, NULL, ?, 0, 0, 0, 0, ?, '[]', '[]', '[]', '[]', ?, ?, ?)`,
         args: [
           userId, preview.xp, 50 + preview.coins, preview.ids.length, JSON.stringify(preview.ids),
-          JSON.stringify({ sound: true, animations: true, codeTheme: 'dark' }), createdAt
+          JSON.stringify({ sound: true, animations: true, codeTheme: 'dark' }), createdAt, XP_LADDER_VERSION
         ]
       }
     ]);
@@ -651,7 +684,9 @@ export async function handleApiRoute(req, res) {
       const serverViewed = safeJsonParse(current.boss_solutions_viewed, []);
       const clientViewed = Array.isArray(body.bossSolutionsViewed) ? body.bossSolutionsViewed : [];
       const clientKnowsPenalties = serverViewed.every(id => clientViewed.includes(id));
-      const xp = clientKnowsPenalties
+      // ...and a client still on an older XP ladder must not push a pre-recalculation total back up.
+      const clientOnCurrentLadder = (Number(body.xpLadder) || 0) >= (Number(current.xp_ladder) || 0);
+      const xp = clientKnowsPenalties && clientOnCurrentLadder
         ? Math.max(current.xp, int(body.xp, 0, 1000000, current.xp))
         : current.xp;
       const coins = int(body.coins, 0, 100000, current.coins);
@@ -684,7 +719,7 @@ export async function handleApiRoute(req, res) {
           streak_current = ?, streak_best = ?, streak_last_play_date = ?,
           total_bugs_fixed = ?, total_time_played = ?, perfect_solves = ?, perfect_streak = ?,
           iq_score = ?, completed_missions = ?, completed_lessons = ?, completed_codeiq = ?,
-          completed_bosses = ?, completed_interviews = ?, achievements = ?, settings = ?, updated_at = ?
+          completed_bosses = ?, completed_interviews = ?, completed_errors = ?, achievements = ?, settings = ?, updated_at = ?
         WHERE user_id = ?
       `).run(
         xp, coins, lives, maxLives,
@@ -699,6 +734,7 @@ export async function handleApiRoute(req, res) {
         mergeIds(currentFormatted.completedCodeIq, body.completedCodeIq),
         mergeIds(currentFormatted.completedBosses, body.completedBosses),
         mergeIds(currentFormatted.completedInterviews, body.completedInterviews),
+        mergeIds(currentFormatted.completedErrors, body.completedErrors),
         mergeIds(currentFormatted.achievements, body.achievements),
         JSON.stringify(settings),
         new Date().toISOString(),
@@ -759,7 +795,7 @@ export async function handleApiRoute(req, res) {
           streak_current = 0, streak_best = 0, streak_last_play_date = NULL,
           total_bugs_fixed = 0, total_time_played = 0, perfect_solves = 0, perfect_streak = 0,
           iq_score = 0, completed_missions = '[]', completed_lessons = '[]', completed_codeiq = '[]',
-          completed_bosses = '[]', completed_interviews = '[]', boss_solutions_viewed = '[]', achievements = '[]', updated_at = ?
+          completed_bosses = '[]', completed_interviews = '[]', completed_errors = '[]', boss_solutions_viewed = '[]', achievements = '[]', updated_at = ?
         WHERE user_id = ?
       `).run(new Date().toISOString(), sessionUser.user_id);
       const updated = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(sessionUser.user_id);
@@ -882,17 +918,27 @@ export async function handleApiRoute(req, res) {
       const limited = rateLimit(`attempt:${sessionUser.user_id}`, ATTEMPT_LIMIT.limit, ATTEMPT_LIMIT.windowMs);
       if (!limited.allowed) { sendJson(res, 429, { success: false, message: 'Too many attempts recorded. Slow down a little.' }); return true; }
       const body = await parseJsonBody(req);
-      const ctx = itemContext(body);
-      if (!ctx || typeof body.passed !== 'boolean') { sendJson(res, 400, { success: false, message: 'Invalid attempt.' }); return true; }
+      // One attempt, or a batch the browser collected ({ attempts: [...] }): fewer writes during a busy lab hour.
+      // A batched entry carries how many wrong answers it stands for (fails) and whether the question was solved.
+      const list = Array.isArray(body.attempts) ? body.attempts.slice(0, MAX_ATTEMPT_BATCH) : [body];
+      const statements = [];
       const now = new Date().toISOString();
-      const fail = body.passed ? 0 : 1;
-      const solve = body.passed ? 1 : 0;
-      await db.prepare(`INSERT INTO challenge_attempts (user_id, item_id, module, language, fails, solves, last_attempt_at, last_solved_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(user_id, item_id) DO UPDATE SET fails = fails + excluded.fails, solves = solves + excluded.solves,
-          last_attempt_at = excluded.last_attempt_at, last_solved_at = COALESCE(excluded.last_solved_at, challenge_attempts.last_solved_at)`)
-        .run(sessionUser.user_id, ctx.itemId, ctx.module, ctx.language, fail, solve, now, body.passed ? now : null);
-      sendJson(res, 200, { success: true });
+      for (const a of list) {
+        const ctx = a && typeof a === 'object' ? itemContext(a) : null;
+        if (!ctx || typeof a.passed !== 'boolean') continue;
+        const fails = Math.max(0, Math.min(50, Math.floor(Number(a.fails ?? (a.passed ? 0 : 1)) || 0)));
+        const solves = a.passed ? 1 : 0;
+        statements.push({
+          sql: `INSERT INTO challenge_attempts (user_id, item_id, module, language, fails, solves, last_attempt_at, last_solved_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, item_id) DO UPDATE SET fails = fails + excluded.fails, solves = solves + excluded.solves,
+              last_attempt_at = excluded.last_attempt_at, last_solved_at = COALESCE(excluded.last_solved_at, challenge_attempts.last_solved_at)`,
+          args: [sessionUser.user_id, ctx.itemId, ctx.module, ctx.language, fails, solves, now, a.passed ? now : null]
+        });
+      }
+      if (!statements.length) { sendJson(res, 400, { success: false, message: 'Invalid attempt.' }); return true; }
+      await db.batch(statements);
+      sendJson(res, 200, { success: true, recorded: statements.length });
       return true;
     }
 
@@ -905,6 +951,153 @@ export async function handleApiRoute(req, res) {
       return true;
     }
 
+    // -------------------------------------------------------------
+    // FORGOT PASSWORD: a note to the administrator's inbox (no email/SMS). Same answer whether or not the
+    // username exists, so the form cannot be used to discover accounts.
+    // -------------------------------------------------------------
+    if (pathname === '/api/auth/forgot' && req.method === 'POST') {
+      const limited = rateLimit(`forgot:${clientIp(req)}`, FORGOT_LIMIT.limit, FORGOT_LIMIT.windowMs);
+      if (!limited.allowed) { sendJson(res, 429, { success: false, message: 'Too many requests. Please ask your instructor directly.' }); return true; }
+      const body = await parseJsonBody(req);
+      const username = cleanText(body.username, 20);
+      if (!USERNAME_REGEX.test(username)) { sendJson(res, 400, { success: false, message: 'Enter your username.' }); return true; }
+      const note = cleanText(body.note, 300, { multiline: true });
+      const user = await db.prepare('SELECT id, username FROM users WHERE username = ? COLLATE NOCASE').get(username);
+      const recent = await db.prepare('SELECT id FROM password_requests WHERE username = ? COLLATE NOCASE AND resolved_at IS NULL AND created_at > ?')
+        .get(username, new Date(Date.now() - 60 * 60 * 1000).toISOString());
+      if (!recent) {
+        await db.prepare('INSERT INTO password_requests (username, user_id, note, created_at) VALUES (?, ?, ?, ?)')
+          .run(user ? user.username : username, user ? user.id : null, note, new Date().toISOString());
+      }
+      sendJson(res, 200, { success: true, message: 'Request sent. Your instructor will reset your password and give you a temporary one.' });
+      return true;
+    }
+
+    // -------------------------------------------------------------
+    // CONTESTS (/api/contests/...): campus events built in the admin panel
+    // -------------------------------------------------------------
+    if (pathname === '/api/contests/active' && req.method === 'GET') {
+      const live = await cached('contests:active', READ_CACHE_MS, async () => {
+        const nowIso = new Date().toISOString();
+        return db.prepare(`SELECT slug, title, description, starts_at, ends_at, duration_minutes FROM contests
+          WHERE visibility = 'public' AND starts_at <= ? AND ends_at >= ? ORDER BY ends_at ASC LIMIT 5`).all(nowIso, nowIso);
+      });
+      // a cached row may have ended since: filter again at the current time
+      const now = Date.now();
+      sendJson(res, 200, { success: true, contests: live.filter(c => Date.parse(c.starts_at) <= now && Date.parse(c.ends_at) >= now) });
+      return true;
+    }
+
+    const contestMatch = /^\/api\/contests\/([a-z0-9-]{3,40})(?:\/(join|submit|tab-switch|leaderboard))?$/i.exec(pathname);
+    if (contestMatch) {
+      const slug = contestMatch[1].toLowerCase();
+      const action = contestMatch[2] || '';
+      const contest = await db.prepare('SELECT * FROM contests WHERE slug = ? COLLATE NOCASE').get(slug);
+      if (!contest) { sendJson(res, 404, { success: false, message: 'No contest with that link.' }); return true; }
+      const status = contestStatus(contest);
+      const ids = safeJsonParse(contest.challenge_ids, []);
+      const entryOf = (userId) => db.prepare('SELECT joined_at, deadline_at, tab_switches FROM contest_entries WHERE contest_id = ? AND user_id = ?').get(contest.id, userId);
+      const entryView = (e) => (e ? { joined_at: e.joined_at, deadline_at: e.deadline_at, tab_switches: Number(e.tab_switches) || 0 } : null);
+
+      if (action === 'leaderboard' && req.method === 'GET') {
+        const sessionUser = await validateSession(getAuthToken(req));
+        const standings = await cached(`contest:${contest.id}:standings`, 15 * 1000, () => contestStandings(contest.id));
+        const me = sessionUser ? sessionUser.username.toLowerCase() : '';
+        sendJson(res, 200, {
+          success: true,
+          standings: standings.map(r => {
+            const mine = r.username.toLowerCase() === me;
+            const show = mine || r.rank <= LEADERBOARD_TOP_UNMASKED;
+            return { rank: r.rank, username: show ? r.username : maskUsername(r.username), masked: !show, score: r.score, solved: r.solved, finished_at: r.finished_at, isCurrentUser: mine };
+          })
+        });
+        return true;
+      }
+
+      if (!action && req.method === 'GET') {
+        const sessionUser = await validateSession(getAuthToken(req));
+        const entry = sessionUser ? await entryOf(sessionUser.user_id) : null;
+        const solved = entry
+          ? await db.prepare('SELECT challenge_id, points_earned, solved_at FROM contest_submissions WHERE contest_id = ? AND user_id = ?').all(contest.id, sessionUser.user_id)
+          : [];
+        sendJson(res, 200, {
+          success: true,
+          contest: {
+            slug: contest.slug, title: contest.title, description: contest.description, starts_at: contest.starts_at, ends_at: contest.ends_at,
+            duration_minutes: contest.duration_minutes, has_pin: Boolean(contest.join_pin), status, question_count: ids.length,
+            // questions are revealed once a student has joined (and to everyone after the end)
+            challenge_ids: entry || status === 'ended' ? ids : []
+          },
+          signed_in: Boolean(sessionUser),
+          entry: entryView(entry),
+          solved: solved.map(x => ({ id: x.challenge_id, points: Number(x.points_earned) || 0, at: x.solved_at })),
+          score: solved.reduce((n, x) => n + (Number(x.points_earned) || 0), 0),
+          server_time: new Date().toISOString()
+        });
+        return true;
+      }
+
+      const sessionUser = await requireSession(req, res);
+      if (!sessionUser) return true;
+
+      if (action === 'join' && req.method === 'POST') {
+        if (status !== 'live') { sendJson(res, 403, { success: false, message: status === 'upcoming' ? 'This contest has not started yet.' : 'This contest has ended.' }); return true; }
+        if (!(await entryOf(sessionUser.user_id))) {
+          if (contest.join_pin) {
+            const limited = rateLimit(`pin:${sessionUser.user_id}:${contest.id}`, CONTEST_PIN_LIMIT.limit, CONTEST_PIN_LIMIT.windowMs);
+            if (!limited.allowed) { sendJson(res, 429, { success: false, message: 'Too many wrong PINs. Wait a few minutes and ask your instructor.' }); return true; }
+            const body = await parseJsonBody(req);
+            const given = Buffer.from(String(body.pin ?? '').trim().slice(0, 8).padEnd(8, ' '));
+            const expected = Buffer.from(String(contest.join_pin).padEnd(8, ' '));
+            if (!crypto.timingSafeEqual(given, expected)) { sendJson(res, 403, { success: false, message: 'That PIN is not right.' }); return true; }
+          }
+          const joinedAt = new Date().toISOString();
+          await db.prepare(`INSERT OR IGNORE INTO contest_entries (contest_id, user_id, username, joined_at, deadline_at, tab_switches)
+            VALUES (?, ?, ?, ?, ?, 0)`).run(contest.id, sessionUser.user_id, sessionUser.username, joinedAt, entryDeadline(contest, joinedAt));
+        }
+        sendJson(res, 200, { success: true, entry: entryView(await entryOf(sessionUser.user_id)), challenge_ids: ids });
+        return true;
+      }
+
+      const entry = await entryOf(sessionUser.user_id);
+      if (!entry) { sendJson(res, 403, { success: false, message: 'Join the contest first.' }); return true; }
+      const timeUp = Date.now() > Date.parse(entry.deadline_at) || status !== 'live';
+
+      if (action === 'tab-switch' && req.method === 'POST') {
+        const limited = rateLimit(`tab:${sessionUser.user_id}`, TAB_SWITCH_LIMIT.limit, TAB_SWITCH_LIMIT.windowMs);
+        if (!timeUp && limited.allowed) {
+          await db.prepare('UPDATE contest_entries SET tab_switches = tab_switches + 1 WHERE contest_id = ? AND user_id = ?').run(contest.id, sessionUser.user_id);
+        }
+        const row = await entryOf(sessionUser.user_id);
+        sendJson(res, 200, { success: true, tab_switches: Number(row && row.tab_switches) || 0 });
+        return true;
+      }
+
+      if (action === 'submit' && req.method === 'POST') {
+        if (timeUp) { sendJson(res, 403, { success: false, locked: true, message: 'Time is up: submissions are locked.' }); return true; }
+        const limited = rateLimit(`csubmit:${sessionUser.user_id}`, CONTEST_SUBMIT_LIMIT.limit, CONTEST_SUBMIT_LIMIT.windowMs);
+        if (!limited.allowed) { sendJson(res, 429, { success: false, message: 'Too many submissions. Slow down a little.' }); return true; }
+        const body = await parseJsonBody(req);
+        const challengeId = typeof body.challengeId === 'string' ? body.challengeId : '';
+        if (!ids.includes(challengeId) || !contestItem(challengeId)) { sendJson(res, 400, { success: false, message: 'That question is not part of this contest.' }); return true; }
+        const already = await db.prepare('SELECT points_earned FROM contest_submissions WHERE contest_id = ? AND user_id = ? AND challenge_id = ?').get(contest.id, sessionUser.user_id, challengeId);
+        if (already) { sendJson(res, 200, { success: true, passed: true, already: true, points: 0 }); return true; }
+        // Wrong answers are not written anywhere: only a solve touches the database
+        const passed = checkContestAnswer(challengeId, body.answer);
+        if (!passed) { sendJson(res, 200, { success: true, passed: false }); return true; }
+        const points = contestPoints(challengeId);
+        await db.prepare(`INSERT OR IGNORE INTO contest_submissions (contest_id, user_id, username, challenge_id, points_earned, tab_switches, solved_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)`).run(contest.id, sessionUser.user_id, sessionUser.username, challengeId, points, Number(entry.tab_switches) || 0, new Date().toISOString());
+        readCache.delete(`contest:${contest.id}:standings`);
+        const total = await db.prepare('SELECT COALESCE(SUM(points_earned), 0) AS s FROM contest_submissions WHERE contest_id = ? AND user_id = ?').get(contest.id, sessionUser.user_id);
+        sendJson(res, 200, { success: true, passed: true, points, score: Number(total && total.s) || 0 });
+        return true;
+      }
+
+      sendJson(res, 405, { success: false, message: 'Method not allowed.' });
+      return true;
+    }
+
     if (pathname.startsWith('/api/admin/')) {
       const admin = await requireAdmin(req, res);
       if (!admin) return true;
@@ -914,7 +1107,7 @@ export async function handleApiRoute(req, res) {
           SELECT u.id, u.username, u.full_name, u.email, u.created_at, u.last_login_at, u.is_disabled,
                  COALESCE(p.xp, 0) AS xp, COALESCE(p.total_bugs_fixed, 0) AS solved_count,
                  COALESCE(p.streak_current, 0) AS streak, p.updated_at AS progress_updated_at,
-                 p.completed_missions, p.completed_lessons, p.completed_codeiq, p.completed_bosses, p.completed_interviews,
+                 p.completed_missions, p.completed_lessons, p.completed_codeiq, p.completed_bosses, p.completed_interviews, p.completed_errors,
                  (SELECT l.user_agent FROM login_logs l WHERE l.user_id = u.id ORDER BY l.id DESC LIMIT 1) AS last_device
           FROM users u
           LEFT JOIN player_progress p ON p.user_id = u.id
@@ -930,7 +1123,7 @@ export async function handleApiRoute(req, res) {
           success: true,
           users: rows.map(adminUserView),
           login_logs: logs,
-          open_feedback: Number(open && open.n) || 0
+          open_feedback: await openInboxCount()
         });
         return true;
       }
@@ -989,6 +1182,7 @@ export async function handleApiRoute(req, res) {
         const disabled = target.is_disabled ? 0 : 1;
         await db.prepare('UPDATE users SET is_disabled = ? WHERE id = ?').run(disabled, target.id);
         if (disabled) await deleteUserSessions(target.id); // a disabled account is signed out immediately
+        readCache.delete('leaderboard'); // the public board must drop (or show) them at once
         sendJson(res, 200, {
           success: true,
           message: `"${target.username}" is now ${disabled ? 'disabled' : 'active'}.`,
@@ -1038,8 +1232,11 @@ export async function handleApiRoute(req, res) {
         const items = await db.prepare(`SELECT f.id, f.user_id, f.username, f.item_id, f.item_title, f.module, f.language, f.vote, f.kind,
             f.message, f.created_at, f.resolved_at, COALESCE(u.full_name, '') AS full_name, COALESCE(u.email, '') AS email
           FROM feedback f LEFT JOIN users u ON u.id = f.user_id ${where} ORDER BY f.id DESC LIMIT 300`).all();
-        const open = await db.prepare('SELECT COUNT(*) AS n FROM feedback WHERE resolved_at IS NULL').get();
-        sendJson(res, 200, { success: true, items, open_count: Number(open && open.n) || 0 });
+        const pwWhere = status === 'resolved' ? 'WHERE r.resolved_at IS NOT NULL' : status === 'all' ? '' : 'WHERE r.resolved_at IS NULL';
+        const passwordRequests = await db.prepare(`SELECT r.id, r.username, r.user_id, r.note, r.created_at, r.resolved_at,
+            COALESCE(u.full_name, '') AS full_name, COALESCE(u.email, '') AS email
+          FROM password_requests r LEFT JOIN users u ON u.id = r.user_id ${pwWhere} ORDER BY r.id DESC LIMIT 200`).all();
+        sendJson(res, 200, { success: true, items, password_requests: passwordRequests, open_count: await openInboxCount() });
         return true;
       }
 
@@ -1052,7 +1249,7 @@ export async function handleApiRoute(req, res) {
         if (!found) { sendJson(res, 404, { success: false, message: 'Feedback not found.' }); return true; }
         await db.prepare('UPDATE feedback SET resolved_at = ? WHERE id = ?').run(reopen ? null : new Date().toISOString(), id);
         const open = await db.prepare('SELECT COUNT(*) AS n FROM feedback WHERE resolved_at IS NULL').get();
-        sendJson(res, 200, { success: true, id, resolved: !reopen, open_count: Number(open && open.n) || 0, message: reopen ? 'Reopened.' : 'Marked resolved.' });
+        sendJson(res, 200, { success: true, id, resolved: !reopen, open_count: await openInboxCount(), message: reopen ? 'Reopened.' : 'Marked resolved.' });
         return true;
       }
 
@@ -1079,6 +1276,118 @@ export async function handleApiRoute(req, res) {
         return true;
       }
 
+      // Admin password reset: a typed password or a generated temporary one, shown to the admin ONCE.
+      if (pathname === '/api/admin/reset-password' && req.method === 'POST') {
+        const body = await parseJsonBody(req);
+        const id = typeof body.userId === 'string' ? body.userId : '';
+        if (!ID_REGEX.test(id)) { sendJson(res, 400, { success: false, message: 'A valid user id is required.' }); return true; }
+        const target = await db.prepare('SELECT id, username FROM users WHERE id = ?').get(id);
+        if (!target) { sendJson(res, 404, { success: false, message: 'User not found.' }); return true; }
+        if (isAdminUsername(target.username)) { sendJson(res, 403, { success: false, message: 'Change the administrator password from Settings instead.' }); return true; }
+        const custom = typeof body.newPassword === 'string' && body.newPassword.length > 0;
+        const password = custom ? body.newPassword : temporaryPassword();
+        const problem = validatePasswordRules(password, target.username);
+        if (problem) { sendJson(res, 400, { success: false, message: problem }); return true; }
+        const hash = await hashPasswordSecure(password);
+        await db.prepare("UPDATE users SET password_hash = ?, salt = '' WHERE id = ?").run(hash, target.id);
+        await deleteUserSessions(target.id); // every device signs in again with the new password
+        await clearFailedLogins(target.username);
+        await db.prepare('UPDATE password_requests SET resolved_at = ? WHERE username = ? COLLATE NOCASE AND resolved_at IS NULL')
+          .run(new Date().toISOString(), target.username);
+        sendJson(res, 200, {
+          success: true,
+          message: `Password for "${target.username}" was reset. They were signed out everywhere.`,
+          temporaryPassword: custom ? undefined : password
+        });
+        return true;
+      }
+
+      if (pathname === '/api/admin/password-requests/resolve' && req.method === 'POST') {
+        const body = await parseJsonBody(req);
+        const id = Number(body.id);
+        if (!Number.isInteger(id) || id < 1) { sendJson(res, 400, { success: false, message: 'A valid request id is required.' }); return true; }
+        await db.prepare('UPDATE password_requests SET resolved_at = ? WHERE id = ?').run(body.resolved === false ? null : new Date().toISOString(), id);
+        sendJson(res, 200, { success: true, open_count: await openInboxCount() });
+        return true;
+      }
+
+      // One-click JSON backup. Password hashes, salts and session tokens are never included.
+      if (pathname === '/api/admin/backup' && req.method === 'GET') {
+        const tables = {
+          users: await db.prepare(`SELECT id, username, full_name, email, created_at, last_login_at, role, is_banned, is_disabled, shuffle_salt
+            FROM users ORDER BY created_at`).all(),
+          player_progress: await db.prepare('SELECT * FROM player_progress').all(),
+          feedback: await db.prepare('SELECT * FROM feedback ORDER BY id').all(),
+          password_requests: await db.prepare('SELECT * FROM password_requests ORDER BY id').all(),
+          challenge_votes: await db.prepare('SELECT * FROM challenge_votes').all(),
+          challenge_attempts: await db.prepare('SELECT * FROM challenge_attempts').all(),
+          contests: await db.prepare('SELECT * FROM contests ORDER BY id').all(),
+          contest_entries: await db.prepare('SELECT * FROM contest_entries').all(),
+          contest_submissions: await db.prepare('SELECT * FROM contest_submissions ORDER BY id').all(),
+          login_logs: await db.prepare('SELECT * FROM login_logs ORDER BY id').all(),
+          xp_recalc_log: await db.prepare('SELECT * FROM xp_recalc_log').all()
+        };
+        const counts = Object.fromEntries(Object.entries(tables).map(([k, v]) => [k, v.length]));
+        res.setHeader('Content-Disposition', `attachment; filename="bughunt-backup-${new Date().toISOString().slice(0, 10)}.json"`);
+        sendJson(res, 200, { success: true, generated_at: new Date().toISOString(), schema: 'bughunt-backup-v1', excludes: ['password hashes', 'password salts', 'session tokens'], counts, tables });
+        return true;
+      }
+
+      // Contests & Events builder
+      if (pathname === '/api/admin/contests' && req.method === 'GET') {
+        const rows = await db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM contest_entries e WHERE e.contest_id = c.id) AS participants
+          FROM contests c ORDER BY c.starts_at DESC LIMIT 200`).all();
+        sendJson(res, 200, { success: true, contests: rows.map(c => ({ ...c, challenge_ids: safeJsonParse(c.challenge_ids, []), participants: Number(c.participants) || 0, status: contestStatus(c) })) });
+        return true;
+      }
+
+      if (pathname === '/api/admin/contests' && req.method === 'POST') {
+        const body = await parseJsonBody(req);
+        const check = validateContest(body);
+        if (check.error) { sendJson(res, 400, { success: false, message: check.error }); return true; }
+        const c = check.contest;
+        const id = Number(body.id);
+        const editing = Number.isInteger(id) && id > 0;
+        const clash = await db.prepare('SELECT id FROM contests WHERE slug = ? COLLATE NOCASE').get(c.slug);
+        if (clash && (!editing || Number(clash.id) !== id)) { sendJson(res, 409, { success: false, message: `The link /contest/${c.slug} is already used by another contest.` }); return true; }
+        if (editing) {
+          const found = await db.prepare('SELECT id FROM contests WHERE id = ?').get(id);
+          if (!found) { sendJson(res, 404, { success: false, message: 'Contest not found.' }); return true; }
+          await db.prepare(`UPDATE contests SET slug = ?, title = ?, description = ?, join_pin = ?, visibility = ?, starts_at = ?, ends_at = ?,
+            duration_minutes = ?, challenge_ids = ? WHERE id = ?`).run(c.slug, c.title, c.description, c.join_pin, c.visibility, c.starts_at, c.ends_at,
+            c.duration_minutes, JSON.stringify(c.challenge_ids), id);
+        } else {
+          await db.prepare(`INSERT INTO contests (slug, title, description, join_pin, visibility, starts_at, ends_at, duration_minutes, challenge_ids, created_by, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(c.slug, c.title, c.description, c.join_pin, c.visibility, c.starts_at, c.ends_at,
+            c.duration_minutes, JSON.stringify(c.challenge_ids), admin.username, new Date().toISOString());
+        }
+        readCache.delete('contests:active');
+        const saved = await db.prepare('SELECT * FROM contests WHERE slug = ? COLLATE NOCASE').get(c.slug);
+        sendJson(res, 200, { success: true, message: 'Contest saved.', contest: { ...saved, challenge_ids: safeJsonParse(saved.challenge_ids, []), status: contestStatus(saved) } });
+        return true;
+      }
+
+      if (pathname === '/api/admin/contests' && req.method === 'DELETE') {
+        const id = Number(url.searchParams.get('id'));
+        if (!Number.isInteger(id) || id < 1) { sendJson(res, 400, { success: false, message: 'A valid contest id is required.' }); return true; }
+        await db.batch([
+          { sql: 'DELETE FROM contest_submissions WHERE contest_id = ?', args: [id] },
+          { sql: 'DELETE FROM contest_entries WHERE contest_id = ?', args: [id] },
+          { sql: 'DELETE FROM contests WHERE id = ?', args: [id] }
+        ]);
+        readCache.delete('contests:active');
+        sendJson(res, 200, { success: true, message: 'Contest deleted.' });
+        return true;
+      }
+
+      if (pathname === '/api/admin/contests/standings' && req.method === 'GET') {
+        const id = Number(url.searchParams.get('id'));
+        const contest = Number.isInteger(id) ? await db.prepare('SELECT * FROM contests WHERE id = ?').get(id) : null;
+        if (!contest) { sendJson(res, 404, { success: false, message: 'Contest not found.' }); return true; }
+        sendJson(res, 200, { success: true, contest: { id: contest.id, slug: contest.slug, title: contest.title, status: contestStatus(contest) }, standings: await contestStandings(contest.id) });
+        return true;
+      }
+
       if (pathname === '/api/admin/delete-user' && req.method === 'DELETE') {
         let body = {};
         try { body = await parseJsonBody(req); } catch { /* the id may come in the query string instead */ }
@@ -1091,9 +1400,12 @@ export async function handleApiRoute(req, res) {
           { sql: 'DELETE FROM challenge_votes WHERE user_id = ?', args: [target.id] },
           { sql: 'DELETE FROM challenge_attempts WHERE user_id = ?', args: [target.id] },
           { sql: 'DELETE FROM feedback WHERE user_id = ?', args: [target.id] },
+          { sql: 'DELETE FROM contest_submissions WHERE user_id = ?', args: [target.id] },
+          { sql: 'DELETE FROM contest_entries WHERE user_id = ?', args: [target.id] },
           { sql: 'DELETE FROM login_attempts WHERE username = ? COLLATE NOCASE', args: [target.username] },
           { sql: 'DELETE FROM users WHERE id = ?', args: [target.id] }
         ]);
+        readCache.delete('leaderboard');
         sendJson(res, 200, { success: true, message: `"${target.username}" and all of their data were deleted.`, id: target.id });
         return true;
       }
@@ -1106,7 +1418,8 @@ export async function handleApiRoute(req, res) {
     // LEADERBOARD: Shared Leaderboard (registered hunters only): top 3 + own row unmasked, the rest star-masked
     // -------------------------------------------------------------
     if (pathname === '/api/leaderboard' && req.method === 'GET') {
-      const rows = await db.prepare(`
+      // The ranked rows are shared by everyone for 30 s; only the "is this me" flag is per request.
+      const rows = await cached('leaderboard', READ_CACHE_MS, () => db.prepare(`
         SELECT
           u.username,
           u.created_at,
@@ -1115,22 +1428,24 @@ export async function handleApiRoute(req, res) {
           p.total_bugs_fixed,
           p.streak_current,
           p.perfect_solves,
-          p.completed_missions
+          p.completed_missions, p.completed_lessons, p.completed_codeiq, p.completed_bosses, p.completed_interviews, p.completed_errors
         FROM users u
         JOIN player_progress p ON u.id = p.user_id
         WHERE u.is_banned = 0 AND u.is_disabled = 0
         ORDER BY p.xp DESC, p.total_bugs_fixed DESC, u.created_at ASC
         LIMIT 100
-      `).all();
+      `).all());
+      const solvedTotal = r => ['completed_missions', 'completed_lessons', 'completed_codeiq', 'completed_bosses', 'completed_interviews', 'completed_errors']
+        .reduce((n, k) => n + safeJsonParse(r[k], []).length, 0);
 
       const currentSession = await validateSession(getAuthToken(req));
       const currentUsername = currentSession ? currentSession.username.toLowerCase() : null;
 
-      // Public names: the podium (ranks #1-#3) and the caller's own row are shown in full; every
-      // other row gets the star-masked form (first character + stars + last two characters).
+      // Public names: the top five and the caller's own row are shown in full; every other row gets the
+      // star-masked form (first character + stars + last two characters).
       const leaderboard = rows.map((r, index) => {
         const isCurrentUser = currentUsername ? r.username.toLowerCase() === currentUsername : false;
-        const showFull = isCurrentUser || index < 3;
+        const showFull = isCurrentUser || index < LEADERBOARD_TOP_UNMASKED;
         return {
           rank: index + 1,
           username: showFull ? r.username : maskUsername(r.username),
@@ -1140,6 +1455,7 @@ export async function handleApiRoute(req, res) {
           streak: r.streak_current,
           perfectSolves: r.perfect_solves,
           completedMissions: safeJsonParse(r.completed_missions, []).length,
+          solved: solvedTotal(r),
           isCurrentUser
         };
       });
@@ -1253,6 +1569,8 @@ function formatProgressResponse(p) {
     completedCodeIq: safeJsonParse(p.completed_codeiq, []),
     completedBosses: safeJsonParse(p.completed_bosses, []),
     completedInterviews: safeJsonParse(p.completed_interviews, []),
+    completedErrors: safeJsonParse(p.completed_errors, []),
+    xpLadder: Number(p.xp_ladder) || 0,
     bossSolutionsViewed: safeJsonParse(p.boss_solutions_viewed, []),
     achievements: safeJsonParse(p.achievements, []),
     settings: safeJsonParse(p.settings, { sound: true, animations: true, codeTheme: 'dark' }),
@@ -1267,4 +1585,50 @@ function safeJsonParse(str, fallback) {
   } catch (e) {
     return fallback;
   }
+}
+
+/** Total of open feedback reports plus open password-reset requests (the inbox badge). */
+async function openInboxCount() {
+  const f = await db.prepare('SELECT COUNT(*) AS n FROM feedback WHERE resolved_at IS NULL').get();
+  const p = await db.prepare('SELECT COUNT(*) AS n FROM password_requests WHERE resolved_at IS NULL').get();
+  return (Number(f && f.n) || 0) + (Number(p && p.n) || 0);
+}
+
+/** Ranked standings: score, solved count, finish time (last solve) and tab switches per participant. */
+async function contestStandings(contestId) {
+  const rows = await db.prepare(`SELECT e.username, e.user_id, e.joined_at, e.tab_switches,
+      COALESCE(SUM(s.points_earned), 0) AS score, COUNT(s.id) AS solved, MAX(s.solved_at) AS finished_at
+    FROM contest_entries e LEFT JOIN contest_submissions s ON s.contest_id = e.contest_id AND s.user_id = e.user_id
+    WHERE e.contest_id = ? GROUP BY e.user_id, e.username, e.joined_at, e.tab_switches`).all(contestId);
+  return rankStandings(rows.map(r => ({
+    username: r.username, joined_at: r.joined_at, tab_switches: Number(r.tab_switches) || 0,
+    score: Number(r.score) || 0, solved: Number(r.solved) || 0, finished_at: r.finished_at || null
+  })));
+}
+
+/** Validate an admin contest form. Returns { contest } or { error }. */
+export function validateContest(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const title = cleanText(b.title, 80);
+  const slug = String(b.slug || '').trim().toLowerCase();
+  const description = cleanText(b.description, 600, { multiline: true });
+  const pin = String(b.join_pin ?? '').trim();
+  const visibility = b.visibility === 'public' ? 'public' : (b.visibility === 'unlisted' ? 'unlisted' : null);
+  const starts = Date.parse(b.starts_at);
+  const ends = Date.parse(b.ends_at);
+  const duration = Math.floor(Number(b.duration_minutes));
+  const ids = Array.isArray(b.challenge_ids) ? [...new Set(b.challenge_ids.filter(id => typeof id === 'string'))] : [];
+  if (title.length < 3) return { error: 'Give the contest a title (3+ characters).' };
+  if (!CONTEST_SLUG_REGEX.test(slug)) return { error: 'The link name must be 3-40 lowercase letters, digits or dashes, e.g. snist-2026.' };
+  if (pin && !/^\d{4}$/.test(pin)) return { error: 'The join PIN must be exactly 4 digits (or empty).' };
+  if (!visibility) return { error: 'Choose Public banner or Link-only.' };
+  if (!Number.isFinite(starts) || !Number.isFinite(ends)) return { error: 'Set a start and an end date and time.' };
+  if (ends <= starts) return { error: 'The end must be after the start.' };
+  if (ends - starts > 31 * 24 * 60 * 60 * 1000) return { error: 'A contest can run for at most 31 days.' };
+  if (!Number.isInteger(duration) || duration < 5 || duration > 600) return { error: 'The countdown must be 5-600 minutes.' };
+  if (!ids.length) return { error: 'Pick at least one question.' };
+  if (ids.length > MAX_CONTEST_QUESTIONS) return { error: `A contest can have at most ${MAX_CONTEST_QUESTIONS} questions.` };
+  const bad = ids.find(id => !contestItem(id));
+  if (bad) return { error: `"${bad}" cannot be used in a contest.` };
+  return { contest: { title, slug, description, join_pin: pin || null, visibility, starts_at: new Date(starts).toISOString(), ends_at: new Date(ends).toISOString(), duration_minutes: duration, challenge_ids: ids } };
 }

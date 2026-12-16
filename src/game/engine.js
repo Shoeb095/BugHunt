@@ -105,11 +105,11 @@ export function submitAnswer(userAnswer) {
   let xpEarned = 0;
   let coinsEarned = 0;
   if (isFirstCompletion) {
-    // Solution shown: a flat, predictable 30% of the mission's XP. Otherwise the usual hint/time maths
-    // (a clean, solution-free run earns the full amount).
+    // Solution shown: a flat, predictable 30% of the mission's XP. Otherwise the ladder value, reduced per hint,
+    // with a +10 clean-fix bonus when no hint was used.
     xpEarned = solutionViewed
       ? solutionXP(challenge.xpReward)
-      : calculateXPReward(challenge.xpReward, mission.hintsUsed, timeTaken, challenge.timeLimit);
+      : calculateXPReward(challenge.xpReward, mission.hintsUsed);
     coinsEarned = solutionViewed ? Math.floor(challenge.coinReward / 2) : challenge.coinReward;
   }
   xpEarned = Math.max(0, Math.min(1000, Math.floor(xpEarned)));

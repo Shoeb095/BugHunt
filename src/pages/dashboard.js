@@ -17,6 +17,19 @@ import { navigate } from '../router.js';
 import { formatNumber, escapeHtml } from '../utils/helpers.js';
 import { getReviewMistakes, syncMistakesFromServer, REVIEW_THRESHOLD } from '../game/feedback.js';
 import { MODULE_BY_ID, LANGUAGE_LABEL } from '../data/catalog.js';
+import { apiActiveContests } from '../utils/api.js';
+
+/** "Active Campus Event — Join Now": public contests, only while they are live (the server also filters by time). */
+function contestBannerHtml(contests) {
+  const live = (contests || []).filter(c => Date.parse(c.starts_at) <= Date.now() && Date.parse(c.ends_at) >= Date.now());
+  if (!live.length) return '';
+  return live.map(c => `
+    <a class="event-banner" href="#/contest/${encodeURIComponent(c.slug)}">
+      <span class="event-dot" aria-hidden="true"></span>
+      <span class="event-text"><strong>Active Campus Event — Join Now</strong><span>${escapeHtml(c.title)} · ends ${escapeHtml(new Date(c.ends_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))}</span></span>
+      <span class="event-go">Join →</span>
+    </a>`).join('');
+}
 
 let showMistakes = false;
 
@@ -110,6 +123,7 @@ export function render(params) {
   return `
   <div class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
     <!-- 0. LANGUAGE TRACK SELECTOR -->
+    <div id="contest-banner-slot"></div>
     <section class="track-panel" aria-label="Language track">
       <style>
         .track-panel { display: flex; flex-direction: column; gap: 0.85rem; }
@@ -130,6 +144,14 @@ export function render(params) {
         .track-card-bar { display: block; height: 4px; border-radius: 999px; background: rgb(var(--ink) / calc(0.07 * var(--ink-k))); overflow: hidden; }
         .track-card-bar > span { display: block; height: 100%; min-width: 0; border-radius: inherit; background: var(--accent-brand); }
         .track-card.is-active { border-color: var(--accent-brand); box-shadow: inset 0 0 0 1px var(--accent-brand); background: color-mix(in srgb, var(--accent-brand) 7%, var(--bg-card)); }
+        .event-banner { display: flex; align-items: center; gap: 0.8rem; padding: 0.85rem 1.1rem; margin-bottom: 1rem; border-radius: 0.9rem; border: 1px solid var(--accent-brand); background: color-mix(in srgb, var(--accent-brand) 9%, var(--bg-card)); color: var(--text-heading); text-decoration: none; }
+        .event-banner:hover { background: color-mix(in srgb, var(--accent-brand) 14%, var(--bg-card)); }
+        .event-dot { flex: none; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--accent-brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-brand) 25%, transparent); animation: eventPulse 1.4s ease-in-out infinite; }
+        .event-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; flex: 1; }
+        .event-text span { font-size: 0.85rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+        .event-go { flex: none; font-weight: 800; color: var(--accent-brand); }
+        @keyframes eventPulse { 50% { opacity: 0.4; } }
+        @media (prefers-reduced-motion: reduce) { .event-dot { animation: none; } }
         .rm-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.6rem 1rem; }
         .rm-pill { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.4rem; padding: 0.3rem 0.9rem; border-radius: 999px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-primary); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
         .rm-pill:hover, .rm-pill.is-on { border-color: var(--accent-brand); }
@@ -505,6 +527,10 @@ export function init(params) {
     paintMistakes();
   });
   syncMistakesFromServer().then(changed => { if (changed) paintMistakes(); }).catch(() => {});
+  apiActiveContests().then(res => {
+    const slot = document.getElementById('contest-banner-slot');
+    if (slot && res.ok) slot.innerHTML = contestBannerHtml(res.contests);
+  }).catch(() => {});
   document.querySelectorAll('[data-track]').forEach(btn => {
     btn.addEventListener('click', () => {
       setTrack(btn.getAttribute('data-track'));

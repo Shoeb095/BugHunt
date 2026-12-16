@@ -107,6 +107,20 @@
   /* the XP pill stays in the top bar (value only) */
   html .hunt-header .hunt-stat-xp { display: flex !important; }
 
+  /* ---------- leaderboard: the five-place podium fits a phone */
+  html .podium { gap: 0.3rem; min-height: 210px; }
+  html .podium-place { width: 19%; min-width: 0; }
+  html .podium-1 { height: 150px; }
+  html .podium-2 { height: 120px; }
+  html .podium-3 { height: 100px; }
+  html .podium-4 { height: 82px; }
+  html .podium-5 { height: 70px; }
+  html .podium-avatar, html .podium-1 .podium-avatar { width: 44px; height: 44px; top: -22px; font-size: 1.1rem; }
+  html .podium-info { margin-top: 26px; padding: 0 0.15rem; }
+  html .podium-name { font-size: 0.72rem; overflow-wrap: anywhere; }
+  html .podium-score, html .podium-meta { font-size: 0.66rem; }
+  html .podium-medal { font-size: 1rem; }
+
   /* ---------- wide tables scroll inside their own box */
   html .lb-table, html .ad-table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; }
 }

@@ -26,6 +26,7 @@ import * as achievements from './pages/achievements.js';
 import * as leaderboard from './pages/leaderboard.js';
 import * as settings from './pages/settings.js';
 import * as admin from './pages/admin.js';
+import * as contest from './pages/contest.js';
 
 function getDisplayName() {
   const auth = getAuthUser();
@@ -568,6 +569,17 @@ function injectAuthStyles() {
       background: var(--bg-238636);
     }
 
+    .login-forgot-link { display: block; margin: -0.25rem 0 0.75rem auto; background: none; border: none; padding: 0.25rem 0; color: var(--accent-primary); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+    .login-forgot-link:hover { text-decoration: underline; }
+    .login-forgot-panel { display: flex; flex-direction: column; gap: 0.45rem; margin-bottom: 1rem; }
+    .login-forgot-panel[hidden] { display: none; }
+    .login-forgot-panel label { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); }
+    .login-forgot-panel input { padding: 0.6rem 0.8rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--bg-input); color: var(--text-primary); font: inherit; }
+    .login-forgot-intro { margin: 0; font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5; }
+    .login-forgot-actions { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.3rem; }
+    .login-forgot-cancel { background: none; border: none; color: var(--text-secondary); font-size: 0.82rem; cursor: pointer; }
+    .login-forgot-status { margin: 0; font-size: 0.82rem; color: var(--text-secondary); min-height: 1rem; }
+    #login-form[hidden] { display: none; }
     .login-footer {
       text-align: left;
       margin-top: 1rem;
@@ -730,11 +742,21 @@ function bindGlobalEvents() {
 
   // The server accepted our latest progress push
   window.addEventListener(PROGRESS_SYNCED_EVENT, (e) => {
-    if (e.detail) markSynced(e.detail.sent);
+    if (!e.detail) return;
+    markSynced(e.detail.sent);
+    // The server recalculated XP under a newer ladder (src/game/xp-ladder.js): adopt its total at once
+    const progress = e.detail.progress;
+    if (progress && (Number(progress.xpLadder) || 0) > (Number(getPlayer().xpLadder) || 0)) {
+      mergeServerProgress(progress, getAuthUser());
+    }
   });
 }
 
 async function initApp() {
+  // Shared contest links are real paths (/contest/<slug>); the app routes by hash, so move it there first
+  const contestPath = /^\/contest\/([a-z0-9-]{3,40})\/?$/i.exec(window.location.pathname);
+  if (contestPath) history.replaceState(null, '', `/#/contest/${contestPath[1].toLowerCase()}`);
+
   injectAuthStyles();
   bindGlobalEvents();
 
@@ -766,6 +788,7 @@ async function initApp() {
   registerRoute('/leaderboard', wrapPage(leaderboard));
   registerRoute('/settings', wrapPage(settings));
   registerRoute('/admin', wrapPage(admin)); // not a PROTECTED_ROUTE: non-admins are sent to #/map by the page itself
+  registerRoute('/contest/:slug', wrapPage(contest)); // open to everyone: the page itself asks guests to sign in
 
   initRouter();
 

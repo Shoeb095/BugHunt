@@ -13,6 +13,10 @@ import {
 import { escapeHtml, formatNumber, showToast } from '../utils/helpers.js';
 import { deviceSummary as summarizeDevice } from '../utils/device.js';
 import { catalogItem, catalogTotals, MODULES, MODULE_BY_ID, LANGUAGE_LABEL } from '../data/catalog.js';
+import { apiAdminResetPassword, apiAdminResolvePasswordRequest, apiAdminBackup } from '../utils/api.js';
+import {
+  contestsTabHtml, initialContestState, loadContests, handleContestClick, handleContestInput, submitContestForm, CONTEST_STYLES
+} from './admin-contests.js';
 
 const ADMIN_NAME = 'shoeb_095';
 const POLL_MS = 30000;
@@ -76,9 +80,9 @@ export function studentsCsv(users) {
     if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return `"${s.replace(/"/g, '""')}"`;
   };
-  const head = ['Name', 'Username', 'Email', 'XP', 'Total solved', 'Bug Hunt', 'Lessons', 'CodeIQ', 'Bosses', 'Interview Vault', 'Streak', 'Joined', 'Last active', 'Device', 'Status'];
+  const head = ['Name', 'Username', 'Email', 'XP', 'Total solved', 'Bug Hunt', 'Lessons', 'Why It Failed', 'CodeIQ', 'Bosses', 'Interview Vault', 'Streak', 'Joined', 'Last active', 'Device', 'Status'];
   const rows = users.map(u => [
-    u.full_name, u.username, u.email, u.xp, totalSolved(u), u.solved?.bughunt ?? 0, u.solved?.learn ?? 0, u.solved?.codeiq ?? 0,
+    u.full_name, u.username, u.email, u.xp, totalSolved(u), u.solved?.bughunt ?? 0, u.solved?.learn ?? 0, u.solved?.errors ?? 0, u.solved?.codeiq ?? 0,
     u.solved?.boss ?? 0, u.solved?.interview ?? 0, u.streak, localDay(u.created_at), u.last_active ? localDay(u.last_active) : '',
     u.device, u.is_disabled ? 'Disabled' : 'Active'
   ]);
@@ -196,6 +200,7 @@ export function studentInsights(student) {
   const p = student.progress || {};
   const ids = {
     learn: p.completedLessons || [],
+    errors: p.completedErrors || [],
     bughunt: p.completedMissions || [],
     codeiq: p.completedCodeIq || [],
     boss: p.completedBosses || [],
@@ -261,9 +266,7 @@ function profileHtml(student) {
     ${['c', 'cpp', 'java', 'python'].map(l => bar(LANGUAGE_LABEL[l], ins.byLanguage[l], t.byLanguage[l])).join('')}
 
     <h3>Module progress</h3>
-    ${MODULES.map(m => m.id === 'errors'
-      ? `<div class="pf-bar pf-note"><div class="pf-bar-top"><span>${m.n}. ${escapeHtml(m.label)}</span><span>reading module, not scored</span></div></div>`
-      : bar(`${m.n}. ${m.label}`, ins.ids[m.id].length, t.byModule[m.id] || 0)).join('')}
+    ${MODULES.map(m => bar(`${m.n}. ${m.label}`, (ins.ids[m.id] || []).length, t.byModule[m.id] || 0)).join('')}
 
     <h3>Interview Vault</h3>
     ${bar('Mode 1 · Trap MCQs', ins.byVault.mcq, t.byVaultMode.mcq)}
@@ -282,7 +285,19 @@ function profileHtml(student) {
 
     <h3>Recent sign-ins</h3>
     ${student.devices && student.devices.length ? `<ul class="pf-devices">${student.devices.map(d => `<li>${escapeHtml(d.summary)} <span class="ad-subline">${d.event === 'signup' ? 'sign-up' : 'login'} · ${escapeHtml(when(d.at))}</span></li>`).join('')}</ul>` : '<p class="pf-line">No sign-ins recorded.</p>'}
-    <p class="pf-privacy">Private to the administrator. Passwords and session tokens are never sent to this page.</p>`;
+    <h3>Admin password reset</h3>
+    ${String(student.username).toLowerCase() === ADMIN_NAME
+      ? '<p class="pf-line">The administrator changes this password from Settings.</p>'
+      : `<div class="pf-reset" data-reset-user="${escapeHtml(student.id)}" data-reset-name="${escapeHtml(student.username)}">
+          <p class="pf-line">Set a new password for this student, or generate a temporary one to read out or share. They are signed out everywhere and should change it in Settings.</p>
+          <div class="pf-reset-row">
+            <input class="ad-input" type="text" data-reset-custom maxlength="128" autocomplete="off" placeholder="Type a new password (8+ characters)" aria-label="New password">
+            <button type="button" class="ad-btn" data-reset-set>Set password</button>
+          </div>
+          <button type="button" class="ad-primary" data-reset-generate>🔑 Generate Temporary Password</button>
+          <div class="pf-reset-result" data-reset-result hidden></div>
+        </div>`}
+    <p class="pf-privacy">Private to the administrator. Password hashes and session tokens are never sent to this page.</p>`;
 }
 
 async function openProfile(userId) {
@@ -292,7 +307,29 @@ async function openProfile(userId) {
   overlay.id = 'pf-overlay';
   overlay.innerHTML = `<aside class="pf-drawer" role="dialog" aria-modal="true" aria-labelledby="pf-title"><p class="pf-line">Loading profile…</p></aside>`;
   document.body.appendChild(overlay);
-  overlay.addEventListener('click', (e) => { if (e.target === overlay || e.target.closest('[data-close-profile]')) closeProfile(); });
+  overlay.addEventListener('click', async (e) => {
+    if (e.target === overlay || e.target.closest('[data-close-profile]')) { closeProfile(); return; }
+    const box = e.target.closest('[data-reset-user]');
+    if (!box) return;
+    const copyBtn = e.target.closest('[data-copy-temp]');
+    if (copyBtn) { copyToClipboard(copyBtn.dataset.copyTemp).then(ok => showToast(ok ? 'Copied.' : 'Copy failed: select it and copy by hand.', ok ? 'success' : 'error')); return; }
+    const generate = e.target.closest('[data-reset-generate]');
+    const set = e.target.closest('[data-reset-set]');
+    if (!generate && !set) return;
+    const custom = box.querySelector('[data-reset-custom]').value;
+    if (set && custom.length < 8) { showToast('Type at least 8 characters, or generate a temporary password.', 'warning'); return; }
+    if (!window.confirm(`Reset the password of "${box.dataset.resetName}"?\n\nTheir current password stops working and they are signed out on every device.`)) return;
+    (generate || set).disabled = true;
+    const res = await apiAdminResetPassword(box.dataset.resetUser, set ? custom : undefined);
+    (generate || set).disabled = false;
+    const out = box.querySelector('[data-reset-result]');
+    out.hidden = false;
+    if (!res.ok || !res.success) { out.innerHTML = `<p class="pf-line ad-error">${escapeHtml(res.message || 'Could not reset the password.')}</p>`; return; }
+    box.querySelector('[data-reset-custom]').value = '';
+    out.innerHTML = res.temporaryPassword
+      ? `<p class="pf-line">${escapeHtml(res.message)}</p><div class="pf-temp"><code>${escapeHtml(res.temporaryPassword)}</code><button type="button" class="ad-btn" data-copy-temp="${escapeHtml(res.temporaryPassword)}">📋 Copy</button></div><p class="ad-subline">Shown once: it is not stored anywhere you can read it again.</p>`
+      : `<p class="pf-line">${escapeHtml(res.message)}</p>`;
+  });
   const res = await apiAdminStudent(userId);
   const drawer = overlay.querySelector('.pf-drawer');
   if (!drawer.isConnected) return;
@@ -334,12 +371,35 @@ function inboxTabHtml() {
         </li>`;
     }).join('')}</ul>`;
   }
+  const requests = state.passwordRequests || [];
+  const pwList = requests.length ? `
+    <h3 class="fb-section">Password reset requests</h3>
+    <ul class="fb-list">${requests.map(r => `
+      <li class="fb-entry fb-pw${r.resolved_at ? ' is-resolved' : ''}">
+        <div class="fb-entry-head">
+          <span class="ad-badge signup">🔑 Password reset</span>
+          <span class="ad-when">${escapeHtml(when(r.created_at))}</span>
+          ${r.user_id ? '' : '<span class="ad-badge off">No account with this username</span>'}
+        </div>
+        <strong>${escapeHtml(r.full_name || r.username)}</strong> <span class="ad-subline">@${escapeHtml(r.username)}${r.email ? ` · ${escapeHtml(r.email)}` : ''}</span>
+        ${r.note ? `<p class="fb-msg">${escapeHtml(r.note)}</p>` : '<p class="fb-msg fb-msg-empty">No note.</p>'}
+        <div class="fb-entry-foot">
+          <span class="ad-pills">
+            ${r.user_id && !r.resolved_at ? `<button type="button" class="ad-primary" data-pwreset="${escapeHtml(r.user_id)}" data-pwname="${escapeHtml(r.username)}">🔑 Reset &amp; show temporary password</button>` : ''}
+            ${r.user_id ? `<button type="button" class="ad-btn" data-pwprofile="${escapeHtml(r.user_id)}">Open profile</button>` : ''}
+          </span>
+          <button type="button" class="ad-btn" data-pwresolve="${r.id}" data-resolved="${r.resolved_at ? '1' : ''}" style="margin-right:0">${r.resolved_at ? 'Reopen' : '✓ Mark Resolved'}</button>
+        </div>
+        <div class="pf-reset-result" data-pwresult="${escapeHtml(r.user_id || '')}" hidden></div>
+      </li>`).join('')}</ul>
+    <h3 class="fb-section">Question feedback</h3>` : '';
   return `
     <section class="ad-card">
       <div class="ad-toolbar">
         <h2>Feedback &amp; Notifications</h2>
         <div class="ad-pills" role="group" aria-label="Show">${pill('open', `Open (${state.openFeedback})`)}${pill('resolved', 'Resolved')}${pill('all', 'All')}</div>
       </div>
+      ${pwList}
       ${list}
     </section>`;
 }
@@ -388,6 +448,7 @@ function tabsHtml() {
       ${tab('students', '👥 Students &amp; Profiles', ` <span class="ad-tab-n">${state.users.length}</span>`)}
       ${tab('inbox', '📥 Feedback Inbox', state.openFeedback ? ` <span class="ad-tab-badge" aria-label="${state.openFeedback} unread">${state.openFeedback}</span>` : '')}
       ${tab('analytics', '📊 Lab Analytics', '')}
+      ${tab('contests', '🏆 Contests &amp; Events', '')}
     </div>`;
 }
 
@@ -396,7 +457,7 @@ function paint() {
   if (!root || !state) return;
   const err = state.error ? `<div class="ad-error" role="alert">${escapeHtml(state.error)}</div>` : '';
   const body = state.loading ? '<section class="ad-card"><p class="ad-empty">Loading…</p></section>'
-    : state.tab === 'inbox' ? inboxTabHtml() : state.tab === 'analytics' ? analyticsTabHtml() : studentsTabHtml();
+    : state.tab === 'inbox' ? inboxTabHtml() : state.tab === 'analytics' ? analyticsTabHtml() : state.tab === 'contests' ? contestsTabHtml(state.contests) : studentsTabHtml();
   root.innerHTML = `${tabsHtml()}${err}${body}`;
   if (state.tab === 'students' && !state.loading) paintLogFilter();
 }
@@ -457,6 +518,7 @@ async function loadInbox() {
   state.feedback.loading = false;
   if (res.ok && res.success) {
     state.feedback.items = res.items || [];
+    state.passwordRequests = res.password_requests || [];
     state.openFeedback = Number(res.open_count) || 0;
   } else {
     state.error = res.message || 'Could not load the inbox.';
@@ -480,7 +542,7 @@ async function pollBadge() {
   const before = state.openFeedback;
   state.openFeedback = Number(res.open_count) || 0;
   if (state.openFeedback > before) showToast(`${state.openFeedback - before} new feedback report${state.openFeedback - before === 1 ? '' : 's'}`, 'info');
-  if (state.tab === 'inbox' && state.feedback.status === 'open') { state.feedback.items = res.items || []; paint(); }
+  if (state.tab === 'inbox' && state.feedback.status === 'open') { state.feedback.items = res.items || []; state.passwordRequests = res.password_requests || []; paint(); }
   else if (state.openFeedback !== before) {
     const tabs = document.querySelector('.ad-tabs');
     if (tabs) tabs.outerHTML = tabsHtml();
@@ -494,7 +556,7 @@ export function render() {
   }
   state = {
     tab: 'students', users: [], logs: [], query: '', filter: 'all', loading: true, error: '', from: '', to: '',
-    openFeedback: 0, feedback: { status: 'open', items: [], loading: false }, analytics: null
+    openFeedback: 0, feedback: { status: 'open', items: [], loading: false }, analytics: null, passwordRequests: [], contests: initialContestState()
   };
   return `
     <style>
@@ -592,6 +654,15 @@ export function render() {
       .pf-solved, .pf-devices { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.86rem; }
       .pf-solved-title { font-weight: 600; color: var(--text-heading); }
       .pf-privacy { margin-top: 1.4rem; font-size: 0.75rem; color: var(--text-muted); }
+      .pf-reset { display: flex; flex-direction: column; gap: 0.55rem; }
+      .pf-reset-row { display: flex; gap: 0.5rem; }
+      .pf-reset-row .ad-input { flex: 1; }
+      .pf-temp { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+      .pf-temp code { font-size: 1.15rem; font-weight: 800; letter-spacing: 0.04em; padding: 0.35rem 0.7rem; border-radius: 0.5rem; background: rgb(var(--brand-rgb) / 0.12); color: var(--text-heading); }
+      .fb-section { margin: 0.4rem 0 0.6rem; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); }
+      .fb-pw { border-left-color: var(--accent-primary); }
+      .ad-headbar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: -0.5rem 0 1.1rem; }
+      ${CONTEST_STYLES}
       @keyframes pfIn { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
       @media (max-width: 768px) { .pf-facts { grid-template-columns: minmax(0, 1fr); } .ad-tab { flex: 1 1 100%; justify-content: center; min-height: 44px; } }
       @media (prefers-reduced-motion: reduce) { .pf-drawer { animation: none; } }
@@ -600,6 +671,10 @@ export function render() {
     <div class="ad-page">
       <h1 class="ad-title"><span aria-hidden="true">🛡️</span> Admin Command Center</h1>
       <p class="ad-sub">Visible to the administrator only. Every action and every student record is checked on the server; student profiles are never public.</p>
+      <div class="ad-headbar">
+        <button type="button" class="ad-btn" id="ad-backup" style="margin-right:0">⬇ Download DB Backup (JSON)</button>
+        <span class="ad-subline">Every table except password hashes and sessions, as bughunt-backup-YYYY-MM-DD.json.</span>
+      </div>
       <div id="ad-root"></div>
     </div>
   `;
@@ -612,16 +687,20 @@ export function init() {
   const { signal } = abort;
   const root = document.getElementById('ad-root');
 
+  const repaintContests = () => { if (state && state.tab === 'contests') paint(); };
   root.addEventListener('input', (e) => {
-    if (e.target.id === 'ad-search') { state.query = e.target.value; paintStudentsTable(); }
+    if (e.target.id === 'ad-search') { state.query = e.target.value; paintStudentsTable(); return; }
+    if (state.tab === 'contests' && e.target.type !== 'checkbox' && e.target.type !== 'radio') handleContestInput(e, state.contests, repaintContests);
   }, { signal });
 
   root.addEventListener('change', (e) => {
+    if (state.tab === 'contests') { handleContestInput(e, state.contests, repaintContests); return; }
     if (e.target.id === 'ad-log-from') { state.from = e.target.value; paintLogFilter(); }
     if (e.target.id === 'ad-log-to') { state.to = e.target.value; paintLogFilter(); }
   }, { signal });
 
   root.addEventListener('submit', async (e) => {
+    if (state.tab === 'contests') { await submitContestForm(e, state.contests, repaintContests); return; }
     if (e.target.id !== 'ad-create-form') return;
     e.preventDefault();
     const feedback = document.getElementById('ad-create-feedback');
@@ -651,6 +730,34 @@ export function init() {
       paint();
       if (state.tab === 'inbox') loadInbox();
       if (state.tab === 'analytics') loadAnalytics();
+      if (state.tab === 'contests') loadContests(state.contests).then(repaintContests);
+      return;
+    }
+    if (state.tab === 'contests' && await handleContestClick(e, state.contests, repaintContests)) return;
+
+    const pwReset = e.target.closest('[data-pwreset]');
+    if (pwReset) {
+      if (!window.confirm(`Reset the password of "${pwReset.dataset.pwname}" and create a temporary one?\n\nTheir current password stops working and they are signed out everywhere.`)) return;
+      pwReset.disabled = true;
+      const res = await apiAdminResetPassword(pwReset.dataset.pwreset);
+      const out = pwReset.closest('.fb-entry').querySelector('[data-pwresult]');
+      out.hidden = false;
+      out.innerHTML = res.ok && res.temporaryPassword
+        ? `<div class="pf-temp"><code>${escapeHtml(res.temporaryPassword)}</code><button type="button" class="ad-btn" data-copy-temp="${escapeHtml(res.temporaryPassword)}">📋 Copy</button></div><p class="ad-subline">Give this to the student. It is shown once.</p>`
+        : `<p class="ad-error">${escapeHtml(res.message || 'Could not reset the password.')}</p>`;
+      if (!res.ok) pwReset.disabled = false;
+      else { pwReset.remove(); state.openFeedback = Math.max(0, state.openFeedback - 1); const tabs = document.querySelector('.ad-tabs'); if (tabs) tabs.outerHTML = tabsHtml(); }
+      return;
+    }
+    const copyTemp = e.target.closest('[data-copy-temp]');
+    if (copyTemp) { copyToClipboard(copyTemp.dataset.copyTemp).then(ok => showToast(ok ? 'Copied.' : 'Copy failed: select it and copy by hand.', ok ? 'success' : 'error')); return; }
+    const pwProfile = e.target.closest('[data-pwprofile]');
+    if (pwProfile) { openProfile(pwProfile.dataset.pwprofile); return; }
+    const pwResolve = e.target.closest('[data-pwresolve]');
+    if (pwResolve) {
+      pwResolve.disabled = true;
+      const res = await apiAdminResolvePasswordRequest(Number(pwResolve.dataset.pwresolve), !pwResolve.dataset.resolved);
+      if (res.ok) { state.openFeedback = Number(res.open_count) || 0; await loadInbox(); } else { pwResolve.disabled = false; showToast(res.message || 'Could not update.', 'error'); }
       return;
     }
     const filter = e.target.closest('[data-filter]');
@@ -719,6 +826,26 @@ export function init() {
 
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeProfile(); }, { signal });
 
+  document.getElementById('ad-backup')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = 'Preparing backup…';
+    const res = await apiAdminBackup();
+    btn.disabled = false;
+    btn.textContent = label;
+    if (!res.ok || !res.success) { showToast(res.message || 'Could not create the backup.', 'error'); return; }
+    const { ok, status, ...snapshot } = res; // eslint-disable-line no-unused-vars
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `bughunt-backup-${localDay(new Date().toISOString())}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const rows = Object.values(snapshot.counts || {}).reduce((n, v) => n + v, 0);
+    showToast(`Backup downloaded: ${rows} rows from ${Object.keys(snapshot.counts || {}).length} tables.`, 'success');
+  }, { signal });
+
   paint();
   loadUsers().then(ok => { if (ok && state) { state.loading = false; paint(); } });
   if (poll) clearInterval(poll);
@@ -730,4 +857,15 @@ export function cleanup() {
   if (poll) { clearInterval(poll); poll = null; }
   closeProfile();
   state = null;
+}
+
+async function copyToClipboard(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
+    return ok;
+  }
 }

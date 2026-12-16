@@ -13,7 +13,7 @@
 import { lessonExamples } from './lesson-examples.js';
 
 export const LESSON_XP = 15;
-export const LESSON_CHECK_BONUS = 5;
+export const LESSON_CHECK_BONUS = 10; // v3 ladder: lessons pay 15-25 XP
 
 export const lessons = [
   {

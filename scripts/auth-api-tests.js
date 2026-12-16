@@ -27,7 +27,13 @@ const server = http.createServer(async (req, res) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 
+const CURRENT_LADDER = 3; // src/game/xp-ladder.js XP_LADDER_VERSION: current clients send it with every progress sync
+
 async function call(method, route, body, token) {
+  if (route === '/api/player/progress' && body && typeof body === 'object' && !Array.isArray(body) && body.xpLadder === undefined && !body.__noLadder) {
+    body = { ...body, xpLadder: CURRENT_LADDER };
+  }
+  if (body && body.__noLadder) { body = { ...body }; delete body.__noLadder; }
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(base + route, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -186,54 +192,55 @@ test('responses carry security headers and no wildcard CORS', async () => {
   assert(!r.headers.get('access-control-allow-origin'), 'no CORS header');
 });
 
-test('leaderboard: top 3 and your own row are unmasked, everyone else is star-masked', async () => {
-  const { maskUsername } = await import('../server/api.js');
+test('leaderboard: top 5 and your own row are unmasked, everyone else is star-masked', async () => {
+  const { maskUsername, clearReadCache } = await import('../server/api.js');
   assert.strictEqual(maskUsername('Shoeb_091'), 'S******91');
   assert.strictEqual(maskUsername('Bug_Hunter'), 'B*******er');
   assert.strictEqual(maskUsername('Atif_07'), 'A****07');
   assert.strictEqual(maskUsername('abc'), 'a**');
   assert.strictEqual(maskUsername('ab'), 'a**');
 
-  // Five hunters well above Alice, so the board is: #1-#3 podium, #4-#5 masked, Alice further down
+  // Seven hunters well above Alice: #1-#5 shown in full, #6-#7 masked, Alice further down
   const now = new Date().toISOString();
-  const field = [['Zeta_Prime_One', 90000], ['Yankee_Two', 80000], ['varshinidonthula', 70000], ['Atif_07', 60000], ['Bug_Hunter', 50000]];
+  const field = [['Zeta_Prime_One', 90000], ['Yankee_Two', 80000], ['varshinidonthula', 70000], ['Quinn_Four', 65000], ['Rafa_Five', 62000], ['Atif_07', 60000], ['Bug_Hunter', 50000]];
   const ids = [];
   for (const [name, xp] of field) {
     const id = crypto.randomUUID(); ids.push(id);
     await db.prepare("INSERT INTO users (id, username, salt, password_hash, created_at, role) VALUES (?, ?, 'salt', 'hash', ?, 'user')").run(id, name, now);
-    await db.prepare('INSERT INTO player_progress (user_id, xp, coins, updated_at) VALUES (?, ?, 5, ?)').run(id, xp, now);
+    await db.prepare("INSERT INTO player_progress (user_id, xp, coins, updated_at, completed_missions) VALUES (?, ?, 5, ?, '[\"beginner-001\",\"cpp-001\"]')").run(id, xp, now);
   }
+  clearReadCache();
 
   try {
-    // Logged in as Alice (rank > 3): podium names in full, #4+ masked, her own row in full
     const r = await call('GET', '/api/leaderboard', undefined, alice.token);
     assert.strictEqual(r.status, 200);
     const lb = r.json.leaderboard;
-    assert(Array.isArray(lb) && lb.length >= 6);
+    assert(Array.isArray(lb) && lb.length >= 8);
     assert(!/password|salt|token|hash/i.test(JSON.stringify(r.json)), 'leaderboard must not leak credentials');
-    assert.deepStrictEqual(lb.slice(0, 3).map(u => u.username), ['Zeta_Prime_One', 'Yankee_Two', 'varshinidonthula'], 'podium shows full names');
-    assert(lb.slice(0, 3).every(u => u.masked === false), 'podium entries are flagged unmasked');
-    assert.strictEqual(lb[3].username, 'A****07');
-    assert.strictEqual(lb[4].username, 'B*******er');
-    assert(lb.slice(3).every(u => u.isCurrentUser || u.masked === true), 'rank 4+ are flagged masked unless it is the caller');
+    const top5 = ['Zeta_Prime_One', 'Yankee_Two', 'varshinidonthula', 'Quinn_Four', 'Rafa_Five'];
+    assert.deepStrictEqual(lb.slice(0, 5).map(u => u.username), top5, 'the top five show full names');
+    assert(lb.slice(0, 5).every(u => u.masked === false), 'top-five entries are flagged unmasked');
+    assert(lb.slice(0, 5).every(u => u.solved === 2 && typeof u.xp === 'number'), 'top-five entries carry XP and solved counts');
+    assert.strictEqual(lb[5].username, 'A****07');
+    assert.strictEqual(lb[6].username, 'B*******er');
+    assert(lb.slice(5).every(u => u.isCurrentUser || u.masked === true), 'rank 6+ are flagged masked unless it is the caller');
     const text = JSON.stringify(lb);
-    assert(!text.includes('Atif_07') && !text.includes('Bug_Hunter'), 'ranks 4+ must never expose the full username');
-    assert(!text.includes('lock_target') && !text.includes('legacy_user'), 'other ranked-4+ usernames stay masked');
+    assert(!text.includes('Atif_07') && !text.includes('Bug_Hunter'), 'ranks 6+ must never expose the full username');
     const me = lb.find(u => u.isCurrentUser);
-    assert(me && me.username === 'Alice_99' && me.masked === false && me.rank >= 6, 'own row is unmasked at any rank');
+    assert(me && me.username === 'Alice_99' && me.masked === false && me.rank >= 8, 'own row is unmasked at any rank');
     for (let i = 1; i < lb.length; i++) assert(lb[i - 1].xp >= lb[i].xp, 'sorted by XP descending');
 
-    // Logged out: same podium, everything else masked, including Alice
     const anon = await call('GET', '/api/leaderboard');
     assert.strictEqual(anon.status, 200);
-    assert.deepStrictEqual(anon.json.leaderboard.slice(0, 3).map(u => u.username), ['Zeta_Prime_One', 'Yankee_Two', 'varshinidonthula']);
-    assert(!JSON.stringify(anon.json).includes('Alice_99'), 'a logged-out viewer never sees ranks 4+ in full');
+    assert.deepStrictEqual(anon.json.leaderboard.slice(0, 5).map(u => u.username), top5);
+    assert(!JSON.stringify(anon.json).includes('Alice_99'), 'a logged-out viewer never sees ranks 6+ in full');
     assert(anon.json.leaderboard.some(u => u.username === 'A*****99' && u.isCurrentUser === false));
   } finally {
     for (const id of ids) {
       await db.prepare('DELETE FROM player_progress WHERE user_id = ?').run(id);
       await db.prepare('DELETE FROM users WHERE id = ?').run(id);
     }
+    clearReadCache();
   }
 });
 
@@ -263,22 +270,22 @@ test('Quick Preview: sign-up credits only the 4 valid preview solves, validated 
   assert.deepStrictEqual(sanitizePreviewSolves('beginner-001'), { ids: [], xp: 0, coins: 0 }, 'not an array');
   const mixed = sanitizePreviewSolves(['beginner-001', 'beginner-001', 'beginner-002', 'kernel-007', { id: 'cpp-001', xp: 99999 }, { id: 'java-001', xp: 30 }, null, 42, { id: '__proto__' }]);
   assert.deepStrictEqual(mixed.ids, ['beginner-001', 'cpp-001', 'java-001'], 'only allowed preview ids, once each');
-  assert.strictEqual(mixed.xp, 100 + 100 + 30, 'reported XP is capped at the mission value');
+  assert.strictEqual(mixed.xp, 30 + 30 + 30, 'reported XP is capped at the mission value (v3: Easy = 30)');
   assert.strictEqual(sanitizePreviewSolves(Array.from({ length: 500 }, () => 'beginner-011')).ids.length, 1);
 
   // end to end: register with a payload, check the Turso/SQLite record and what the API returns
   const reg = await call('POST', '/api/auth/register', {
     username: 'Preview_Fan', password: PASSWORD,
-    previewSolves: [{ id: 'beginner-001', xp: 100 }, { id: 'java-001', xp: 30 }, 'kernel-007', 'beginner-001', { id: 'beginner-011', xp: 5000 }]
+    previewSolves: [{ id: 'beginner-001', xp: 30 }, { id: 'java-001', xp: 15 }, 'kernel-007', 'beginner-001', { id: 'beginner-011', xp: 5000 }]
   });
   assert.strictEqual(reg.status, 201, JSON.stringify(reg.json));
   assert.deepStrictEqual(reg.json.progress.completedMissions.sort(), ['beginner-001', 'beginner-011', 'java-001']);
-  assert.strictEqual(reg.json.progress.xp, 230);
+  assert.strictEqual(reg.json.progress.xp, 75);
   assert.strictEqual(reg.json.progress.totalBugsFixed, 3);
-  assert.strictEqual(reg.json.progress.coins, 50 + 20 + 6 + 20, 'starter coins + preview coins');
-  assert.deepStrictEqual(reg.json.previewCredited, { count: 3, xp: 230, coins: 46 });
+  assert.strictEqual(reg.json.progress.coins, 50 + 20 + 10 + 20, 'starter coins + preview coins');
+  assert.deepStrictEqual(reg.json.previewCredited, { count: 3, xp: 75, coins: 50 });
   const row = await db.prepare('SELECT xp, total_bugs_fixed FROM player_progress WHERE user_id = ?').get(reg.json.user.id);
-  assert.strictEqual(row.xp, 230);
+  assert.strictEqual(row.xp, 75);
   assert.strictEqual(row.total_bugs_fixed, 3);
 
   // a plain sign-up is untouched, and so is one with an invalid payload type
@@ -765,6 +772,213 @@ test('devices: an Android phone in desktop-site mode is still recorded as Androi
   const users = await call('GET', '/api/admin/users', undefined, admin.token);
   const droid = users.json.users.find(u => u.username === 'Droid_User');
   assert.strictEqual(droid.device, 'Chrome on Android');
+});
+
+test('XP recalculation: recomputes only xp under the v3 ladder, logs the old value, is idempotent and keeps everything else', async () => {
+  resetRateLimits();
+  const { recalculateAllXp, recomputeRowXp } = await import('../server/xp-recalc.js');
+  const u = await registerAs('Recalc_Rita');
+  const lists = {
+    completed_missions: JSON.stringify(['beginner-001', 'c-x11']),
+    completed_lessons: JSON.stringify(['variables']),
+    completed_interviews: JSON.stringify(['iv-v-29', 'iv-r-02']),
+    completed_bosses: JSON.stringify(['boss-c-inventory']),
+    achievements: JSON.stringify([])
+  };
+  await db.prepare(`UPDATE player_progress SET xp = 5000, xp_ladder = 0, coins = 777, streak_current = 9, streak_best = 12,
+    completed_missions = ?, completed_lessons = ?, completed_interviews = ?, completed_bosses = ?, achievements = ? WHERE user_id = ?`)
+    .run(lists.completed_missions, lists.completed_lessons, lists.completed_interviews, lists.completed_bosses, lists.achievements, u.user.id);
+  const before = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(u.user.id);
+  const expected = recomputeRowXp(before);
+  assert.ok(expected > 0 && expected < 5000, `recomputed ${expected}`);
+
+  const first = await recalculateAllXp(db);
+  assert.ok(first.updated >= 1);
+  const after = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(u.user.id);
+  assert.strictEqual(after.xp, expected);
+  assert.strictEqual(after.xp_ladder, 3);
+  for (const col of ['coins', 'streak_current', 'streak_best', 'completed_missions', 'completed_lessons', 'completed_interviews', 'completed_bosses', 'achievements', 'lives']) {
+    assert.deepStrictEqual(after[col], before[col], `${col} must not change`);
+  }
+  const log = await db.prepare('SELECT * FROM xp_recalc_log WHERE user_id = ?').all(u.user.id);
+  assert.strictEqual(log.length, 1);
+  assert.strictEqual(log[0].old_xp, 5000);
+  assert.strictEqual(log[0].new_xp, expected);
+
+  const second = await recalculateAllXp(db);
+  assert.strictEqual(second.updated, 0, 'a second run changes nothing');
+  assert.strictEqual((await db.prepare('SELECT xp FROM player_progress WHERE user_id = ?').get(u.user.id)).xp, expected);
+  assert.strictEqual((await db.prepare('SELECT COUNT(*) AS n FROM xp_recalc_log WHERE user_id = ?').get(u.user.id)).n, 1);
+  const me = await call('GET', '/api/auth/me', undefined, u.token);
+  assert.strictEqual(me.json.progress.xp, expected);
+  assert.strictEqual(me.json.progress.xpLadder, 3);
+});
+
+test('XP ladder guard: a client on an older ladder cannot push a pre-recalculation total back up', async () => {
+  resetRateLimits();
+  const u = await registerAs('Ladder_Lee');
+  await call('POST', '/api/player/progress', { xp: 100 }, u.token);
+  const stale = await call('POST', '/api/player/progress', { xp: 99999, __noLadder: true }, u.token);
+  assert.strictEqual(stale.json.progress.xp, 100, 'no xpLadder: the XP increase is ignored');
+  const old = await call('POST', '/api/player/progress', { xp: 99999, xpLadder: 2 }, u.token);
+  assert.strictEqual(old.json.progress.xp, 100, 'an older ladder is ignored');
+  const ok = await call('POST', '/api/player/progress', { xp: 160, completedErrors: ['err-c-segfault-null'] }, u.token);
+  assert.strictEqual(ok.json.progress.xp, 160);
+  assert.deepStrictEqual(ok.json.progress.completedErrors, ['err-c-segfault-null'], 'studied cases sync like other lists');
+});
+
+test('password reset: admin-only, temporary password shown once, old password and sessions stop working', async () => {
+  resetRateLimits();
+  const student = await registerAs('Reset_Ravi');
+  const other = await registerAs('Reset_Other');
+  assert.strictEqual((await call('POST', '/api/admin/reset-password', { userId: student.user.id })).status, 401, 'anonymous');
+  assert.strictEqual((await call('POST', '/api/admin/reset-password', { userId: student.user.id }, other.token)).status, 403, 'a student cannot reset another student');
+  assert.strictEqual((await call('POST', '/api/admin/reset-password', { userId: student.user.id, newPassword: 'x' }, other.token)).status, 403);
+
+  // Forgot password: no account enumeration, the note reaches the inbox
+  const known = await call('POST', '/api/auth/forgot', { username: 'Reset_Ravi', note: 'Roll 21B01 - forgot it' });
+  const unknown = await call('POST', '/api/auth/forgot', { username: 'Nobody_Here', note: '' });
+  assert.strictEqual(known.status, 200);
+  assert.strictEqual(unknown.status, 200);
+  assert.strictEqual(known.json.message, unknown.json.message, 'same answer for unknown usernames');
+  assert.strictEqual((await call('POST', '/api/auth/forgot', { username: '../x' })).status, 400);
+
+  const admin = await adminSession();
+  const inbox = await call('GET', '/api/admin/feedback', undefined, admin.token);
+  const req = inbox.json.password_requests.find(r => r.username === 'Reset_Ravi');
+  assert.ok(req && req.note.includes('21B01') && req.user_id === student.user.id);
+  assert.ok(inbox.json.password_requests.some(r => r.username === 'Nobody_Here' && !r.user_id));
+  const openBefore = inbox.json.open_count;
+
+  assert.strictEqual((await call('POST', '/api/admin/reset-password', { userId: student.user.id, newPassword: 'short' }, admin.token)).status, 400, 'rules apply');
+  const adminRow = await db.prepare("SELECT id FROM users WHERE username = 'Shoeb_095' COLLATE NOCASE").get();
+  assert.strictEqual((await call('POST', '/api/admin/reset-password', { userId: adminRow.id }, admin.token)).status, 403, 'not the admin account');
+
+  const reset = await call('POST', '/api/admin/reset-password', { userId: student.user.id }, admin.token);
+  assert.strictEqual(reset.status, 200, JSON.stringify(reset.json));
+  const temp = reset.json.temporaryPassword;
+  assert.match(temp, /^Hunt@\d{4}[a-z]{3}$/);
+  assert.ok(!JSON.stringify(reset.json).includes('password_hash'));
+  assert.strictEqual((await call('GET', '/api/auth/me', undefined, student.token)).status, 401, 'old sessions are signed out');
+  assert.strictEqual((await call('POST', '/api/auth/login', { username: 'Reset_Ravi', password: PASSWORD })).status, 401, 'old password rejected');
+  const login = await call('POST', '/api/auth/login', { username: 'Reset_Ravi', password: temp });
+  assert.strictEqual(login.status, 200, 'the temporary password works');
+  const after = await call('GET', '/api/admin/feedback', undefined, admin.token);
+  assert.ok(!after.json.password_requests.some(r => r.username === 'Reset_Ravi'), 'the request is resolved by the reset');
+  assert.strictEqual(after.json.open_count, openBefore - 1);
+
+  const custom = await call('POST', '/api/admin/reset-password', { userId: student.user.id, newPassword: 'Lab-Pass-2026' }, admin.token);
+  assert.strictEqual(custom.status, 200);
+  assert.strictEqual(custom.json.temporaryPassword, undefined, 'a typed password is not echoed back');
+  assert.strictEqual((await call('POST', '/api/auth/login', { username: 'Reset_Ravi', password: 'Lab-Pass-2026' })).status, 200);
+});
+
+test('contests: admin-only builder, public vs link-only, PIN, tab switches, server-checked answers, deadline lock and standings', async () => {
+  resetRateLimits();
+  const { clearReadCache } = await import('../server/api.js');
+  const { getChallengeById } = await import('../src/data/challenges.js');
+  const student = await registerAs('Contest_Cara');
+  const rival = await registerAs('Contest_Rex');
+  const admin = await adminSession();
+  const now = Date.now();
+  const base = {
+    title: 'SNIST Debug Sprint', slug: 'snist-2026', description: 'Lab 3 contest', join_pin: '4821', visibility: 'public',
+    starts_at: new Date(now - 60000).toISOString(), ends_at: new Date(now + 3600000).toISOString(), duration_minutes: 30,
+    challenge_ids: ['c-x11', 'iv-v-29', 'iv-r-02']
+  };
+  assert.strictEqual((await call('POST', '/api/admin/contests', base, student.token)).status, 403, 'students cannot create contests');
+  for (const bad of [{ slug: 'Bad Slug!' }, { join_pin: '12a4' }, { ends_at: new Date(now - 120000).toISOString() }, { challenge_ids: ['no-such-id'] }, { challenge_ids: [] }, { visibility: 'secret' }, { duration_minutes: 1 }]) {
+    assert.strictEqual((await call('POST', '/api/admin/contests', { ...base, ...bad }, admin.token)).status, 400, JSON.stringify(bad));
+  }
+  const created = await call('POST', '/api/admin/contests', base, admin.token);
+  assert.strictEqual(created.status, 200, JSON.stringify(created.json));
+  assert.strictEqual((await call('POST', '/api/admin/contests', base, admin.token)).status, 409, 'slugs are unique');
+  const unlisted = await call('POST', '/api/admin/contests', { ...base, slug: 'hidden-lab', title: 'Hidden lab', visibility: 'unlisted', join_pin: '' }, admin.token);
+  assert.strictEqual(unlisted.status, 200);
+  const upcoming = await call('POST', '/api/admin/contests', { ...base, slug: 'next-week', title: 'Next week', starts_at: new Date(now + 86400000).toISOString(), ends_at: new Date(now + 90000000).toISOString() }, admin.token);
+  assert.strictEqual(upcoming.status, 200);
+
+  clearReadCache();
+  const active = await call('GET', '/api/contests/active');
+  const slugs = active.json.contests.map(c => c.slug);
+  assert.ok(slugs.includes('snist-2026'), 'a live public contest shows on dashboards');
+  assert.ok(!slugs.includes('hidden-lab'), 'link-only contests never show on dashboards');
+  assert.ok(!slugs.includes('next-week'), 'upcoming contests are not shown yet');
+  assert.ok(!JSON.stringify(active.json).includes('4821'), 'the PIN is never public');
+
+  const meta = await call('GET', '/api/contests/snist-2026', undefined, student.token);
+  assert.strictEqual(meta.status, 200);
+  assert.strictEqual(meta.json.contest.has_pin, true);
+  assert.deepStrictEqual(meta.json.contest.challenge_ids, [], 'questions stay hidden until the student joins');
+  assert.strictEqual(meta.json.entry, null);
+  assert.ok(!JSON.stringify(meta.json).includes('4821'));
+  assert.strictEqual((await call('GET', '/api/contests/hidden-lab')).status, 200, 'a link-only contest opens from its link');
+
+  assert.strictEqual((await call('POST', '/api/contests/snist-2026/submit', { challengeId: 'c-x11', answer: {} }, student.token)).status, 403, 'join first');
+  assert.strictEqual((await call('POST', '/api/contests/snist-2026/join', { pin: '0000' }, student.token)).status, 403, 'wrong PIN');
+  assert.strictEqual((await call('POST', '/api/contests/next-week/join', { pin: '4821' }, student.token)).status, 403, 'not started');
+  const joined = await call('POST', '/api/contests/snist-2026/join', { pin: '4821' }, student.token);
+  assert.strictEqual(joined.status, 200, JSON.stringify(joined.json));
+  assert.deepStrictEqual(joined.json.challenge_ids, base.challenge_ids);
+  assert.ok(Date.parse(joined.json.entry.deadline_at) <= Date.now() + 30 * 60000 + 1000, 'the countdown is the duration');
+
+  await call('POST', '/api/contests/snist-2026/tab-switch', {}, student.token);
+  const tabs = await call('POST', '/api/contests/snist-2026/tab-switch', {}, student.token);
+  assert.strictEqual(tabs.json.tab_switches, 2);
+
+  const wrong = await call('POST', '/api/contests/snist-2026/submit', { challengeId: 'c-x11', answer: { code: getChallengeById('c-x11').buggyCode } }, student.token);
+  assert.strictEqual(wrong.json.passed, false, 'the server checks the answer');
+  const right = await call('POST', '/api/contests/snist-2026/submit', { challengeId: 'c-x11', answer: { code: getChallengeById('c-x11').correctCode } }, student.token);
+  assert.strictEqual(right.json.passed, true);
+  assert.strictEqual(right.json.points, 30);
+  const again = await call('POST', '/api/contests/snist-2026/submit', { challengeId: 'c-x11', answer: { code: getChallengeById('c-x11').correctCode } }, student.token);
+  assert.strictEqual(again.json.points, 0, 'a question scores once');
+  assert.strictEqual((await call('POST', '/api/contests/snist-2026/submit', { challengeId: 'iv-v-29', answer: { choice: 2 } }, student.token)).json.points, 60);
+  assert.strictEqual((await call('POST', '/api/contests/snist-2026/submit', { challengeId: 'iv-r-02', answer: { text: '3.00   3.50' } }, student.token)).json.score, 180);
+  assert.strictEqual((await call('POST', '/api/contests/snist-2026/submit', { challengeId: 'java-x01', answer: { code: 'x' } }, student.token)).status, 400, 'only the contest questions');
+
+  await call('POST', '/api/contests/snist-2026/join', { pin: '4821' }, rival.token);
+  await call('POST', '/api/contests/snist-2026/submit', { challengeId: 'iv-v-29', answer: { choice: 2 } }, rival.token);
+
+  const board = await call('GET', '/api/contests/snist-2026/leaderboard', undefined, student.token);
+  assert.deepStrictEqual(board.json.standings.slice(0, 2).map(r => [r.username, r.score, r.solved]), [['Contest_Cara', 180, 3], ['Contest_Rex', 60, 1]]);
+  const standings = await call('GET', `/api/admin/contests/standings?id=${created.json.contest.id}`, undefined, admin.token);
+  assert.strictEqual(standings.status, 200);
+  const cara = standings.json.standings.find(r => r.username === 'Contest_Cara');
+  assert.strictEqual(cara.tab_switches, 2, 'tab switches reach the admin standings');
+  assert.strictEqual((await call('GET', `/api/admin/contests/standings?id=${created.json.contest.id}`, undefined, student.token)).status, 403);
+
+  // the personal countdown locks submissions
+  await db.prepare('UPDATE contest_entries SET deadline_at = ? WHERE user_id = ?').run(new Date(Date.now() - 1000).toISOString(), rival.user.id);
+  const locked = await call('POST', '/api/contests/snist-2026/submit', { challengeId: 'c-x11', answer: { code: getChallengeById('c-x11').correctCode } }, rival.token);
+  assert.strictEqual(locked.status, 403);
+  assert.strictEqual(locked.json.locked, true);
+  const tabsAfter = await call('POST', '/api/contests/snist-2026/tab-switch', {}, rival.token);
+  assert.strictEqual(tabsAfter.json.tab_switches, 0, 'switches after the end are not counted');
+
+  // admin list and delete
+  const list = await call('GET', '/api/admin/contests', undefined, admin.token);
+  assert.ok(list.json.contests.some(c => c.slug === 'snist-2026' && c.participants === 2 && c.status === 'live'));
+  assert.strictEqual((await call('DELETE', `/api/admin/contests?id=${upcoming.json.contest.id}`, undefined, admin.token)).status, 200);
+  assert.strictEqual((await call('GET', '/api/contests/next-week')).status, 404);
+});
+
+test('backup: admin-only JSON snapshot of the core tables, without password hashes, salts or sessions', async () => {
+  resetRateLimits();
+  const student = await registerAs('Backup_Bea');
+  assert.strictEqual((await call('GET', '/api/admin/backup')).status, 401);
+  assert.strictEqual((await call('GET', '/api/admin/backup', undefined, student.token)).status, 403);
+  const admin = await adminSession();
+  const r = await call('GET', '/api/admin/backup', undefined, admin.token);
+  assert.strictEqual(r.status, 200);
+  for (const t of ['users', 'player_progress', 'feedback', 'contests', 'contest_submissions', 'contest_entries', 'password_requests']) assert.ok(Array.isArray(r.json.tables[t]), `missing table ${t}`);
+  assert.ok(r.json.tables.users.some(u => u.username === 'Backup_Bea'));
+  const text = JSON.stringify(r.json);
+  const hash = (await db.prepare('SELECT password_hash FROM users WHERE username = ?').get('Backup_Bea')).password_hash;
+  assert.ok(!text.includes(hash), 'no password hash');
+  assert.ok(!text.includes('"password_hash"') && !text.includes('"salt"'), 'no hash or salt columns: ' + (text.match(/.{60}"salt".{40}/) || [''])[0]);
+  assert.ok(!text.includes(student.token), 'no session tokens');
+  assert.match(r.headers.get('content-disposition') || '', /bughunt-backup-\d{4}-\d{2}-\d{2}\.json/);
 });
 
 for (const { name, fn } of queue) {

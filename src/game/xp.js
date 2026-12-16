@@ -1,5 +1,6 @@
 // xp.js
 
+import { CLEAN_FIX_BONUS } from './xp-ladder.js';
 const LEVEL_THRESHOLDS = [0, 100, 250, 500, 800, 1200, 1700, 2300, 3000, 3800, 4700, 5700, 6800, 8000, 9500, 11000, 13000, 15000, 17500, 20000];
 
 const RANKS = [
@@ -56,17 +57,13 @@ export function getAllRanks() {
   return RANKS;
 }
 
-export function calculateXPReward(baseXP, hintsUsed, timeTaken, timeLimit) {
-  let adjustedXP = baseXP;
-  
-  // Hint penalty
+/**
+ * Mission XP under the v3 ladder (src/game/xp-ladder.js): the difficulty's base value, reduced for each hint used,
+ * plus a +10 clean-fix bonus when no hint was used. (Revealing the full solution is handled separately: 30%.)
+ */
+export function calculateXPReward(baseXP, hintsUsed = 0) {
+  const hints = Math.max(0, Math.floor(Number(hintsUsed) || 0));
   const hintMultipliers = [1, 0.75, 0.5, 0.25];
-  adjustedXP = adjustedXP * (hintMultipliers[hintsUsed] || 0.25);
-  
-  // Time bonus
-  if (timeLimit > 0 && timeTaken < (timeLimit / 2)) {
-    adjustedXP = adjustedXP * 1.2;
-  }
-  
-  return Math.floor(adjustedXP);
+  const adjusted = Math.floor(baseXP * (hintMultipliers[hints] ?? 0.25));
+  return hints === 0 ? adjusted + CLEAN_FIX_BONUS : adjusted;
 }

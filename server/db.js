@@ -211,6 +211,15 @@ export async function runMigrations() {
 
   // The historical local account is development data only: never create it in a hosted database.
   if (!isTurso) await recoverHistoricalAccounts();
+
+  // v3 XP economy: recompute totals still on an older ladder (idempotent and logged; see server/xp-recalc.js).
+  // A failure is reported but never blocks startup: the rows simply stay on the old ladder and are retried next time.
+  try {
+    const { recalculateAllXp } = await import('./xp-recalc.js');
+    await recalculateAllXp(db);
+  } catch (err) {
+    console.error('[HUNT Database]: XP recalculation skipped:', err.message);
+  }
 }
 
 /**

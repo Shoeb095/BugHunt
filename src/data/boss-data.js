@@ -9,7 +9,11 @@ import { BOSS_LANGUAGES } from './boss-builder.js';
 
 export { BOSS_LANGUAGES };
 
-export const bossBattles = [...cBosses, ...cppBosses, ...javaBosses, ...pythonBosses];
+import { bossXp } from '../game/xp-ladder.js';
+
+// v3 XP ladder: each language's bosses pay 150, 175, 200, 225, 250 XP from the first to the fifth encounter.
+export const bossBattles = [cBosses, cppBosses, javaBosses, pythonBosses]
+  .flatMap(list => list.map((boss, stage) => ({ ...boss, xpReward: bossXp(stage) })));
 
 /** Every boss id the server accepts for the Show Solution penalty. */
 export const BOSS_IDS = bossBattles.map(b => b.id);

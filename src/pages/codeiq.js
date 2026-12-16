@@ -262,7 +262,7 @@ export function render() {
         <div class="font-semibold mb-1 flex items-center gap-1.5" style="color:${answered.correct ? 'var(--accent-primary)' : 'var(--accent-danger)'};">
           <span class="material-symbols-outlined text-base">${answered.correct ? 'verified' : 'error'}</span>
           <span>${answered.correct
-            ? (answered.earned > 0 ? `Correct! +${answered.earned} points` : 'Correct! (already counted, no repeat points)')
+            ? (answered.earned > 0 ? `Correct! +${answered.xp} XP · +${answered.earned} IQ points` : 'Correct! (already counted, no repeat XP)')
             : 'Not quite. Here is why:'}</span>
         </div>
         <p class="text-on-surface m-0 leading-relaxed" id="explanation-text">${escapeHtml(item.explanation)}</p>
@@ -470,8 +470,9 @@ export function init(params) {
       if (correct) {
         const award = completeCodeIq(item.id, item.points);
         const earned = award && award.firstTime ? (award.pointsEarned || item.points) : 0;
-        answered = { correct: true, earned };
-        showToast(earned > 0 ? `Correct! +${earned} points added to your Code IQ.` : 'Correct! (Already counted. No repeat points.)', 'success');
+        const xpEarned = award && award.firstTime ? (award.xpEarned || 0) : 0;
+        answered = { correct: true, earned, xp: xpEarned };
+        showToast(earned > 0 ? `Correct! +${xpEarned} XP and +${earned} Code IQ points.` : 'Correct! (Already counted. No repeat XP.)', 'success');
       } else {
         answered = { correct: false, earned: 0 };
         showToast('Not quite. Read the explanation and try again.', 'error');

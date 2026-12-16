@@ -18,6 +18,13 @@ import { orderByRank, difficultyRank } from '../src/game/order.js';
 import { detectOs, deviceSummary, deviceRecord } from '../src/utils/device.js';
 import { summarizeMock } from '../src/game/mock-timer.js';
 import { catalogItem, catalogTotals } from '../src/data/catalog.js';
+import * as ladder from '../src/game/xp-ladder.js';
+import { calculateXPReward } from '../src/game/xp.js';
+import { lessons as allLessons, LESSON_XP as LESSON_BASE, LESSON_CHECK_BONUS as LESSON_BONUS } from '../src/data/lessons.js';
+import { getAllErrors } from '../src/data/errors-data.js';
+import { bossBattles } from '../src/data/boss-data.js';
+import { VIVA_XP, RECALL_XP, DEBUG_XP, debugItems } from '../src/data/interview-vault.js';
+import { PREVIEW_CHALLENGES as PREVIEW_TABLE } from '../src/data/preview-challenges.js';
 import { studentsCsv, filterStudents } from '../src/pages/admin.js';
 import { PREVIEW_CHALLENGES, PREVIEW_CHALLENGE_IDS, isPreviewChallengeId } from '../src/data/preview-challenges.js';
 import { getRootCause, languageLabel } from '../src/game/explain.js';
@@ -55,7 +62,7 @@ test('challenge ids are unique', () => {
 
 test('every challenge has the fields the game needs', () => {
   const validDiffs = new Set(['Easy', 'Medium', 'Hard']);
-  const expectedXp = { Easy: 100, Medium: 150, Hard: 250 };
+  const expectedXp = { Easy: 30, Medium: 50, Hard: 80 }; // v3 ladder (src/game/xp-ladder.js)
   for (const c of challenges) {
     assert(c.id && c.title && c.description, `${c.id}: missing id/title/description`);
     assert(LANGS.has(c.language), `${c.id}: unknown language ${c.language}`);
@@ -428,7 +435,48 @@ test('catalog: every question id in every module resolves to a title, module and
   const totals = catalogTotals();
   assert.strictEqual(totals.byModule.bughunt, challenges.length);
   assert.strictEqual(totals.byVaultMode.recall, recallItems.length);
-  assert(!('errors' in totals.byModule), 'the reading module has nothing to complete');
+  assert.strictEqual(totals.byModule.errors, catalogTotals().byModule.errors, 'Why Did It Fail? cases can be completed');
+  assert(totals.byModule.errors >= 24);
+});
+
+test('v3 XP ladder: every module pays inside its band', () => {
+  assert.strictEqual(LESSON_BASE, 15); assert.strictEqual(LESSON_BASE + LESSON_BONUS, 25);
+  for (const e of getAllErrors()) { const xp = ladder.errorCaseXp(e.severity); assert(xp >= 20 && xp <= 30, `${e.id}: ${xp}`); }
+  assert(new Set(getAllErrors().map(e => ladder.errorCaseXp(e.severity))).size >= 2, 'severity changes the reward');
+  for (const q of codeIqItems) { const xp = ladder.codeIqXp(q.points); assert(xp >= 25 && xp <= 40, `${q.id}: ${xp}`); }
+  for (const c of challenges) assert.strictEqual(c.xpReward, { Easy: 30, Medium: 50, Hard: 80 }[c.difficulty], c.id);
+  assert.deepStrictEqual([VIVA_XP, RECALL_XP, DEBUG_XP], [60, 90, 120]);
+  for (const lang of ['c', 'cpp', 'java', 'python']) {
+    assert.deepStrictEqual(bossBattles.filter(b => b.language === lang).map(b => b.xpReward), [150, 175, 200, 225, 250], lang);
+  }
+  // Bug Hunt: +10 clean-fix bonus only without hints; the solution costs 70% as before
+  assert.strictEqual(calculateXPReward(30, 0), 40);
+  assert.strictEqual(calculateXPReward(80, 0), 90);
+  assert.strictEqual(calculateXPReward(50, 1), 37);
+  assert.strictEqual(calculateXPReward(50, 3), 12);
+  assert.strictEqual(solutionXP(80), 24);
+  for (const id of Object.keys(PREVIEW_TABLE)) assert.strictEqual(PREVIEW_TABLE[id].xp, 30, id);
+});
+
+test('v3 XP ladder: recomputing from solved ids pays base values once and skips viewed bosses', () => {
+  const lookup = id => catalogItem(id);
+  const easy = challenges.find(c => c.difficulty === 'Easy' && c.mode === 'bug-hunt');
+  const hard = challenges.find(c => c.difficulty === 'Hard' && c.mode === 'bug-hunt');
+  const boss1 = bossBattles.find(b => b.language === 'c');
+  const boss5 = bossBattles.filter(b => b.language === 'java')[4];
+  const xp = ladder.recomputeXp({
+    completedMissions: [easy.id, hard.id, easy.id, 'no-such-mission'],
+    completedLessons: [allLessons[0].id],
+    completedErrors: [getAllErrors()[0].id],
+    completedCodeIq: [codeIqItems[0].id],
+    completedInterviews: [vivaItems[0].id, recallItems[0].id, debugItems[0].id],
+    completedBosses: [boss1.id, boss5.id],
+    bossSolutionsViewed: [boss5.id],
+    achievements: ['first-blood']
+  }, lookup, id => (id === 'first-blood' ? 25 : 0));
+  const expected = 30 + 80 + 15 + ladder.errorCaseXp(getAllErrors()[0].severity) + ladder.codeIqXp(codeIqItems[0].points) + 60 + 90 + 120 + 150 + 25;
+  assert.strictEqual(xp, expected);
+  assert.strictEqual(ladder.recomputeXp({}, lookup), 0);
 });
 
 test('admin CSV export neutralises spreadsheet formulas and quotes every cell; student filters work', () => {

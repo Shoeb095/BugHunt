@@ -1,6 +1,6 @@
 // auth.js — Multi-account client authentication connected to persistent SQLite backend
 import { load, save, KEYS } from '../utils/storage.js';
-import { apiLogin, apiRegister, apiFinalSyncAndLogout, apiGetLeaderboard, getSessionToken, clearSessionToken, discardPendingProgress } from '../utils/api.js';
+import { apiLogin, apiRegister, apiFinalSyncAndLogout, apiGetLeaderboard, getSessionToken, clearSessionToken, discardPendingProgress, apiForgotPassword } from '../utils/api.js';
 import { mergeServerProgress, clearPlayerState } from './player.js';
 import { getPreviewSolves, clearPreviewSolves } from './preview-store.js';
 import { showToast } from '../utils/helpers.js';
@@ -184,6 +184,8 @@ export function renderLoginModal() {
             </div>
           </div>
           
+          <button type="button" class="login-forgot-link" id="login-forgot-link" aria-expanded="false" aria-controls="login-forgot-panel">Forgot password?</button>
+
           <div class="login-error" id="login-error" style="display:none;"></div>
           
           <button type="submit" class="login-btn" id="login-btn">
@@ -191,6 +193,19 @@ export function renderLoginModal() {
           </button>
         </form>
         
+        <div class="login-forgot-panel" id="login-forgot-panel" hidden>
+          <p class="login-forgot-intro">Your instructor resets passwords from the admin panel and gives you a temporary one. No email or SMS is needed.</p>
+          <label for="forgot-username">Username</label>
+          <input type="text" id="forgot-username" maxlength="20" autocomplete="username" placeholder="e.g. Hunter_21">
+          <label for="forgot-note">Roll number or note (optional)</label>
+          <input type="text" id="forgot-note" maxlength="300" autocomplete="off" placeholder="e.g. 21B01A0512, Lab batch 3">
+          <div class="login-forgot-actions">
+            <button type="button" class="login-btn login-forgot-send" id="forgot-send">Send reset request</button>
+            <button type="button" class="login-forgot-cancel" id="forgot-cancel">Back to sign in</button>
+          </div>
+          <p class="login-forgot-status" id="forgot-status" role="status" aria-live="polite"></p>
+        </div>
+
         <div class="login-footer">
           <button type="button" class="login-preview-btn" id="login-quick-preview">⚡ Quick Preview (No Login)</button>
           <p id="auth-toggle-prompt">Don't have an account? <a href="#" id="auth-toggle-link" class="text-primary hover:underline font-semibold">Create one here</a></p>
@@ -214,6 +229,35 @@ export function initLoginModal(onSuccess, options = {}) {
   const byId = id => root.querySelector('#' + id);
   const form = byId('login-form');
   const errorBox = byId('login-error');
+
+  // "Forgot password?": a note to the admin inbox (the reset itself happens in the admin panel)
+  const forgotLink = byId('login-forgot-link');
+  const forgotPanel = byId('login-forgot-panel');
+  if (forgotLink && forgotPanel) {
+    const showForgot = (open) => {
+      forgotPanel.hidden = !open;
+      form.hidden = open;
+      forgotLink.setAttribute('aria-expanded', String(open));
+      if (open) {
+        const typed = byId('login-username').value.trim();
+        if (typed) byId('forgot-username').value = typed;
+        byId('forgot-username').focus();
+      }
+    };
+    forgotLink.addEventListener('click', () => showForgot(true));
+    byId('forgot-cancel').addEventListener('click', () => showForgot(false));
+    byId('forgot-send').addEventListener('click', async () => {
+      const status = byId('forgot-status');
+      const username = byId('forgot-username').value.trim();
+      if (!username) { status.textContent = 'Enter your username first.'; return; }
+      const btn = byId('forgot-send');
+      btn.disabled = true;
+      status.textContent = 'Sending…';
+      const res = await apiForgotPassword(username, byId('forgot-note').value.trim());
+      btn.disabled = false;
+      status.textContent = res.message || (res.ok ? 'Request sent.' : 'Could not send the request.');
+    });
+  }
   const submitBtn = byId('login-btn');
   const btnIcon = byId('login-btn-icon');
   const btnText = byId('login-btn-text');

@@ -41,7 +41,7 @@ test('every boss hides 8-9 bugs, one patch each, and the starter code differs fr
     assert.strictEqual(b.stageCount, b.bugs.length);
     assert.notStrictEqual(b.buggyCode, b.correctCode);
     for (const p of b.patches) assert.notStrictEqual(p.find, p.replace, `${b.id}: ${p.name} changes nothing`);
-    assert.ok(b.xpReward >= 1000 && b.coinReward > 0, `${b.id} pays a boss-sized bounty`);
+    assert.ok(b.xpReward >= 150 && b.xpReward <= 250 && b.coinReward > 0, `${b.id} pays a boss bounty inside the v3 ladder (150-250 XP)`);
   }
 });
 

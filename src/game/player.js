@@ -3,6 +3,7 @@ import { load, save, KEYS } from '../utils/storage.js';
 import { getLevelFromXP, getRank } from './xp.js';
 import { scheduleProgressSave, flushProgressSave, apiBossSolution } from '../utils/api.js';
 import { LESSON_XP, LESSON_CHECK_BONUS } from '../data/lessons.js';
+import { XP_LADDER_VERSION, codeIqXp } from './xp-ladder.js';
 
 export const PLAYER_CHANGED_EVENT = 'hunt:player-changed';
 
@@ -20,7 +21,9 @@ const DEFAULT_PLAYER = {
   completedCodeIq: [],
   completedBosses: [],
   completedInterviews: [],
+  completedErrors: [],
   bossSolutionsViewed: [],
+  xpLadder: XP_LADDER_VERSION, // which XP economy this total was earned under (see xp-ladder.js)
   iqScore: 0,
   failedAttempts: {},
   hintsUsed: {},
@@ -147,6 +150,7 @@ export function mergeServerProgress(serverProgress, user) {
   merged.completedCodeIq = union(serverProgress.completedCodeIq, keepLocal ? local.completedCodeIq : []);
   merged.completedBosses = union(serverProgress.completedBosses, keepLocal ? local.completedBosses : []);
   merged.completedInterviews = union(serverProgress.completedInterviews, keepLocal ? local.completedInterviews : []);
+  merged.completedErrors = union(serverProgress.completedErrors, keepLocal ? local.completedErrors : []);
   // Bosses whose solution was bought (server-owned list: it can only grow)
   merged.bossSolutionsViewed = union(serverProgress.bossSolutionsViewed, local.bossSolutionsViewed);
   const learnedPenalty = (Array.isArray(serverProgress.bossSolutionsViewed) ? serverProgress.bossSolutionsViewed : [])
@@ -154,8 +158,12 @@ export function mergeServerProgress(serverProgress, user) {
   merged.achievements = union(serverProgress.achievements, keepLocal ? local.achievements : []);
 
   const localXp = keepLocal ? Number(local.xp) || 0 : 0;
+  // The server recalculated XP under a newer ladder: its total wins over any older local one (raw local value, not the default)
+  const serverLadder = Number(serverProgress.xpLadder) || 0;
+  const newerLadder = serverLadder > (Number(local.xpLadder) || 0);
+  merged.xpLadder = Math.max(serverLadder, Number(local.xpLadder) || 0);
   // A boss-solution penalty applied elsewhere makes the server's XP authoritative; a stale local total must not undo it
-  merged.xp = learnedPenalty ? (Number(serverProgress.xp) || 0) : Math.max(Number(serverProgress.xp) || 0, localXp);
+  merged.xp = (learnedPenalty || newerLadder) ? (Number(serverProgress.xp) || 0) : Math.max(Number(serverProgress.xp) || 0, localXp);
   merged.coins = keepLocal ? (Number(local.coins) || 0) : (Number(serverProgress.coins) || 0);
   merged.lives = keepLocal ? (local.lives ?? serverProgress.lives) : (serverProgress.lives ?? merged.lives);
   merged.maxLives = serverProgress.maxLives || merged.maxLives;
@@ -196,6 +204,7 @@ export function markSynced(sent) {
     len(local.completedCodeIq) === len(sent.completedCodeIq) &&
     len(local.completedBosses) === len(sent.completedBosses) &&
     len(local.completedInterviews) === len(sent.completedInterviews) &&
+    len(local.completedErrors) === len(sent.completedErrors) &&
     len(local.achievements) === len(sent.achievements) &&
     (local.totalBugsFixed || 0) === (sent.totalBugsFixed || 0) &&
     ((local.streak && local.streak.current) || 0) === ((sent.streak && sent.streak.current) || 0);
@@ -316,10 +325,10 @@ export function completeCodeIq(itemId, points = 25) {
   if (!player.completedCodeIq.includes(itemId)) {
     player.completedCodeIq.push(itemId);
     player.iqScore = (player.iqScore || 0) + points;
-    player.xp += points;
+    player.xp += codeIqXp(points); // v3 ladder: 25-40 XP per drill
     player.coins += 10;
     savePlayer(player);
-    return { firstTime: true, pointsEarned: points, player };
+    return { firstTime: true, pointsEarned: points, xpEarned: codeIqXp(points), player };
   }
   return { firstTime: false, pointsEarned: 0, player };
 }
@@ -339,6 +348,43 @@ export function completeInterview(itemId, xp) {
   savePlayer(player);
   const after = getLevelFromXP(player.xp);
   return { firstTime: true, xpEarned: safeXp, leveledUp: after.level > before.level, newLevel: after.level, player };
+}
+
+/** Why Did It Fail?: studying a case pays its XP once. Returns { firstTime, xpEarned }. */
+export function completeErrorCase(caseId, xp) {
+  const player = getPlayer();
+  if (!Array.isArray(player.completedErrors)) player.completedErrors = [];
+  if (player.completedErrors.includes(caseId)) return { firstTime: false, xpEarned: 0, player };
+  const safeXp = Math.max(0, Math.min(100, Math.floor(Number(xp) || 0)));
+  player.completedErrors.push(caseId);
+  player.xp += safeXp;
+  savePlayer(player);
+  return { firstTime: true, xpEarned: safeXp, player };
+}
+
+export function hasCompletedErrorCase(caseId) {
+  const player = getPlayer();
+  return Array.isArray(player.completedErrors) && player.completedErrors.includes(caseId);
+}
+
+/**
+ * A contest solve also counts as normal progress: mark the item solved in its own module and pay its base
+ * ladder XP, once (already-solved items pay nothing). `entry` is a catalog entry, `xp` its base value.
+ */
+export function creditContestSolve(entry, xp) {
+  if (!entry) return { firstTime: false, xpEarned: 0 };
+  const player = getPlayer();
+  const listName = { bughunt: 'completedMissions', interview: 'completedInterviews', codeiq: 'completedCodeIq', boss: 'completedBosses' }[entry.module];
+  if (!listName) return { firstTime: false, xpEarned: 0 };
+  if (!Array.isArray(player[listName])) player[listName] = [];
+  if (player[listName].includes(entry.id)) return { firstTime: false, xpEarned: 0 };
+  player[listName].push(entry.id);
+  if (entry.module === 'bughunt') player.totalBugsFixed = (player.totalBugsFixed || 0) + 1;
+  if (entry.module === 'codeiq') player.iqScore = (player.iqScore || 0) + (Number(entry.points) || 0);
+  const safeXp = Math.max(0, Math.min(500, Math.floor(Number(xp) || 0)));
+  player.xp += safeXp;
+  savePlayer(player);
+  return { firstTime: true, xpEarned: safeXp };
 }
 
 export function hasCompletedInterview(itemId) {

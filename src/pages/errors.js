@@ -4,6 +4,9 @@ import { simulateExecution } from '../game/compiler-simulator.js';
 import { escapeHtml } from '../utils/helpers.js';
 import { TRACKS, getTrack, setTrack } from '../utils/track.js';
 import { feedbackBarHtml } from '../game/feedback.js';
+import { completeErrorCase, hasCompletedErrorCase } from '../game/player.js';
+import { errorCaseXp } from '../game/xp-ladder.js';
+import { showToast } from '../utils/helpers.js';
 
 let selectedCategory = 'all';
 let searchQuery = '';
@@ -231,6 +234,10 @@ export function render(params) {
       line-height: 1.4;
     }
 
+    .study-row { margin-top: 1rem; display: flex; align-items: center; gap: 0.75rem; }
+    .study-btn { min-height: 2.4rem; padding: 0.4rem 1rem; border-radius: 999px; border: 1px solid var(--accent-primary); background: rgb(var(--brand-rgb) / 0.1); color: var(--text-heading); font: inherit; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+    .study-btn:hover { background: rgb(var(--brand-rgb) / 0.18); }
+    .study-done { font-weight: 700; font-size: 0.85rem; color: var(--accent-primary); }
     .prevention-box {
       display: flex;
       align-items: flex-start;
@@ -318,6 +325,11 @@ export function render(params) {
             <span>💡</span>
             <div><strong>How to prevent this:</strong> ${escapeHtml(err.preventionTip)}</div>
           </div>
+          <div class="study-row">
+            ${hasCompletedErrorCase(err.id)
+              ? '<span class="study-done">✓ Studied</span>'
+              : `<button type="button" class="study-btn" data-study="${escapeHtml(err.id)}">✓ I understand this case (+${errorCaseXp(err.severity)} XP)</button>`}
+          </div>
           ${feedbackBarHtml({ id: err.id, title: err.title, module: 'errors', language: err.language })}
         </div>
       `).join('')}
@@ -327,6 +339,17 @@ export function render(params) {
 }
 
 export function init(params) {
+  // "I understand this case": pays the case's ladder XP once (20-30 by severity)
+  document.querySelectorAll('[data-study]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const err = getAllErrors().find(e => e.id === btn.dataset.study);
+      if (!err) return;
+      const r = completeErrorCase(err.id, errorCaseXp(err.severity));
+      btn.outerHTML = '<span class="study-done">✓ Studied</span>';
+      showToast(r.firstTime ? `Case studied: +${r.xpEarned} XP` : 'Already studied.', r.firstTime ? 'success' : 'info');
+    });
+  });
+
   document.querySelectorAll('#errors-lang-bar [data-track]').forEach(btn => {
     btn.addEventListener('click', (e) => {
       setTrack(e.currentTarget.getAttribute('data-track'));

@@ -4,7 +4,7 @@
 // Votes and reports go to the server (/api/feedback*) with the question's id, title, module and language; the
 // server adds the student's identity from the session and the timestamp. Guests see a sign-in prompt instead.
 import { isLoggedIn, getAuthUser, openAuthModal } from './auth.js';
-import { apiVote, apiSendFeedback, apiRecordAttempt, apiMyMistakes } from '../utils/api.js';
+import { apiVote, apiSendFeedback, apiRecordAttempts, apiMyMistakes } from '../utils/api.js';
 import { escapeHtml, showToast } from '../utils/helpers.js';
 import { catalogItem } from '../data/catalog.js';
 import { noteMockAttempt } from './mock-timer.js';
@@ -74,8 +74,36 @@ export function recordAttempt(ctx, passed) {
   writeMap('mistakes', map);
   noteMockAttempt(ctx, passed);
   if (isLoggedIn()) {
-    apiRecordAttempt({ itemId: ctx.id, module: ctx.module, language: ctx.language || '', title: ctx.title || '' }, Boolean(passed)).catch(() => {});
+    queueAttempt(ctx, Boolean(passed));
   }
+}
+
+// Lab-scale batching: wrong answers are collected per question and sent together (every 30 s, on a solve, or when
+// the tab is hidden), so a class of hundreds does not turn every mistyped answer into a database write.
+const FLUSH_MS = 30000;
+const pending = new Map(); // itemId -> { itemId, module, language, title, fails, passed }
+let flushTimer = null;
+
+function queueAttempt(ctx, passed) {
+  const e = pending.get(ctx.id) || { itemId: ctx.id, module: ctx.module, language: ctx.language || '', title: String(ctx.title || '').slice(0, 120), fails: 0, passed: false };
+  if (passed) e.passed = true; else e.fails += 1;
+  pending.set(ctx.id, e);
+  if (passed) { flushAttempts(); return; }
+  if (!flushTimer) flushTimer = setTimeout(() => flushAttempts(), FLUSH_MS);
+}
+
+/** Send everything queued (one request). Called on a solve, after FLUSH_MS, and when the page is hidden. */
+export function flushAttempts(keepalive = false) {
+  if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+  if (!pending.size || !isLoggedIn()) { pending.clear(); return; }
+  const batch = [...pending.values()].slice(0, 50);
+  pending.clear();
+  apiRecordAttempts(batch, keepalive).catch(() => {});
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAttempts(true); });
+  window.addEventListener('pagehide', () => flushAttempts(true));
 }
 
 /** Questions answered wrong REVIEW_THRESHOLD+ times, newest first, with their catalog entry. */
