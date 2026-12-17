@@ -4,7 +4,15 @@ import { apiLogin, apiRegister, apiFinalSyncAndLogout, apiGetLeaderboard, getSes
 import { mergeServerProgress, clearPlayerState } from './player.js';
 import { getPreviewSolves, clearPreviewSolves } from './preview-store.js';
 import { showToast } from '../utils/helpers.js';
-import { mascotMarkup, initMascot } from './auth-mascot.js';
+import { icon, logoMark } from '../utils/icons.js';
+
+/** Label of the modal's submit button for each state. */
+function submitLabelHtml(mode) {
+  if (mode === 'busy') return `<span class="login-spinner" aria-hidden="true"></span><span>Checking…</span>`;
+  return mode === 'register'
+    ? `${icon('user-plus', { size: 17 })}<span>Create account</span>`
+    : `${icon('log-in', { size: 17 })}<span>Sign in</span>`;
+}
 
 export const LOGGED_OUT_EVENT = 'hunt:logged-out';
 
@@ -96,7 +104,7 @@ export async function login(username, password, isRegistration = false) {
 
   return {
     success: true,
-    message: isRegistration ? `Account created! Welcome, ${res.user.username}!` : `Welcome back, ${res.user.username}!`,
+    message: isRegistration ? `Account created. Welcome, ${res.user.username}.` : `Welcome back, ${res.user.username}.`,
     isNewAccount: isRegistration,
     user: res.user,
     previewCredited: res.previewCredited || null
@@ -141,25 +149,19 @@ export function renderLoginModal() {
   return `
     <div class="login-overlay" id="login-overlay">
       <div class="login-modal">
-        <div class="login-modal-glow"></div>
-        
         <div class="login-header">
-          <div class="flex items-center gap-2 mb-2">
-            <span class="material-symbols-outlined text-primary text-2xl" data-icon="bug_report">bug_report</span>
-            <span class="font-headline-md font-bold text-primary tracking-tight">BUG HUNT</span>
-          </div>
-          ${mascotMarkup()}
-          <h2 class="login-title" id="auth-modal-title">Sign In to HUNT</h2>
-          <p class="login-subtitle" id="auth-modal-subtitle">Enter your Hunter credentials to resume your missions</p>
+          <div class="login-brand">${logoMark({ size: 24 })}<span>Bug Hunt</span></div>
+          <h2 class="login-title" id="auth-modal-title">Sign in</h2>
+          <p class="login-subtitle" id="auth-modal-subtitle">Pick up where you left off.</p>
         </div>
 
         <!-- Auth Tabs: Sign In vs Create Account -->
         <div class="flex border-b border-outline-variant mb-4" id="auth-tabs">
           <button type="button" class="flex-1 pb-2 font-semibold text-sm text-primary border-b-2 border-primary cursor-pointer transition-colors" id="tab-signin">
-            Sign In
+            Sign in
           </button>
           <button type="button" class="flex-1 pb-2 font-semibold text-sm text-on-surface-variant hover:text-on-surface cursor-pointer transition-colors" id="tab-register">
-            Create Account
+            Create account
           </button>
         </div>
         
@@ -167,7 +169,7 @@ export function renderLoginModal() {
           <div class="login-field">
             <label for="login-username">Username</label>
             <div class="login-input-wrap">
-              <span class="login-input-icon">👤</span>
+              <span class="login-input-icon">${icon('user', { size: 16 })}</span>
               <input type="text" id="login-username" placeholder="e.g. Shoeb_095" autocomplete="username" required maxlength="20" />
             </div>
           </div>
@@ -175,7 +177,7 @@ export function renderLoginModal() {
           <div class="login-field">
             <label for="login-password">Password</label>
             <div class="login-input-wrap">
-              <span class="login-input-icon">🔒</span>
+              <span class="login-input-icon">${icon('lock', { size: 16 })}</span>
               <input type="password" id="login-password" class="pr-10" placeholder="Min. 8 characters" autocomplete="current-password" required minlength="8" maxlength="128" />
               <button type="button" class="login-eye-btn" id="login-password-toggle" aria-label="Show password" aria-pressed="false" aria-controls="login-password" title="Show password">
                 <svg class="eye-open" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -189,7 +191,7 @@ export function renderLoginModal() {
           <div class="login-error" id="login-error" style="display:none;"></div>
           
           <button type="submit" class="login-btn" id="login-btn">
-            <span id="login-btn-icon">🔓</span> <span id="login-btn-text">SIGN IN</span>
+            ${submitLabelHtml('signin')}
           </button>
         </form>
         
@@ -207,8 +209,8 @@ export function renderLoginModal() {
         </div>
 
         <div class="login-footer">
-          <button type="button" class="login-preview-btn" id="login-quick-preview">⚡ Quick Preview (No Login)</button>
-          <p id="auth-toggle-prompt">Don't have an account? <a href="#" id="auth-toggle-link" class="text-primary hover:underline font-semibold">Create one here</a></p>
+          <button type="button" class="login-preview-btn" id="login-quick-preview">${icon('zap', { size: 15 })}Try it without an account</button>
+          <p id="auth-toggle-prompt">No account yet? <a href="#" id="auth-toggle-link" class="text-primary hover:underline font-semibold">Create one</a></p>
         </div>
       </div>
     </div>
@@ -259,8 +261,6 @@ export function initLoginModal(onSuccess, options = {}) {
     });
   }
   const submitBtn = byId('login-btn');
-  const btnIcon = byId('login-btn-icon');
-  const btnText = byId('login-btn-text');
   const title = byId('auth-modal-title');
   const subtitle = byId('auth-modal-subtitle');
   const tabSignin = byId('tab-signin');
@@ -269,14 +269,6 @@ export function initLoginModal(onSuccess, options = {}) {
   const togglePrompt = byId('auth-toggle-prompt');
 
   let isRegisterMode = false;
-
-  // Cyber-Bug Hunter mascot above the title: reacts to the focused field, the typed username, the eye toggle
-  // and the login result.
-  const mascot = initMascot(root, {
-    usernameInput: byId('login-username'),
-    passwordInput: byId('login-password'),
-    eyeBtn: byId('login-password-toggle')
-  });
 
   // Show / hide password (one button serves both the Sign In and Create Account tabs)
   const passwordInput = byId('login-password');
@@ -290,7 +282,6 @@ export function initLoginModal(onSuccess, options = {}) {
     const label = visible ? 'Hide password' : 'Show password';
     eyeBtn.setAttribute('aria-label', label);
     eyeBtn.title = label;
-    mascot.update();
   }
 
   if (eyeBtn) {
@@ -307,10 +298,9 @@ export function initLoginModal(onSuccess, options = {}) {
     if (passwordInput) passwordInput.autocomplete = register ? 'new-password' : 'current-password';
 
     if (isRegisterMode) {
-      if (title) title.textContent = 'Join the Hunt';
-      if (subtitle) subtitle.textContent = 'Create your permanent Hunter account and start debugging';
-      if (btnIcon) btnIcon.textContent = '🚀';
-      if (btnText) btnText.textContent = 'CREATE ACCOUNT';
+      if (title) title.textContent = 'Create your account';
+      if (subtitle) subtitle.textContent = 'It is free, and your progress is saved to it.';
+      if (submitBtn) submitBtn.innerHTML = submitLabelHtml('register');
       if (tabSignin) {
         tabSignin.className = 'flex-1 pb-2 font-semibold text-sm text-on-surface-variant hover:text-on-surface cursor-pointer transition-colors';
       }
@@ -318,14 +308,13 @@ export function initLoginModal(onSuccess, options = {}) {
         tabRegister.className = 'flex-1 pb-2 font-semibold text-sm text-primary border-b-2 border-primary cursor-pointer transition-colors';
       }
       if (togglePrompt) {
-        togglePrompt.innerHTML = `Already registered? <a href="#" id="auth-toggle-link" class="text-primary hover:underline font-semibold">Sign in here</a>`;
+        togglePrompt.innerHTML = `Have an account? <a href="#" id="auth-toggle-link" class="text-primary hover:underline font-semibold">Sign in</a>`;
         reattachToggle();
       }
     } else {
-      if (title) title.textContent = 'Sign In to HUNT';
-      if (subtitle) subtitle.textContent = 'Enter your Hunter credentials to resume your missions';
-      if (btnIcon) btnIcon.textContent = '🔓';
-      if (btnText) btnText.textContent = 'SIGN IN';
+      if (title) title.textContent = 'Sign in';
+      if (subtitle) subtitle.textContent = 'Pick up where you left off.';
+      if (submitBtn) submitBtn.innerHTML = submitLabelHtml('signin');
       if (tabSignin) {
         tabSignin.className = 'flex-1 pb-2 font-semibold text-sm text-primary border-b-2 border-primary cursor-pointer transition-colors';
       }
@@ -333,7 +322,7 @@ export function initLoginModal(onSuccess, options = {}) {
         tabRegister.className = 'flex-1 pb-2 font-semibold text-sm text-on-surface-variant hover:text-on-surface cursor-pointer transition-colors';
       }
       if (togglePrompt) {
-        togglePrompt.innerHTML = `Don't have an account? <a href="#" id="auth-toggle-link" class="text-primary hover:underline font-semibold">Create one here</a>`;
+        togglePrompt.innerHTML = `No account yet? <a href="#" id="auth-toggle-link" class="text-primary hover:underline font-semibold">Create one</a>`;
         reattachToggle();
       }
     }
@@ -375,7 +364,7 @@ export function initLoginModal(onSuccess, options = {}) {
 
     if (submitBtn) {
       submitBtn.disabled = true;
-      submitBtn.innerHTML = `<span>⏳</span> SECURING ACCESS...`;
+      submitBtn.innerHTML = submitLabelHtml('busy');
     }
 
     try {
@@ -389,13 +378,12 @@ export function initLoginModal(onSuccess, options = {}) {
         }
         const overlay = root;
         if (overlay) {
-          mascot.flash('success');
-          overlay.style.pointerEvents = 'none'; // no second submit while the glow plays
-          setTimeout(() => { overlay.style.opacity = '0'; }, 450);
+          overlay.style.pointerEvents = 'none';
+          overlay.style.opacity = '0';
           setTimeout(() => {
             overlay.remove();
             if (onSuccess) onSuccess(username.trim(), result.isNewAccount);
-          }, 750);
+          }, 180);
         } else {
           if (onSuccess) onSuccess(username.trim(), result.isNewAccount);
         }
@@ -404,7 +392,6 @@ export function initLoginModal(onSuccess, options = {}) {
           errorBox.textContent = result.message;
           errorBox.style.display = 'block';
         }
-        mascot.flash('error');
         const modal = root.querySelector('.login-modal');
         if (modal) {
           modal.classList.add('shake');
@@ -414,7 +401,7 @@ export function initLoginModal(onSuccess, options = {}) {
     } finally {
       if (submitBtn) {
         submitBtn.disabled = false;
-        submitBtn.innerHTML = `<span>${isRegisterMode ? '🚀' : '🔓'}</span> <span>${isRegisterMode ? 'CREATE ACCOUNT' : 'SIGN IN'}</span>`;
+        submitBtn.innerHTML = submitLabelHtml(isRegisterMode ? 'register' : 'signin');
       }
     }
   });

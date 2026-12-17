@@ -20,7 +20,6 @@
   font-size: 1.5rem;
   font-weight: 900;
   color: var(--accent-xp);
-  text-shadow: 0 0 10px rgba(var(--rgb-ffb95f), 0.3);
 }
 
 .rank-badge {
@@ -48,7 +47,6 @@
   width: 24px;
   height: 24px;
   fill: var(--accent-danger);
-  filter: drop-shadow(0 0 6px rgba(var(--rgb-ffb4ab), 0.4));
   transition: all var(--transition-normal);
 }
 
@@ -95,7 +93,6 @@
   background: var(--accent-coin);
   border-radius: 50%;
   display: inline-block;
-  box-shadow: 0 0 10px rgba(var(--rgb-ffb95f), 0.4);
 }
 
 /* 5. Achievement Card */
@@ -128,7 +125,6 @@
 
 .achievement-unlocked {
   border-color: var(--accent-primary);
-  box-shadow: var(--glow-primary);
 }
 .achievement-unlocked .achievement-icon {
   background: var(--accent-primary);
@@ -189,7 +185,7 @@
 }
 
 .zone-locked::after {
-  content: '🔒 Locked';
+  content: 'Locked';
   position: absolute;
   top: 50%;
   left: 50%;
@@ -356,7 +352,6 @@
 
 .avatar-ring {
   border-color: var(--accent-primary);
-  box-shadow: 0 0 12px rgba(var(--rgb-4edea3), 0.3);
 }
 
 /* 14. Tabs */
@@ -394,7 +389,6 @@
   width: 100%;
   height: 2px;
   background: var(--accent-primary);
-  box-shadow: var(--glow-primary);
 }
 
 .tab-content {

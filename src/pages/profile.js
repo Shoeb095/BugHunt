@@ -8,6 +8,7 @@ import { getAllChallenges } from '../data/challenges.js';
 import { navigate } from '../router.js';
 import { formatNumber, formatTime, timeAgo, escapeHtml, showToast } from '../utils/helpers.js';
 import { getAuthUser } from '../game/auth.js';
+import { icon, zoneIcon } from '../utils/icons.js';
 
 function formatRegistrationDate(dateStr) {
   if (!dateStr) return 'Unknown';
@@ -53,13 +54,13 @@ export function render(params) {
       .profile-header::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 5px; background: ${rank.color}; }
       
       .avatar-wrapper { position: relative; }
-      .avatar { width: 100px; height: 100px; border-radius: 50%; background: var(--bg-tertiary); display: flex; align-items: center; justify-content: center; font-size: 3rem; font-family: var(--font-display); font-weight: bold; color: var(--text-heading); border: 4px solid ${rank.color}; box-shadow: 0 0 20px color-mix(in srgb, ${rank.color} 40%, transparent); }
-      .level-badge { position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%); background: var(--bg-card); border: 2px solid ${rank.color}; color: ${rank.color}; font-weight: bold; padding: 2px 10px; border-radius: 12px; font-size: 0.8rem; box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+      .avatar { width: 100px; height: 100px; border-radius: 50%; background: var(--bg-tertiary); display: flex; align-items: center; justify-content: center; font-size: 3rem; font-family: var(--font-display); font-weight: bold; color: var(--text-heading); border: 3px solid ${rank.color}; }
+      .level-badge { position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%); background: var(--bg-card); border: 1px solid ${rank.color}; color: ${rank.color}; font-weight: bold; padding: 2px 10px; border-radius: 12px; font-size: 0.8rem; }
       
       .profile-info { flex: 1; }
       .name-wrapper { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem; }
       .player-name { font-size: 2.5rem; font-family: var(--font-display); font-weight: bold; color: var(--text-heading); margin: 0; }
-      .edit-name-btn { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 5px; border-radius: 50%; transition: var(--transition-fast); }
+      .edit-name-btn { display: inline-grid; place-items: center; background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 6px; border-radius: 50%; transition: var(--transition-fast); }
       .edit-name-btn:hover { color: var(--text-primary); background: var(--bg-tertiary); }
       
       .name-input-container { display: none; align-items: center; gap: 1rem; }
@@ -72,17 +73,15 @@ export function render(params) {
       .xp-section { background: var(--bg-card); padding: 1.5rem; border-radius: var(--radius-lg); margin-bottom: 2rem; }
       .xp-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-weight: bold; }
       .xp-bar-container { height: 20px; background: var(--bg-tertiary); border-radius: 10px; overflow: hidden; position: relative; }
-      .xp-bar-fill { height: 100%; background: var(--gradient-primary); width: ${xpPercent}%; transition: width 1s ease-out; position: relative; }
-      .xp-bar-fill::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(90deg, transparent, rgb(var(--ink) / calc(0.3 * var(--ink-k))), transparent); animation: shimmer 2s infinite; }
-      @keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+      .xp-bar-fill { height: 100%; background: var(--accent-brand); width: ${xpPercent}%; transition: width 0.6s ease-out; position: relative; }
       .xp-details { display: flex; justify-content: space-between; margin-top: 0.5rem; font-size: 0.85rem; color: var(--text-secondary); }
       
       .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
       .stat-card { background: var(--bg-card); padding: 1.5rem; border-radius: var(--radius-lg); text-align: center; border: 1px solid rgb(var(--ink) / calc(0.05 * var(--ink-k))); transition: var(--transition-normal); }
       .stat-card:hover { transform: translateY(-5px); border-color: rgb(var(--ink) / calc(0.1 * var(--ink-k))); background: var(--bg-card-hover); }
-      .stat-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+      .stat-icon { display: flex; margin: 0 auto 0.6rem; }
       .stat-value { font-size: 1.8rem; font-weight: bold; font-family: var(--font-display); color: var(--text-heading); margin-bottom: 0.2rem; }
-      .stat-label { color: var(--text-secondary); font-size: 0.9rem; }
+      .stat-label { color: var(--text-secondary); font-size: 0.88rem; text-transform: none; letter-spacing: 0; }
       
       .section-title { font-size: 1.5rem; font-family: var(--font-display); margin-bottom: 1rem; color: var(--text-heading); display: flex; align-items: center; gap: 0.5rem; }
       
@@ -93,16 +92,17 @@ export function render(params) {
       .timeline-step.unlocked { opacity: 1; }
       .timeline-step.current { opacity: 1; transform: scale(1.1); }
       .step-dot { width: 34px; height: 34px; border-radius: 50%; background: var(--bg-tertiary); margin: 0 auto 0.5rem auto; border: 4px solid var(--bg-card); display: flex; align-items: center; justify-content: center; font-size: 0.8rem; }
-      .timeline-step.unlocked .step-dot { background: var(--accent-primary); }
-      .timeline-step.current .step-dot { box-shadow: 0 0 15px currentColor; }
+      .timeline-step.unlocked .step-dot { background: var(--accent-brand); color: var(--on-brand); }
+      .timeline-step.current .step-dot { border-color: var(--accent-brand); }
       .step-label { font-size: 0.85rem; font-weight: bold; color: var(--text-secondary); margin-bottom: 0.2rem; }
       .timeline-step.unlocked .step-label { color: var(--text-primary); }
       .step-level { font-size: 0.75rem; color: var(--text-muted); }
       
       .zones-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
       .zone-card { background: var(--bg-card); padding: 1.5rem; border-radius: var(--radius-lg); border: 1px solid rgb(var(--ink) / calc(0.05 * var(--ink-k))); }
-      .zone-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
-      .zone-title { font-weight: bold; color: var(--text-heading); font-size: 1.1rem; }
+      .zone-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+      .zone-title { display: flex; align-items: center; gap: 0.5rem; font-weight: bold; color: var(--text-heading); font-size: 1.05rem; }
+      .zone-title .ico { color: var(--text-muted); }
       .zone-progress-text { font-size: 0.9rem; color: var(--text-secondary); }
       .zone-progress-bar { height: 8px; background: var(--bg-tertiary); border-radius: 4px; overflow: hidden; }
       .zone-progress-fill { height: 100%; border-radius: 4px; }
@@ -111,7 +111,7 @@ export function render(params) {
       .activity-item { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.5rem; border-bottom: 1px solid rgb(var(--ink) / calc(0.05 * var(--ink-k))); }
       .activity-item:last-child { border-bottom: none; }
       .activity-info { display: flex; align-items: center; gap: 1rem; }
-      .activity-icon { background: var(--bg-tertiary); width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+      .activity-icon { color: var(--accent-primary); background: color-mix(in srgb, var(--accent-primary) 11%, transparent); width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
       .activity-title { font-weight: bold; color: var(--text-primary); margin-bottom: 0.2rem; }
       .activity-time { font-size: 0.8rem; color: var(--text-muted); }
       .activity-reward { font-weight: bold; color: var(--accent-xp); }
@@ -128,16 +128,16 @@ export function render(params) {
       <div class="profile-header">
         <div class="avatar-wrapper">
           <div class="avatar">${escapeHtml(player.name.charAt(0).toUpperCase())}</div>
-          <div class="level-badge">LVL ${levelInfo.level}</div>
+          <div class="level-badge">Lv ${levelInfo.level}</div>
         </div>
         <div class="profile-info">
           <div class="name-display-container">
             <div class="name-wrapper">
               <h1 class="player-name">${escapeHtml(player.name)}</h1>
-              <button class="edit-name-btn" title="Edit Name">✏️</button>
+              <button class="edit-name-btn" title="Edit name" aria-label="Edit name">${icon('pencil', { size: 16 })}</button>
             </div>
             <div class="rank-title">${rank.name}</div>
-            <div class="join-date">Member since ${formatRegistrationDate(player.joinDate)}</div>
+            <div class="join-date">Joined ${formatRegistrationDate(player.joinDate)}</div>
           </div>
           <div class="name-input-container">
             <input type="text" class="name-input" value="${escapeHtml(player.name)}" maxlength="20" />
@@ -149,7 +149,7 @@ export function render(params) {
       
       <div class="xp-section">
         <div class="xp-header">
-          <span>Level Progress</span>
+          <span>Level ${levelInfo.level}</span>
           <span>${Math.round(xpPercent)}%</span>
         </div>
         <div class="xp-bar-container">
@@ -157,75 +157,75 @@ export function render(params) {
         </div>
         <div class="xp-details">
           <span>${formatNumber(player.xp)} XP</span>
-          <span>${formatNumber(levelInfo.xpForNextLevel)} XP for Level ${levelInfo.level + 1}</span>
+          <span>${formatNumber(levelInfo.xpForNextLevel)} XP for level ${levelInfo.level + 1}</span>
         </div>
       </div>
       
-      <h2 class="section-title">📊 Hunter Statistics</h2>
+      <h2 class="section-title">Stats</h2>
       <div class="stats-grid">
         <div class="stat-card">
-          <div class="stat-icon">🐛</div>
+          <div class="stat-icon ico-tile is-sm" style="--tile-ink: var(--mod-hunt)">${icon('bug', { size: 17 })}</div>
           <div class="stat-value">${formatNumber(stats.bugsFixed || 0)}</div>
-          <div class="stat-label">Bugs Fixed</div>
+          <div class="stat-label">Bugs fixed</div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon">⏱️</div>
+          <div class="stat-icon ico-tile is-sm" style="--tile-ink: var(--mod-learn)">${icon('timer', { size: 17 })}</div>
           <div class="stat-value">${formatTime(stats.totalTimePlayed || 0)}</div>
-          <div class="stat-label">Time Played</div>
+          <div class="stat-label">Time played</div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon">🎯</div>
+          <div class="stat-icon ico-tile is-sm" style="--tile-ink: var(--mod-codeiq)">${icon('target', { size: 17 })}</div>
           <div class="stat-value">${formatNumber(stats.perfectSolves || 0)}</div>
-          <div class="stat-label">Perfect Solves</div>
+          <div class="stat-label">Clean fixes</div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon">💰</div>
-          <div class="stat-value" style="color: var(--accent-coin)">${formatNumber(player.coins || 0)}</div>
-          <div class="stat-label">Coins Earned</div>
+          <div class="stat-icon ico-tile is-sm" style="--tile-ink: var(--accent-coin)">${icon('coins', { size: 17 })}</div>
+          <div class="stat-value">${formatNumber(player.coins || 0)}</div>
+          <div class="stat-label">Coins</div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon">🔥</div>
-          <div class="stat-value" style="color: var(--accent-warning)">${streak.best || 0}</div>
-          <div class="stat-label">Best Streak</div>
+          <div class="stat-icon ico-tile is-sm" style="--tile-ink: var(--mod-errors)">${icon('flame', { size: 17 })}</div>
+          <div class="stat-value">${streak.best || 0}</div>
+          <div class="stat-label">Best streak</div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon">🏆</div>
+          <div class="stat-icon ico-tile is-sm" style="--tile-ink: var(--mod-boss)">${icon('trophy', { size: 17 })}</div>
           <div class="stat-value">${achievements.length}/${totalAch}</div>
           <div class="stat-label">Achievements</div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon">📈</div>
+          <div class="stat-icon ico-tile is-sm" style="--tile-ink: var(--mod-vault)">${icon('trending-up', { size: 17 })}</div>
           <div class="stat-value">${completionRate}%</div>
-          <div class="stat-label">Completion Rate</div>
+          <div class="stat-label">Missions done</div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon">⚡</div>
+          <div class="stat-icon ico-tile is-sm" style="--tile-ink: var(--accent-primary)">${icon('zap', { size: 17 })}</div>
           <div class="stat-value">${levelInfo.level}</div>
-          <div class="stat-label">Current Level</div>
+          <div class="stat-label">Level</div>
         </div>
       </div>
       
-      <h2 class="section-title">📈 Rank Progression</h2>
+      <h2 class="section-title">Ranks</h2>
       <div class="timeline-container">
         <div class="timeline">
           ${allRanks.map(r => {
             const isUnlocked = levelInfo.level >= r.minLevel;
             const isCurrent = rank.name === r.name;
             let statusClass = isCurrent ? 'current unlocked' : (isUnlocked ? 'unlocked' : '');
-            let icon = isCurrent ? '👑' : (isUnlocked ? '✓' : '🔒');
+            const mark = isCurrent ? icon('crown', { size: 15, stroke: 2 }) : (isUnlocked ? icon('check', { size: 14, stroke: 2.5 }) : icon('lock', { size: 13 }));
             
             return `
               <div class="timeline-step ${statusClass}" style="color: ${r.color}">
-                <div class="step-dot" style="${isCurrent ? `background: ${r.color}; color: var(--tx-000000); border-color: ${r.color}` : (isUnlocked ? `background: ${r.color}` : '')}">${icon}</div>
+                <div class="step-dot" style="${isCurrent ? `background: ${r.color}; border-color: ${r.color}; color: var(--bg-card)` : (isUnlocked ? `background: ${r.color}` : '')}">${mark}</div>
                 <div class="step-label">${r.name}</div>
-                <div class="step-level">Lvl ${r.minLevel}</div>
+                <div class="step-level">Level ${r.minLevel}</div>
               </div>
             `;
           }).join('')}
         </div>
       </div>
       
-      <h2 class="section-title">🗺️ Zone Progress</h2>
+      <h2 class="section-title">Zones</h2>
       <div class="zones-grid">
         ${zones.map(zone => {
           const progress = getZoneProgress(zone.id, player.completedMissions);
@@ -233,7 +233,7 @@ export function render(params) {
           return `
             <div class="zone-card">
               <div class="zone-header">
-                <div class="zone-title">${zone.icon} ${zone.name}</div>
+                <div class="zone-title">${zoneIcon(zone, { size: 17 })}<span>${zone.name}</span></div>
                 <div class="zone-progress-text">${progress.completed}/${progress.total} (${percent}%)</div>
               </div>
               <div class="zone-progress-bar">
@@ -244,12 +244,12 @@ export function render(params) {
         }).join('')}
       </div>
       
-      <h2 class="section-title">⚡ Recent Activity</h2>
+      <h2 class="section-title">Recent</h2>
       <div class="activity-list">
         ${recentHistory.length > 0 ? recentHistory.map(item => `
           <div class="activity-item">
             <div class="activity-info">
-              <div class="activity-icon">✅</div>
+              <div class="activity-icon">${icon('circle-check', { size: 18 })}</div>
               <div>
                 <div class="activity-title">${item.challengeName || 'Challenge Completed'}</div>
                 <div class="activity-time">${timeAgo(item.timestamp)}</div>
@@ -258,7 +258,7 @@ export function render(params) {
             <div class="activity-reward">+${item.xpEarned} XP</div>
           </div>
         `).join('') : `
-          <div class="empty-activity">No recent activity. Time to start hunting bugs!</div>
+          <div class="empty-activity">Nothing yet. Solved missions show up here.</div>
         `}
       </div>
     </div>

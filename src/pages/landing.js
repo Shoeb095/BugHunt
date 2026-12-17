@@ -1,773 +1,305 @@
-// landing.js — Minimalist Compiler-Style Landing Page for HUNT
+// landing.js: the public home page (#/). Hero with a live bug-and-fix demo, the six modules, languages, companies.
 import { getPlayer, savePlayer, initPlayer } from '../game/player.js';
-import { getChallengesByDifficulty, getAllChallenges } from '../data/challenges.js';
-import { getZones } from '../data/zones.js';
-import { getAllRanks } from '../game/xp.js';
+import { getAllChallenges } from '../data/challenges.js';
+import { bossBattles } from '../data/boss-data.js';
+import { allInterviewItems, COMPANIES } from '../data/interview-vault.js';
+import { icon, brand, logoMark, MODULE_ICONS } from '../utils/icons.js';
 import { navigate } from '../router.js';
 import { themeToggleHtml } from '../utils/theme.js';
 import { escapeHtml } from '../utils/helpers.js';
 import { isLoggedIn, renderLoginModal, initLoginModal } from '../game/auth.js';
 
-// Interactive snippets for live compiler demo on the hero
+// The hero demo: one classic bug per language, and what the real toolchain or a test run prints for it.
 const DEMO_SNIPPETS = {
   c: {
-    lang: 'C (GCC 13)',
     file: 'main.c',
     buggy: `#include <stdio.h>\n\nint main() {\n    float score = 98.5;\n    // BUG: Wrong format specifier for float\n    printf("Final Score: %d\\n", score);\n    return 0;\n}`,
     fixed: `#include <stdio.h>\n\nint main() {\n    float score = 98.5;\n    // FIXED: Use %f for floating point\n    printf("Final Score: %.1f\\n", score);\n    return 0;\n}`,
-    diagBug: `[HUNT Virtual GCC 13.2.0 - Target: x86_64-elf]\nmain.c:6:27: warning: format '%d' expects argument of type 'int', but argument has type 'double' [-Wformat=]\n  6 |     printf("Final Score: %d\\n", score);\n    |                          ~^\n    |                          %f\nProgram output:\nFinal Score: 0\n(Exit code 0, logic defect detected)`,
-    diagFix: `[HUNT Virtual GCC 13.2.0 - Target: x86_64-elf]\n✓ Compilation successful: main.c -> a.out (0 warnings)\n----------------------------------------\nFinal Score: 98.5\n----------------------------------------\nProgram exited with code 0 (runtime: 14ms)`
+    diagBug: `$ gcc -Wall main.c && ./a.out\nmain.c:6:27: warning: format '%d' expects argument of type 'int', but argument 2 has type 'double' [-Wformat=]\n  6 |     printf("Final Score: %d\\n", score);\n    |                          ~^\n    |                          %f\nFinal Score: 1717986918\n(undefined behaviour: the number printed can be anything)`,
+    diagFix: `$ gcc -Wall main.c && ./a.out\nFinal Score: 98.5`
   },
   cpp: {
-    lang: 'C++ (Clang 17)',
     file: 'solution.cpp',
     buggy: `#include <iostream>\n#include <vector>\n\n// BUG: Passed by value (copy), caller vector not mutated\nvoid add_bonus(std::vector<int> scores) {\n    scores.push_back(100);\n}`,
     fixed: `#include <iostream>\n#include <vector>\n\n// FIXED: Passed by reference with &\nvoid add_bonus(std::vector<int> &scores) {\n    scores.push_back(100);\n}`,
-    diagBug: `[HUNT Virtual Clang / G++ 17.0.1]\nsolution.cpp:5:33: warning: parameter 'scores' passed by value; modifications will not persist [-Wunused-value]\n  -> In C++, mutating collections requires pass-by-reference: 'std::vector<int>& scores'`,
-    diagFix: `[HUNT Virtual Clang / G++ 17.0.1]\n✓ Compilation successful: solution.cpp -> ./solution (0 errors, 0 warnings)\n----------------------------------------\nVector updated in-place: size = 1, back = 100\n----------------------------------------\nProcess terminated with code 0 (runtime: 18ms)`
+    diagBug: `$ g++ solution.cpp test.cpp && ./a.out\ntest: add_bonus(scores), then scores.size() == 1\nFAILED: size is 0\n(add_bonus changed a copy; the caller's vector never saw the push_back)`,
+    diagFix: `$ g++ solution.cpp test.cpp && ./a.out\ntest: add_bonus(scores), then scores.size() == 1\npassed: size 1, back() == 100`
   },
   java: {
-    lang: 'Java (OpenJDK 21)',
     file: 'Auth.java',
     buggy: `public class Auth {\n    public static boolean verify(String input) {\n        // BUG: '==' compares object reference addresses, not characters\n        if (input == "HUNTER_KEY") {\n            return true;\n        }\n        return false;\n    }\n}`,
     fixed: `public class Auth {\n    public static boolean verify(String input) {\n        // FIXED: String.equals() compares text contents\n        if ("HUNTER_KEY".equals(input)) {\n            return true;\n        }\n        return false;\n    }\n}`,
-    diagBug: `[HUNT Virtual OpenJDK 21.0.2 - javac & JVM HotSpot]\nAuth.java:4: warning: comparing Strings with '==' tests object identity, not value equality [-Wstring-compare]\n        if (input == "HUNTER_KEY")\n            ^~~~~~~~~~~~~~~~~~~~~\n  note: use "HUNTER_KEY".equals(input) instead\nTest result: FAILED (Strings created via new String() fail comparison)`,
-    diagFix: `[HUNT Virtual OpenJDK 21.0.2 - javac & JVM HotSpot]\n✓ javac compiled Auth.java without warnings\n✓ Running JVM: java Auth\n----------------------------------------\nVerification passed: String value equality affirmed.\n----------------------------------------\nBUILD SUCCESSFUL (Total time: 24ms)`
+    diagBug: `$ javac Auth.java AuthTest.java && java AuthTest\nverify(new String("HUNTER_KEY")) returned false, expected true\n(== compared two different String objects, not their text)`,
+    diagFix: `$ javac Auth.java AuthTest.java && java AuthTest\nverify(new String("HUNTER_KEY")) returned true`
   },
   python: {
-    lang: 'Python (3.12)',
     file: 'main.py',
     buggy: `def two_sum(arr, target):\n    l, r = 0, len(arr) # BUG: out of bounds index\n    while l < r:\n        s = arr[l] + arr[r]\n        if s == target: return True\n        elif s < target: l += 1\n        else: r -= 1\n    return False`,
     fixed: `def two_sum(arr, target):\n    l, r = 0, len(arr) - 1 # FIXED: valid right pointer index\n    while l < r:\n        s = arr[l] + arr[r]\n        if s == target: return True\n        elif s < target: l += 1\n        else: r -= 1\n    return False`,
-    diagBug: `[HUNT Python 3.12 Virtual Runtime]\nTraceback (most recent call last):\n  File "main.py", line 4, in two_sum\n    s = arr[l] + arr[r]\nIndexError: list index out of range (r was initialized to len(arr))`,
-    diagFix: `[HUNT Python 3.12 Virtual Runtime]\n----------------------------------------\ntwo_sum([2, 7, 11, 15], 9) -> True\ntwo_sum([1, 2, 3], 10) -> False\n----------------------------------------\nProcess finished with exit code 0 (runtime: 11ms)`
+    diagBug: `$ python main.py\nTraceback (most recent call last):\n  File "main.py", line 4, in two_sum\n    s = arr[l] + arr[r]\nIndexError: list index out of range`,
+    diagFix: `$ python main.py\ntwo_sum([2, 7, 11, 15], 9) -> True\ntwo_sum([1, 2, 3], 10) -> False`
   }
 };
 
 let currentDemoLang = 'c';
 let demoMode = 'buggy'; // 'buggy' or 'fixed'
 
+const LP_MODULES = [
+  { mod: 'learn', glyph: MODULE_ICONS.learn, title: 'Learn the basics', desc: 'Short lessons with the same example in all four languages.' },
+  { mod: 'hunt', glyph: MODULE_ICONS.hunt, title: 'Bug Hunt', desc: 'Broken programs, one bug each, spread over six zones.' },
+  { mod: 'errors', glyph: MODULE_ICONS.errors, title: 'Why it failed', desc: 'Real compiler and runtime errors, explained line by line.' },
+  { mod: 'codeiq', glyph: MODULE_ICONS.codeiq, title: 'Code IQ', desc: 'Predict the output, find the bad line, put code in order.' },
+  { mod: 'boss', glyph: MODULE_ICONS.boss, title: 'Boss battles', desc: 'Long programs hiding eight or nine bugs, against a timer.' },
+  { mod: 'interview-vault', glyph: MODULE_ICONS.vault, title: 'Interview Vault', desc: 'Placement-style MCQs, typed answers and debugging rounds.' }
+];
+
+const LP_LANGS = [
+  { id: 'c', name: 'C', bugs: ['printf format specifiers', 'pointer arithmetic', 'off-by-one array bounds'] },
+  { id: 'cpp', name: 'C++', bugs: ['copies instead of references', 'delete vs delete[]', 'missing virtual destructors'] },
+  { id: 'java', name: 'Java', bugs: ['== instead of .equals()', 'null unboxing', 'ConcurrentModificationException'] },
+  { id: 'python', name: 'Python', bugs: ['mutable default arguments', 'index off the end of a list', 'heapq tuple comparisons'] }
+];
+
 export function render(params) {
-  const player = getPlayer();
-  const ranks = Object.values(getAllRanks()).slice(0, 7);
+  const missions = getAllChallenges().length;
+  const signedIn = isLoggedIn();
 
   return `
   <div class="landing-page">
     <style>
-      .landing-page {
-        color: var(--text-primary);
-        background: var(--bg-primary);
-        font-family: var(--font-body);
-      }
+      .landing-page { color: var(--text-primary); background: var(--bg-primary); font-family: var(--font-body); }
+      .lp-wrap { max-width: 1120px; margin: 0 auto; padding: 0 1.5rem; }
 
-      /* Clean Nav */
-      .landing-nav-bar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 1rem 2rem;
-        border-bottom: 1px solid var(--border-color);
-        background: var(--bg-secondary);
-        position: sticky;
-        top: 0;
-        z-index: 100;
-      }
-
-      .landing-brand {
-        display: flex;
-        align-items: center;
-        gap: 0.6rem;
-        font-family: var(--font-code);
-        font-weight: 700;
-        font-size: 1.1rem;
-        color: var(--text-heading);
-        text-decoration: none;
-      }
-
-      .brand-dot {
-        width: 8px;
-        height: 8px;
-        background: var(--accent-primary);
-        border-radius: 50%;
-      }
-
-      .landing-nav-links {
-        display: flex;
-        gap: 1.5rem;
-        align-items: center;
-      }
-
-      /* Desktop: the wrapper disappears from layout, so the links sit in the nav exactly as before. */
+      /* nav */
+      .landing-nav-bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.85rem 1.5rem; border-bottom: 1px solid var(--border-color); background: var(--bg-secondary); position: sticky; top: 0; z-index: 100; }
+      .landing-brand { display: flex; align-items: center; gap: 0.55rem; color: var(--text-heading); font-weight: 750; font-size: 1.06rem; letter-spacing: -0.025em; text-decoration: none; }
+      .landing-nav-links { display: flex; align-items: center; gap: 1.4rem; }
       .landing-nav-menu { display: contents; }
-      .landing-menu-btn { display: none; }
-
-      .nav-link-item {
-        color: var(--text-secondary);
-        text-decoration: none;
-        font-size: 0.875rem;
-        font-weight: 500;
-        transition: color 0.15s ease;
-      }
+      .landing-menu-btn { display: none; position: relative; }
+      .landing-menu-btn .ico { position: absolute; inset: 0; margin: auto; transition: opacity 0.2s ease, transform 0.25s ease; }
+      .landing-menu-btn[aria-expanded="true"] .mm-open, .landing-menu-btn[aria-expanded="false"] .mm-close { opacity: 0; transform: rotate(90deg) scale(0.6); }
+      .nav-link-item { color: var(--text-secondary); font-size: 0.88rem; font-weight: 500; text-decoration: none; transition: color 0.15s ease; }
       .nav-link-item:hover { color: var(--text-heading); }
+      .btn-nav-auth { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.95rem; border-radius: 999px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-heading); font: inherit; font-size: 0.86rem; font-weight: 650; text-decoration: none; cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease; }
+      .btn-nav-auth:hover { border-color: var(--accent-brand); }
 
-      .btn-nav-auth {
-        background: var(--bg-tertiary);
-        border: 1px solid var(--border-color);
-        color: var(--text-heading);
-        padding: 0.4rem 0.9rem;
-        border-radius: var(--radius-sm);
-        font-size: 0.85rem;
-        font-weight: 600;
-        cursor: pointer;
-        text-decoration: none;
-        transition: all 0.15s ease;
-      }
-      .btn-nav-auth:hover {
-        background: var(--bg-card-hover, var(--bg-262a33));
-        border-color: var(--accent-secondary, var(--bd-7bd0ff));
-        color: var(--accent-secondary, var(--tx-7bd0ff));
-      }
+      /* hero: words on the left, the live demo on the right */
+      .hero-wrap { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 3rem; align-items: center; max-width: 1120px; margin: 0 auto; padding: 4.5rem 1.5rem 4rem; }
+      .hero-langs { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 1.4rem; color: var(--text-muted); }
+      .hero-langs .ico { color: var(--text-secondary); }
+      .hero-langs span { font-size: 0.84rem; margin-left: 0.25rem; }
+      .hero-title { margin: 0; font-size: clamp(2.4rem, 5.2vw, 3.6rem); line-height: 1.02; font-weight: 800; letter-spacing: -0.045em; color: var(--text-heading); }
+      .hero-title span { display: block; }
+      .hero-sub { margin: 1.25rem 0 0; max-width: 30rem; font-size: 1.06rem; line-height: 1.6; color: var(--text-secondary); }
+      .hero-ctas { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
+      .btn-hero-primary, .btn-hero-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.75rem 1.35rem; border-radius: 999px; font: inherit; font-size: 0.94rem; font-weight: 650; text-decoration: none; cursor: pointer; transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease; }
+      .btn-hero-primary { background: var(--accent-brand); color: var(--on-brand); border: 1px solid var(--accent-brand); }
+      .btn-hero-primary:hover { background: var(--accent-brand-strong); border-color: var(--accent-brand-strong); }
+      .btn-hero-primary .ico { transition: transform 0.2s ease; }
+      .btn-hero-primary:hover .ico { transform: translateX(3px); }
+      .btn-hero-secondary { background: var(--bg-card); color: var(--text-heading); border: 1px solid var(--border-color); }
+      .btn-hero-secondary:hover { border-color: var(--text-muted); background: var(--bg-tertiary); }
+      .btn-hero-secondary .ico { color: var(--accent-xp); }
+      .btn-hero-primary:active, .btn-hero-secondary:active { transform: scale(0.98); }
+      .hero-facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; margin: 2.25rem 0 0; padding: 0; list-style: none; }
+      .hero-facts li { font-size: 0.84rem; color: var(--text-muted); }
+      .hero-facts strong { display: block; font-size: 1.3rem; font-weight: 750; letter-spacing: -0.02em; color: var(--text-heading); font-variant-numeric: tabular-nums; }
 
-      /* Hero Section */
-      .hero-wrap {
-        padding: 4rem 1.5rem 3rem;
-        max-width: 1160px;
-        margin: 0 auto;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-      }
+      .live-compiler-card { border-radius: 0.85rem; overflow: hidden; background: var(--bg-code); border: 1px solid var(--border-color); text-align: left; }
+      .compiler-window-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--border-color); background: var(--bg-card); }
+      .demo-file { display: inline-flex; align-items: center; gap: 0.45rem; font-family: var(--font-code); font-size: 0.78rem; color: var(--text-muted); }
+      .demo-lang-tabs { display: flex; gap: 0.25rem; padding: 0.2rem; border-radius: 0.6rem; background: var(--bg-tertiary); }
+      .demo-tab-btn { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.6rem; border: 0; border-radius: 0.45rem; background: transparent; color: var(--text-muted); font: inherit; font-size: 0.78rem; font-weight: 650; cursor: pointer; transition: color 0.15s ease, background-color 0.15s ease; }
+      .demo-tab-btn:hover { color: var(--text-heading); }
+      .demo-tab-btn.active { background: var(--bg-card); color: var(--text-heading); border: 1px solid var(--border-color); }
+      .compiler-demo-controls { display: flex; gap: 0.4rem; }
+      .btn-demo-action { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.38rem 0.75rem; border-radius: 0.5rem; font: inherit; font-size: 0.78rem; font-weight: 650; cursor: pointer; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-primary); transition: border-color 0.15s ease, background-color 0.15s ease; }
+      .btn-demo-action:hover { border-color: var(--text-muted); background: var(--bg-tertiary); }
+      .btn-action-fix { border-radius: 999px; padding: 0.38rem 0.9rem; border-color: var(--accent-brand); background: var(--accent-brand); color: var(--on-brand); }
+      .btn-action-fix:hover { border-color: var(--accent-brand-strong); background: var(--accent-brand-strong); }
+      .compiler-demo-code { margin: 0; padding: 1.1rem 1.2rem; min-height: 11.5rem; font-family: var(--font-code); font-size: 0.82rem; line-height: 1.65; color: var(--text-primary); white-space: pre; overflow-x: auto; }
+      .compiler-demo-terminal { padding: 0.9rem 1.2rem 1.1rem; min-height: 7rem; border-top: 1px dashed var(--border-color); background: rgb(var(--ink) / calc(0.025 * var(--ink-k))); font-family: var(--font-code); font-size: 0.76rem; line-height: 1.6; white-space: pre-wrap; }
+      .demo-swap { animation: lpSwap 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+      @keyframes lpSwap { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
-      .hero-badge-tag {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.25rem 0.8rem;
-        border-radius: var(--radius-full);
-        background: var(--bg-secondary);
-        border: 1px solid var(--border-color);
-        font-family: var(--font-code);
-        font-size: 0.78rem;
-        color: var(--text-secondary);
-        margin-bottom: 1.5rem;
-      }
+      /* sections */
+      .lp-section { padding: 4.5rem 0; border-top: 1px solid var(--border-color); }
+      .lp-h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 780; letter-spacing: -0.035em; color: var(--text-heading); }
+      .lp-lede { margin: 0.6rem 0 0; max-width: 34rem; font-size: 1rem; line-height: 1.55; color: var(--text-secondary); }
 
-      .hero-title {
-        font-size: clamp(2.4rem, 5vw, 3.8rem);
-        font-weight: 800;
-        letter-spacing: -0.03em;
-        line-height: 1.1;
-        color: var(--text-heading);
-        margin: 0 0 1.25rem 0;
-        max-width: 800px;
-      }
+      .lp-mods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin-top: 2.25rem; border: 1px solid var(--border-color); border-radius: 1rem; overflow: hidden; background: var(--border-color); counter-reset: lpstep; }
+      .lp-mod { display: flex; flex-direction: column; gap: 0.5rem; padding: 1.5rem; background: var(--bg-card); counter-increment: lpstep; }
+      .lp-mod .ico-tile { --tile-ink: var(--mod-ink); margin-bottom: 0.5rem; }
+      .lp-mod h3 { margin: 0; font-size: 1.02rem; font-weight: 700; color: var(--text-heading); display: flex; align-items: baseline; gap: 0.5rem; }
+      .lp-mod h3::before { content: counter(lpstep); font-size: 0.78rem; font-weight: 650; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+      .lp-mod p { margin: 0; font-size: 0.9rem; line-height: 1.5; color: var(--text-secondary); }
 
-      .hero-sub {
-        font-size: 1.1rem;
-        line-height: 1.6;
-        color: var(--text-secondary);
-        max-width: 640px;
-        margin: 0 0 2rem 0;
-      }
+      .lp-langs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-top: 2.25rem; }
+      .lp-lang { padding: 1.25rem; border-radius: 0.85rem; background: var(--bg-card); border: 1px solid var(--border-color); }
+      .lp-lang-head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; color: var(--text-heading); }
+      .lp-lang-head .ico { color: var(--text-heading); }
+      .lp-lang-head strong { font-size: 1.1rem; font-weight: 750; letter-spacing: -0.02em; }
+      .lp-lang ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
+      .lp-lang li { display: flex; align-items: flex-start; gap: 0.45rem; font-size: 0.82rem; line-height: 1.45; color: var(--text-secondary); min-width: 0; }
+      .lp-lang li span { min-width: 0; overflow-wrap: break-word; }
+      .lp-lang li .ico { margin-top: 0.14rem; color: var(--accent-brand); flex-shrink: 0; }
 
-      .hero-ctas {
-        display: flex;
-        gap: 1rem;
-        flex-wrap: wrap;
-        justify-content: center;
-        margin-bottom: 3.5rem;
-      }
+      .lp-cos { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 2rem; }
+      .lp-co { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.8rem 0.45rem 0.6rem; border-radius: 999px; background: var(--bg-card); border: 1px solid var(--border-color); font-size: 0.85rem; font-weight: 600; color: var(--text-primary); }
+      .lp-co .ico { color: var(--co); }
+      .lp-note { margin: 1.25rem 0 0; font-size: 0.82rem; color: var(--text-muted); }
 
-      .btn-hero-primary {
-        background: var(--primary-container, var(--bg-10b981));
-        color: var(--on-accent-2);
-        border: 1px solid rgba(var(--rgb-4edea3), 0.3);
-        padding: 0.75rem 1.8rem;
-        border-radius: var(--radius-sm);
-        font-weight: 700;
-        font-size: 0.95rem;
-        cursor: pointer;
-        text-decoration: none;
-        box-shadow: 0 4px 15px rgba(var(--rgb-4edea3), 0.2);
-        transition: all 0.15s ease;
-      }
-      .btn-hero-primary:hover {
-        background: var(--primary, var(--bg-4edea3));
-        color: var(--on-accent-2);
-        box-shadow: var(--glow-primary);
-        transform: translateY(-2px);
-      }
+      .lp-cta { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap; padding: 2.25rem; border-radius: 1.25rem; background: var(--bg-card); border: 1px solid var(--border-color); }
+      .lp-cta h2 { margin: 0; font-size: 1.5rem; font-weight: 780; letter-spacing: -0.03em; color: var(--text-heading); }
+      .lp-cta p { margin: 0.35rem 0 0; color: var(--text-secondary); }
 
-      .btn-hero-secondary {
-        background: var(--bg-secondary);
-        color: var(--text-primary);
-        border: 1px solid var(--border-color);
-        padding: 0.75rem 1.5rem;
-        border-radius: var(--radius-sm);
-        font-weight: 600;
-        font-size: 0.95rem;
-        cursor: pointer;
-        text-decoration: none;
-        transition: all 0.15s ease;
-      }
-      .btn-hero-secondary:hover {
-        background: var(--bg-tertiary);
-        color: var(--text-heading);
-      }
+      .landing-footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; max-width: 1120px; margin: 0 auto; padding: 2rem 1.5rem 2.5rem; font-size: 0.84rem; color: var(--text-muted); }
+      .landing-footer .lp-foot-brand { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; color: var(--text-secondary); }
+      .landing-footer a { display: inline-flex; align-items: center; gap: 0.15rem; color: var(--accent-brand); font-weight: 650; text-decoration: none; }
+      .landing-footer a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-      /* Live Interactive Compiler Showcase */
-      .live-compiler-card {
-        width: 100%;
-        max-width: 860px;
-        background: var(--bg-0d1117);
-        border: 1px solid var(--border-color);
-        border-radius: var(--radius-lg);
-        overflow: hidden;
-        text-align: left;
-        box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
-      }
+      /* first paint: the hero settles in once */
+      .lp-rise { animation: bhRise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+      .lp-rise-2 { animation-delay: 0.08s; } .lp-rise-3 { animation-delay: 0.16s; } .lp-rise-4 { animation-delay: 0.24s; }
+      @media (prefers-reduced-motion: reduce) { .lp-rise, .demo-swap { animation: none; } }
 
-      .compiler-window-bar {
-        background: var(--bg-161b22);
-        border-bottom: 1px solid var(--border-color);
-        padding: 0.5rem 1rem;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 0.5rem;
+      @media (max-width: 960px) {
+        .hero-wrap { grid-template-columns: 1fr; gap: 2.5rem; padding-top: 3rem; }
+        .lp-mods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .lp-langs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
-
-      .window-dots {
-        display: flex;
-        gap: 6px;
+      @media (max-width: 768px) {
+        .landing-menu-btn { display: inline-flex; width: 44px; height: 44px; }
       }
-      .w-dot {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: var(--bg-30363d);
-      }
-
-      .demo-lang-tabs {
-        display: flex;
-        gap: 4px;
-        background: var(--bg-0d1117);
-        padding: 2px;
-        border-radius: var(--radius-sm);
-        border: 1px solid var(--border-color);
-      }
-
-      .demo-tab-btn {
-        background: transparent;
-        border: none;
-        color: var(--text-secondary);
-        font-family: var(--font-code);
-        font-size: 0.75rem;
-        padding: 0.3rem 0.65rem;
-        border-radius: 3px;
-        cursor: pointer;
-        transition: all 0.15s ease;
-      }
-      .demo-tab-btn:hover { color: var(--text-primary); }
-      .demo-tab-btn.active {
-        background: var(--bg-tertiary);
-        color: var(--tx-f0f6fc);
-        font-weight: 600;
-      }
-
-      .compiler-demo-controls {
-        display: flex;
-        gap: 0.5rem;
-      }
-
-      .btn-demo-action {
-        padding: 0.3rem 0.75rem;
-        font-size: 0.75rem;
-        font-weight: 600;
-        border-radius: 3px;
-        cursor: pointer;
-        border: 1px solid var(--border-color);
-        transition: all 0.15s ease;
-      }
-
-      .btn-action-diag {
-        background: var(--bg-tertiary);
-        color: var(--text-primary);
-      }
-      .btn-action-diag:hover { background: var(--bg-283038); }
-
-      .btn-action-fix {
-        background: rgba(var(--rgb-3fb950), 0.15);
-        color: var(--accent-primary);
-        border-color: rgba(var(--rgb-3fb950), 0.3);
-      }
-      .btn-action-fix:hover { background: rgba(var(--rgb-3fb950), 0.25); }
-
-      .compiler-demo-code {
-        margin: 0;
-        padding: 1.25rem 1.5rem;
-        font-family: var(--font-code);
-        font-size: 0.85rem;
-        line-height: 1.55;
-        color: var(--tx-e6edf3);
-        background: var(--bg-090d12);
-        overflow-x: auto;
-        min-height: 160px;
-        white-space: pre;
-      }
-
-      .compiler-demo-terminal {
-        border-top: 1px solid var(--border-color);
-        background: var(--bg-05080c);
-        padding: 1rem 1.5rem;
-        font-family: var(--font-code);
-        font-size: 0.8rem;
-        line-height: 1.5;
-        min-height: 110px;
-        white-space: pre-wrap;
-      }
-
-      /* Stats Counter Strip */
-      .numbers-strip {
-        background: var(--bg-secondary);
-        border-top: 1px solid var(--border-color);
-        border-bottom: 1px solid var(--border-color);
-        padding: 2.5rem 1.5rem;
-      }
-
-      .numbers-grid {
-        max-width: 1040px;
-        margin: 0 auto;
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 2rem;
-      }
-
-      .number-item h3 {
-        font-family: var(--font-code);
-        font-size: 1.8rem;
-        font-weight: 700;
-        color: var(--text-heading);
-        margin: 0 0 0.25rem 0;
-      }
-
-      .number-item p {
-        margin: 0;
-        font-size: 0.85rem;
-        color: var(--text-muted);
-      }
-
-      /* 5 Pillars Section */
-      .pillars-section {
-        max-width: 1120px;
-        margin: 0 auto;
-        padding: 5rem 1.5rem;
-      }
-
-      .section-heading-area {
-        margin-bottom: 3rem;
-        text-align: left;
-      }
-
-      .section-eyebrow {
-        font-family: var(--font-code);
-        font-size: 0.78rem;
-        color: var(--accent-secondary);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        margin-bottom: 0.5rem;
-      }
-
-      .section-main-title {
-        font-size: 1.8rem;
-        font-weight: 700;
-        color: var(--text-heading);
-        margin: 0 0 0.5rem 0;
-        letter-spacing: -0.02em;
-      }
-
-      .section-desc {
-        color: var(--text-secondary);
-        font-size: 0.95rem;
-        margin: 0;
-        max-width: 600px;
-      }
-
-      .pillars-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-        gap: 1.5rem;
-      }
-
-      .pillar-card {
-        background: var(--bg-secondary);
-        border: 1px solid var(--border-color);
-        border-radius: var(--radius-md);
-        padding: 1.5rem;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        transition: border-color 0.15s ease;
-      }
-      .pillar-card:hover { border-color: var(--bd-444d56); }
-
-      .pillar-header {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        margin-bottom: 0.75rem;
-      }
-
-      .pillar-icon {
-        font-size: 1.3rem;
-      }
-
-      .pillar-num {
-        font-family: var(--font-code);
-        font-size: 0.75rem;
-        color: var(--text-muted);
-      }
-
-      .pillar-card h3 {
-        font-size: 1.1rem;
-        font-weight: 700;
-        color: var(--text-heading);
-        margin: 0 0 0.5rem 0;
-      }
-
-      .pillar-card p {
-        color: var(--text-secondary);
-        font-size: 0.875rem;
-        line-height: 1.5;
-        margin: 0 0 1.25rem 0;
-        flex: 1;
-      }
-
-      .pillar-tag {
-        font-size: 0.72rem;
-        font-family: var(--font-code);
-        padding: 0.2rem 0.5rem;
-        border-radius: var(--radius-sm);
-        background: var(--bg-tertiary);
-        color: var(--text-secondary);
-        display: inline-block;
-        border: 1px solid var(--border-color);
-      }
-
-      /* Languages Grid */
-      .langs-showcase {
-        background: var(--bg-secondary);
-        border-top: 1px solid var(--border-color);
-        border-bottom: 1px solid var(--border-color);
-        padding: 4.5rem 1.5rem;
-      }
-
-      .langs-grid {
-        max-width: 1040px;
-        margin: 0 auto;
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-        gap: 1.25rem;
-      }
-
-      .lang-box {
-        background: var(--bg-primary);
-        border: 1px solid var(--border-color);
-        border-radius: var(--radius-md);
-        padding: 1.25rem;
-      }
-
-      .lang-box-name {
-        font-size: 1rem;
-        font-weight: 700;
-        color: var(--text-heading);
-        margin-bottom: 0.4rem;
-        font-family: var(--font-code);
-      }
-
-      .lang-box-topics {
-        font-size: 0.8rem;
-        color: var(--text-secondary);
-        line-height: 1.5;
-        margin: 0;
-      }
-
-      /* Footer */
-      .landing-footer {
-        padding: 3rem 1.5rem;
-        text-align: center;
-        border-top: 1px solid var(--border-color);
-      }
-
-      .footer-quote {
-        font-size: 1.05rem;
-        font-style: italic;
-        color: var(--text-secondary);
-        margin-bottom: 1rem;
-      }
-
-      .footer-sub {
-        font-size: 0.8rem;
-        color: var(--text-muted);
-        font-family: var(--font-code);
-      }
-
-      .footer-credit {
-        font-size: 0.9rem;
-        color: var(--text-secondary);
-        margin: 1.25rem 0 0.35rem;
-      }
-
-      .footer-credit a {
-        color: var(--accent-primary, var(--tx-4edea3));
-        font-weight: 600;
-        text-decoration: none;
-        border-bottom: 1px solid transparent;
-        transition: border-color 0.15s ease;
-      }
-
-      .footer-credit a:hover { border-bottom-color: currentColor; }
-
-      .footer-copy {
-        font-size: 0.78rem;
-        color: var(--text-muted);
-        margin: 0 0 0.35rem;
-      }
-
-      .footer-tagline {
-        font-size: 0.72rem;
-        letter-spacing: 0.14em;
-        color: var(--text-muted);
-        font-family: var(--font-code);
-        margin: 0;
+      @media (max-width: 600px) {
+        .lp-mods, .lp-langs { grid-template-columns: 1fr; }
+        .lp-section { padding: 3rem 0; }
+        .lp-cta { padding: 1.5rem; }
+        .hero-facts { gap: 0.5rem 1.25rem; }
       }
     </style>
 
-    <!-- Top Navigation -->
     <header class="landing-nav-bar">
-      <a href="#/" class="landing-brand">
-        <span class="brand-dot"></span>
-        <span>BUG HUNT</span>
-      </a>
+      <a href="#/" class="landing-brand" aria-label="Bug Hunt home">${logoMark({ size: 28 })}<span>Bug Hunt</span></a>
 
       <nav class="landing-nav-links" aria-label="Primary">
         <div class="landing-nav-menu" id="landingNavMenu">
           <a href="#/learn" class="nav-link-item">Learn</a>
           <a href="#/map" class="nav-link-item">Bug Hunt</a>
-          <a href="#/errors" class="nav-link-item">Why It Failed</a>
+          <a href="#/errors" class="nav-link-item">Why it failed</a>
           <a href="#/codeiq" class="nav-link-item">Code IQ</a>
-          <a href="#/boss" class="nav-link-item">Boss Battles</a>
-          <a href="#/interviews" class="nav-link-item">Interview Vault</a>
+          <a href="#/boss" class="nav-link-item">Bosses</a>
+          <a href="#/interviews" class="nav-link-item">Interviews</a>
+          <a href="#/leaderboard" class="nav-link-item">Leaderboard</a>
         </div>
         ${themeToggleHtml()}
-        ${isLoggedIn() 
-          ? `<a href="#/dashboard" class="btn-nav-auth">Dashboard &rarr;</a>` 
-          : `<button class="btn-nav-auth" id="btn-login-header">Sign In</button>`
+        ${signedIn
+          ? `<a href="#/dashboard" class="btn-nav-auth">Dashboard</a>`
+          : `<button class="btn-nav-auth" id="btn-login-header">${icon('log-in', { size: 15 })}Sign in</button>`
         }
-        <button type="button" class="landing-menu-btn" id="landingMenuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="landingNavMenu">☰</button>
+        <button type="button" class="landing-menu-btn" id="landingMenuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="landingNavMenu">${icon('menu', { size: 22, cls: 'mm-open' })}${icon('x', { size: 22, cls: 'mm-close' })}</button>
       </nav>
     </header>
 
-    <!-- Hero -->
     <section class="hero-wrap">
-      <div class="hero-badge-tag">
-        <span>●</span> C · C++ · Java · Python Virtual Compiler Suite
+      <div>
+        <div class="hero-langs lp-rise" aria-label="C, C++, Java and Python">
+          ${['c', 'cpp', 'java', 'python'].map(l => brand(l, { size: 22 })).join('')}
+          <span>C, C++, Java, Python</span>
+        </div>
+        <h1 class="hero-title lp-rise lp-rise-2">Find the bug.<span>Fix the code.</span></h1>
+        <p class="hero-sub lp-rise lp-rise-3">Debugging practice for students. Each mission is a short program with something wrong in it. Fix it, then see exactly why it broke.</p>
+        <div class="hero-ctas lp-rise lp-rise-4">
+          ${signedIn
+            ? `<button class="btn-hero-primary" id="btn-enter-workspace">Open dashboard${icon('arrow-right', { size: 17, stroke: 2 })}</button>
+               <a href="#/map" class="btn-hero-secondary">${icon('map', { size: 17 })}Bug Hunt map</a>`
+            : `<button class="btn-hero-primary" id="btn-start-hunting">Start free${icon('arrow-right', { size: 17, stroke: 2 })}</button>
+               <a href="#/map" class="btn-hero-secondary" id="btn-quick-preview">${icon('zap', { size: 17 })}Try a mission first</a>`
+          }
+        </div>
+        <ul class="hero-facts lp-rise lp-rise-4">
+          <li><strong>${missions}</strong>missions</li>
+          <li><strong>${bossBattles.length}</strong>boss battles</li>
+          <li><strong>${allInterviewItems.length}</strong>interview questions</li>
+        </ul>
       </div>
 
-      <h1 class="hero-title">Find the bug.<br>Fix the code. Become the Hunter.</h1>
-
-      <p class="hero-sub">
-        A gamified, compiler-first debugging practice ground. Learn programming by dissecting errors, fixing broken syntax, and mastering real compilation diagnostics.
-      </p>
-
-      <div class="hero-ctas">
-        ${isLoggedIn() 
-          ? `<button class="btn-hero-primary" id="btn-enter-workspace">Continue to Dashboard &rarr;</button>` 
-          : `<button class="btn-hero-primary" id="btn-start-hunting">Start Debugging Free</button>`
-        }
-        ${isLoggedIn()
-          ? `<a href="#/map" class="btn-hero-secondary">Explore 6 Zones</a>`
-          : `<a href="#/map" class="btn-hero-secondary" id="btn-quick-preview">⚡ Quick Preview (No Login)</a>`
-        }
-      </div>
-
-      <!-- Live Interactive Compiler Showcase -->
-      <div class="live-compiler-card">
+      <div class="live-compiler-card lp-rise lp-rise-3">
         <div class="compiler-window-bar">
-          <div style="display: flex; align-items: center; gap: 0.75rem;">
-            <div class="window-dots">
-              <span class="w-dot"></span>
-              <span class="w-dot"></span>
-              <span class="w-dot"></span>
-            </div>
-            <span style="font-family: var(--font-code); font-size: 0.78rem; color: var(--text-muted);" id="demo-filename">main.c</span>
-          </div>
-
-          <div class="demo-lang-tabs" id="demo-lang-tabs">
+          <span class="demo-file">${icon('file-text', { size: 14 })}<span id="demo-filename">main.c</span></span>
+          <div class="demo-lang-tabs" id="demo-lang-tabs" role="group" aria-label="Demo language">
             <button class="demo-tab-btn active" data-lang="c">C</button>
             <button class="demo-tab-btn" data-lang="cpp">C++</button>
             <button class="demo-tab-btn" data-lang="java">Java</button>
             <button class="demo-tab-btn" data-lang="python">Python</button>
           </div>
-
           <div class="compiler-demo-controls">
-            <button class="btn-demo-action btn-action-diag" id="btn-demo-diag">▶ Run Diagnostic</button>
-            <button class="btn-demo-action btn-action-fix" id="btn-demo-fix">✓ Apply Fix</button>
+            <button class="btn-demo-action btn-action-diag" id="btn-demo-diag">${icon('play', { size: 13, stroke: 2 })}Run</button>
+            <button class="btn-demo-action btn-action-fix" id="btn-demo-fix">${icon('check', { size: 13, stroke: 2.4 })}Apply fix</button>
           </div>
         </div>
-
         <pre class="compiler-demo-code" id="demo-code-view">${escapeHtml(DEMO_SNIPPETS.c.buggy)}</pre>
+        <div class="compiler-demo-terminal" id="demo-terminal-view" style="color: var(--accent-danger);">${escapeHtml(DEMO_SNIPPETS.c.diagBug)}</div>
+      </div>
+    </section>
 
-        <div class="compiler-demo-terminal" id="demo-terminal-view" style="color: var(--tx-f85149);">
-${escapeHtml(DEMO_SNIPPETS.c.diagBug)}
+    <section class="lp-section">
+      <div class="lp-wrap">
+        <h2 class="lp-h2">Six ways to practise</h2>
+        <p class="lp-lede">They build on each other, but you can start anywhere.</p>
+        <div class="lp-mods">
+          ${LP_MODULES.map(m => `
+            <div class="lp-mod" data-mod="${m.mod}">
+              <span class="ico-tile">${icon(m.glyph, { size: 20 })}</span>
+              <h3>${m.title}</h3>
+              <p>${m.desc}</p>
+            </div>`).join('')}
         </div>
       </div>
     </section>
 
-    <!-- Numbers Strip -->
-    <section class="numbers-strip">
-      <div class="numbers-grid">
-        <div class="number-item">
-          <h3>${Math.floor(getAllChallenges().length / 50) * 50}+</h3>
-          <p>Hand-crafted debugging challenges</p>
-        </div>
-        <div class="number-item">
-          <h3>4 Languages</h3>
-          <p>C (GCC), C++ (Clang), Java, Python</p>
-        </div>
-        <div class="number-item">
-          <h3>6 Systems</h3>
-          <p>Lessons, Hunts, Errors, Code IQ, Bosses, Interviews</p>
-        </div>
-        <div class="number-item">
-          <h3>0ms</h3>
-          <p>Safe in-browser compiler simulation</p>
+    <section class="lp-section">
+      <div class="lp-wrap">
+        <h2 class="lp-h2">The bugs each language is known for</h2>
+        <p class="lp-lede">Every track has the same number of missions, written around the mistakes people really make in that language.</p>
+        <div class="lp-langs">
+          ${LP_LANGS.map(l => `
+            <div class="lp-lang">
+              <div class="lp-lang-head">${brand(l.id, { size: 30 })}<strong>${l.name}</strong></div>
+              <ul>${l.bugs.map(b => `<li>${icon('bug', { size: 15 })}<span>${escapeHtml(b)}</span></li>`).join('')}</ul>
+            </div>`).join('')}
         </div>
       </div>
     </section>
 
-    <!-- 6 Core Learning Systems -->
-    <section class="pillars-section">
-      <div class="section-heading-area">
-        <div class="section-eyebrow">Platform Architecture</div>
-        <h2 class="section-main-title">Six Core Learning Systems</h2>
-        <p class="section-desc">Designed to replace passive video lectures with hands-on diagnostic practice and clear cause-and-effect understanding.</p>
+    <section class="lp-section">
+      <div class="lp-wrap">
+        <h2 class="lp-h2">Interview patterns</h2>
+        <p class="lp-lede">Vault questions are tagged with the company whose rounds they resemble, from campus drives to product companies.</p>
+        <div class="lp-cos">
+          ${COMPANIES.map(c => `<span class="lp-co" style="--co:${c.color}">${brand(c.id, { size: 16 })}${escapeHtml(c.label.replace(/\s*\(.*\)$/, ''))}</span>`).join('')}
+        </div>
+        <p class="lp-note">These are practice questions in each company's style, not leaked papers.</p>
       </div>
+    </section>
 
-      <div class="pillars-grid">
-        <div class="pillar-card">
+    <section class="lp-section">
+      <div class="lp-wrap">
+        <div class="lp-cta">
           <div>
-            <div class="pillar-header">
-              <span class="pillar-icon">🐛</span>
-              <span class="pillar-num">MODULE 01</span>
-            </div>
-            <h3>Bug Hunt</h3>
-            <p>Broken snippets with simulated compiler execution. Every submission teaches 5 foundational takeaways: what failed, why, the concept, the fix, and future prevention.</p>
+            <h2>Start with one bug.</h2>
+            <p>Free, and your progress saves to your account.</p>
           </div>
-          <span class="pillar-tag">Compiler Simulator · 6 Zones</span>
-        </div>
-
-        <div class="pillar-card">
-          <div>
-            <div class="pillar-header">
-              <span class="pillar-icon">📖</span>
-              <span class="pillar-num">MODULE 02</span>
-            </div>
-            <h3>Learn the Basics</h3>
-            <p>12 bite-sized interactive lessons (2–5 mins each) covering types, loops, arrays, functions, pointers, and memory with immediate verification.</p>
-          </div>
-          <span class="pillar-tag">12 Core Lessons · XP Rewards</span>
-        </div>
-
-        <div class="pillar-card">
-          <div>
-            <div class="pillar-header">
-              <span class="pillar-icon">⚠️</span>
-              <span class="pillar-num">MODULE 03</span>
-            </div>
-            <h3>Why Did It Fail?</h3>
-            <p>Comprehensive error learning center across Syntax, Logical, Runtime, Type, Memory, and Compilation categories with side-by-side diffs.</p>
-          </div>
-          <span class="pillar-tag">Searchable Root Cause Hub</span>
-        </div>
-
-        <div class="pillar-card">
-          <div>
-            <div class="pillar-header">
-              <span class="pillar-icon">⚡</span>
-              <span class="pillar-num">MODULE 04</span>
-            </div>
-            <h3>Code IQ</h3>
-            <p>Rapid interactive drills: predict stdout, click the incorrect line, arrange code blocks, and test syntax instincts under zero pressure.</p>
-          </div>
-          <span class="pillar-tag">Quick Drills & Quizzes</span>
-        </div>
-
-        <div class="pillar-card">
-          <div>
-            <div class="pillar-header">
-              <span class="pillar-icon">⚔️</span>
-              <span class="pillar-num">MODULE 05</span>
-            </div>
-            <h3>Boss Battles</h3>
-            <p>High-stakes multi-bug trials featuring Boss HP gauges, memory leaks, multi-threaded deadlocks, and kernel algorithms.</p>
-          </div>
-          <span class="pillar-tag">Multi-Bug Trials · Boss HP</span>
-        </div>
-
-        <div class="pillar-card">
-          <div>
-            <div class="pillar-header">
-              <span class="pillar-icon">🎯</span>
-              <span class="pillar-num">MODULE 06</span>
-            </div>
-            <h3>Interview Vault</h3>
-            <p>Placement-style rounds in three modes: trap MCQs, typed answers with no options (exact output, float precision, Big-O), and multi-line debugging, tagged by company pattern.</p>
-          </div>
-          <span class="pillar-tag">MCQ · Type-In · Debugging</span>
+          ${signedIn
+            ? `<a class="btn-hero-primary" href="#/dashboard">Open dashboard${icon('arrow-right', { size: 17, stroke: 2 })}</a>`
+            : `<a class="btn-hero-primary" href="#/map">Try a mission${icon('arrow-right', { size: 17, stroke: 2 })}</a>`}
         </div>
       </div>
     </section>
 
-    <!-- Language Coverage Showcase -->
-    <section class="langs-showcase">
-      <div style="max-width: 1040px; margin: 0 auto 2.5rem; text-align: left;">
-        <div class="section-eyebrow">Language Matrix</div>
-        <h2 class="section-main-title">Rigorous Polyglot Coverage</h2>
-      </div>
-
-      <div class="langs-grid">
-        <div class="lang-box">
-          <div class="lang-box-name">C (GCC 13)</div>
-          <p class="lang-box-topics">Semicolons, printf format specifiers, pointer arithmetic, memory bounds, fork() PID semantics, and atomic spinlocks.</p>
-        </div>
-
-        <div class="lang-box">
-          <div class="lang-box-name">C++ (Clang / G++)</div>
-          <p class="lang-box-topics">std:: namespace scoping, pass-by-reference vector mutations, delete[] vs delete, virtual destructors, and smart pointer cycles.</p>
-        </div>
-
-        <div class="lang-box">
-          <div class="lang-box-name">Java (OpenJDK 21)</div>
-          <p class="lang-box-topics">String == vs .equals(), null auto-unboxing, ConcurrentModificationException, unclosed stream leaks, and hashCode contracts.</p>
-        </div>
-
-        <div class="lang-box">
-          <div class="lang-box-name">Python (3.12)</div>
-          <p class="lang-box-topics">Indentation syntax, mutable default parameters (memo={}), two-pointer indexing bounds, and heapq tuple comparisons.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Footer -->
     <footer class="landing-footer">
-      <p class="footer-quote">"Every mistake is an opportunity to learn."</p>
-      <p class="footer-sub">BUG HUNT · Gamified Programming Learning & Debugging Platform · Zero Cost · Client-Side Execution</p>
-      <p class="footer-credit">Designed &amp; Developed by <a href="https://github.com/Shoeb095" target="_blank" rel="noopener noreferrer">Mohammed Shoeb ↗</a></p>
-      <p class="footer-copy">© 2026 Bug Hunter. An independent multi-language debugging arena.</p>
-      <p class="footer-tagline">READ THE CODE. SPOT THE FLAW. SHIP THE FIX.</p>
+      <span class="lp-foot-brand">${logoMark({ size: 18 })}Bug Hunt</span>
+      <span>Built by <a href="https://github.com/Shoeb095" target="_blank" rel="noopener noreferrer">Mohammed Shoeb${icon('arrow-up-right', { size: 13 })}</a></span>
     </footer>
   </div>
   `;
@@ -780,7 +312,6 @@ export function init(params) {
   if (navBar && menuBtn) {
     const setOpen = (open) => {
       navBar.classList.toggle('is-open', open);
-      menuBtn.textContent = open ? '✕' : '☰';
       menuBtn.setAttribute('aria-expanded', String(open));
       menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
     };
@@ -838,6 +369,7 @@ export function init(params) {
 
     if (filenameEl) filenameEl.textContent = data.file;
     if (codeView) codeView.textContent = mode === 'fixed' ? data.fixed : data.buggy;
+    [codeView, termView].forEach(el => { if (!el) return; el.classList.remove('demo-swap'); void el.offsetWidth; el.classList.add('demo-swap'); });
     if (termView) {
       if (mode === 'fixed') {
         termView.style.color = 'var(--accent-success)';

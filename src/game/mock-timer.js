@@ -5,6 +5,7 @@
 // but never follows the student to another tab or day.
 import { escapeHtml } from '../utils/helpers.js';
 import { catalogItem } from '../data/catalog.js';
+import { icon } from '../utils/icons.js';
 
 const KEY = 'bughunt_mock_session';
 export const MOCK_MODULES = { bughunt: 'Bug Hunt', interview: 'Interview Vault' };
@@ -83,7 +84,7 @@ export function mockTimerControlHtml(module) {
   const other = s && s.module !== module;
   return `
     <div class="mk-control" data-mock-control="${escapeHtml(module)}">
-      <span class="mk-label">Placement mock timer</span>
+      <span class="mk-label">${icon('timer', { size: 15 })}Mock test</span>
       ${running
         ? `<span class="mk-running"><span class="mk-dot" aria-hidden="true"></span><span data-mock-clock>${mmss(s.endsAt - Date.now())}</span> left · ${s.minutes} min</span>
            <button type="button" class="mk-btn" data-mock-end>End &amp; see summary</button>`
@@ -91,7 +92,7 @@ export function mockTimerControlHtml(module) {
              <button type="button" class="mk-btn is-on" aria-pressed="true" disabled>Off</button>
              ${MOCK_LENGTHS.map(m => `<button type="button" class="mk-btn" data-mock-start="${m}" ${other ? 'disabled title="Another mock session is running"' : ''}>${m} min</button>`).join('')}
            </div>
-           <span class="mk-hint">${other ? `A ${escapeHtml(MOCK_MODULES[s.module])} mock is running.` : 'Optional: time yourself like a placement round.'}</span>`}
+           <span class="mk-hint">${other ? `A ${escapeHtml(MOCK_MODULES[s.module])} mock is running.` : 'Time yourself like a placement round.'}</span>`}
     </div>`;
 }
 
@@ -144,7 +145,7 @@ function tick() {
     chip.title = 'End the mock session and see your summary';
     document.body.appendChild(chip);
   }
-  chip.textContent = `⏱ ${MOCK_MODULES[s.module]} mock · ${mmss(left)}`;
+  chip.innerHTML = `${icon('timer', { size: 15 })}<span>${MOCK_MODULES[s.module]} mock</span><strong>${mmss(left)}</strong>`;
   chip.classList.toggle('is-low', left < 60000);
   document.querySelectorAll('[data-mock-clock]').forEach(n => { n.textContent = mmss(left); });
   if (!timer) timer = setInterval(tick, 1000);
@@ -177,7 +178,7 @@ function ensureStyles() {
   style.id = 'mk-styles';
   style.textContent = `
   .mk-control { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.7rem; font-size: 0.82rem; color: var(--text-secondary); }
-  .mk-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+  .mk-label { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; font-weight: 650; color: var(--text-secondary); }
   .mk-seg { display: inline-flex; border: 1px solid var(--border-color); border-radius: 999px; overflow: hidden; }
   .mk-seg .mk-btn { border: none; border-radius: 0; }
   .mk-btn { min-height: 2.1rem; padding: 0.25rem 0.8rem; border: 1px solid var(--border-color); border-radius: 999px; background: var(--bg-tertiary); color: var(--text-primary); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
@@ -189,11 +190,13 @@ function ensureStyles() {
   .mk-running { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; color: var(--text-heading); font-variant-numeric: tabular-nums; }
   .mk-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--accent-primary); animation: mkPulse 1.2s ease-in-out infinite; }
   .mk-chip { position: fixed; right: 16px; bottom: 16px; z-index: 70; padding: 0.55rem 0.95rem; border-radius: 999px; border: 1px solid var(--accent-primary); background: var(--bg-secondary); color: var(--text-heading); font: 700 0.85rem var(--font-code, monospace); box-shadow: 0 6px 20px rgb(15 23 42 / 0.18); cursor: pointer; font-variant-numeric: tabular-nums; }
+  .mk-chip { display: inline-flex; align-items: center; gap: 0.45rem; font-family: var(--font-body, sans-serif); font-weight: 600; }
+  .mk-chip strong { font-variant-numeric: tabular-nums; font-weight: 800; }
   .mk-chip.is-low { border-color: rgb(var(--danger-rgb)); color: rgb(var(--danger-rgb)); }
   .mk-overlay { position: fixed; inset: 0; z-index: 90; background: rgb(15 23 42 / 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
   .mk-dialog { width: min(32rem, 100%); background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 1rem; padding: 1.25rem; box-shadow: 0 20px 50px rgb(15 23 42 / 0.25); }
   .mk-dialog h2 { margin: 0 0 1rem; font-size: 1.15rem; color: var(--text-heading); }
-  .mk-dialog h3 { margin: 1rem 0 0.4rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); }
+  .mk-dialog h3 { margin: 1rem 0 0.4rem; font-size: 0.9rem; color: var(--text-heading); }
   .mk-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
   .mk-stats div { border: 1px solid var(--border-color); border-radius: 0.7rem; padding: 0.7rem; display: flex; flex-direction: column; gap: 0.2rem; }
   .mk-stats strong { font-size: 1.35rem; color: var(--text-heading); }

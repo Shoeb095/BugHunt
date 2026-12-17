@@ -7,6 +7,7 @@ import { escapeHtml, showToast } from '../utils/helpers.js';
 import { getTrack, setTrack, TRACKS } from '../utils/track.js';
 import { orderByRank, shuffleButtonHtml } from '../game/order.js';
 import { feedbackBarHtml, recordAttempt } from '../game/feedback.js';
+import { icon, langIcon } from '../utils/icons.js';
 
 let activeCategory = 'all';
 let currentItemIndex = 0;
@@ -192,13 +193,13 @@ function optionsGrid(item) {
         const isSelected = selectedOptionIndex === idx;
         let cls = isSelected ? 'border-primary bg-primary/5 text-primary' : 'border-outline-variant hover:border-outline text-on-surface';
         let extra = '';
-        let mark = isSelected ? '<span class="material-symbols-outlined text-primary text-lg">check_circle</span>' : '';
+        let mark = isSelected ? icon('circle-dot', { size: 18, cls: 'text-primary' }) : '';
         if (locked && idx === item.correctIndex) {
           extra = 'border-color:var(--primary);background:rgba(var(--primary-rgb),0.12);';
-          mark = '<span class="material-symbols-outlined text-lg" style="color:var(--tx-4edea3);">check_circle</span>';
+          mark = icon('circle-check', { size: 18, cls: 'iq-mark-ok' });
         } else if (locked && isSelected) {
           extra = 'border-color:var(--error);background:rgba(var(--danger-rgb),0.10);';
-          mark = '<span class="material-symbols-outlined text-lg" style="color:var(--tx-ffb4ab);">cancel</span>';
+          mark = icon('circle-x', { size: 18, cls: 'iq-mark-bad' });
         }
         return `
           <button type="button" class="option-choice-btn flex items-center justify-between p-3.5 bg-surface-container border rounded-lg text-left transition-all ${locked ? '' : 'cursor-pointer'} ${cls}"
@@ -260,31 +261,31 @@ export function render() {
   const explanationBox = answered ? `
       <div class="p-4 bg-surface-container rounded-lg border text-sm" style="border-color:${answered.correct ? 'rgba(var(--primary-rgb),0.45)' : 'rgba(var(--danger-rgb),0.5)'};" id="answer-explanation-box" role="status">
         <div class="font-semibold mb-1 flex items-center gap-1.5" style="color:${answered.correct ? 'var(--accent-primary)' : 'var(--accent-danger)'};">
-          <span class="material-symbols-outlined text-base">${answered.correct ? 'verified' : 'error'}</span>
+          ${icon(answered.correct ? 'badge-check' : 'circle-alert', { size: 17 })}
           <span>${answered.correct
             ? (answered.earned > 0 ? `Correct! +${answered.xp} XP · +${answered.earned} IQ points` : 'Correct! (already counted, no repeat XP)')
             : 'Not quite. Here is why:'}</span>
         </div>
         <p class="text-on-surface m-0 leading-relaxed" id="explanation-text">${escapeHtml(item.explanation)}</p>
         <div class="flex gap-2 mt-3">
-          ${answered.correct ? '' : '<button type="button" class="px-4 py-1.5 border border-outline-variant text-on-surface font-label-md font-semibold rounded cursor-pointer bg-transparent" id="btn-retry-codeiq">Try Again</button>'}
-          <button type="button" class="px-4 py-1.5 bg-primary text-on-primary font-label-md font-semibold rounded cursor-pointer" id="btn-next-codeiq">Next Question &rarr;</button>
+          ${answered.correct ? '' : '<button type="button" class="px-4 py-1.5 border border-outline-variant text-on-surface font-label-md font-semibold rounded cursor-pointer bg-transparent" id="btn-retry-codeiq">Try again</button>'}
+          <button type="button" class="px-4 py-1.5 bg-primary text-on-primary font-label-md font-semibold rounded cursor-pointer inline-flex items-center gap-1.5" id="btn-next-codeiq">Next question${icon('arrow-right', { size: 15, stroke: 2 })}</button>
         </div>
       </div>` : '';
 
   return `
   <div class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6 text-on-surface font-body-md" id="codeiq-root">
     <div class="flex flex-col gap-2">
-      <h1 class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">Code IQ Arena</h1>
+      <h1 class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">Code IQ</h1>
       <p class="font-body-md text-body-md text-on-surface-variant">
-        Rapid micro-activities: predict output, pinpoint buggy lines, fill blanks, choose data types and assemble code sequences.
+        Short drills: predict the output, find the bad line, fill a blank, pick a type or put code in order.
       </p>
       <div class="flex items-center gap-3 mt-1 flex-wrap">
         <div class="flex items-center gap-2 bg-surface-container border border-outline-variant px-3 py-1 rounded font-label-md text-label-md">
-          <span class="material-symbols-outlined text-secondary text-base symbol-fill" data-icon="psychology">psychology</span>
-          <span class="font-semibold text-on-surface">Code IQ: ${iqScore}</span>
-          <span class="text-outline">|</span>
-          <span class="text-tertiary uppercase font-semibold text-xs tracking-wider">${usableItems().filter(i => done.includes(i.id)).length} of ${usableItems().length} solved</span>
+          ${icon('brain', { size: 17, cls: 'text-secondary' })}
+          <span class="font-semibold text-on-surface">${iqScore} IQ points</span>
+          <span class="text-outline">·</span>
+          <span class="text-on-surface-variant">${usableItems().filter(i => done.includes(i.id)).length} of ${usableItems().length} solved</span>
         </div>
       </div>
     </div>
@@ -292,8 +293,8 @@ export function render() {
     <div class="flex items-center gap-2 flex-wrap" id="codeiq-lang-bar" role="group" aria-label="Language">
       ${TRACKS.map(t => {
         const on = getTrack() === t.id;
-        return `<button type="button" data-track="${t.id}" aria-pressed="${on}" class="px-3 py-1 rounded font-code-md text-code-md cursor-pointer transition-all ${
-          on ? 'bg-primary text-on-primary font-semibold border border-primary' : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-outline'}">${t.label}</button>`;
+        return `<button type="button" data-track="${t.id}" aria-pressed="${on}" class="iq-lang px-3 py-1 rounded cursor-pointer transition-all ${
+          on ? 'bg-primary text-on-primary font-semibold border border-primary' : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-outline'}">${langIcon(t.id, { size: 15 })}${t.id === 'all' ? 'All' : t.label}</button>`;
       }).join('')}
       <span class="flex-1"></span>
       ${shuffleButtonHtml()}
@@ -336,13 +337,13 @@ export function render() {
       <div class="flex items-center justify-between pt-3 border-t border-outline-variant/60 flex-wrap gap-3">
         <div class="flex items-center gap-4 text-xs font-label-md flex-wrap">
           <button type="button" class="flex items-center gap-1.5 text-secondary hover:underline cursor-pointer bg-transparent border-none p-0 text-left" id="btn-show-hint">
-            <span class="material-symbols-outlined text-sm" data-icon="lightbulb">lightbulb</span>
+            ${icon('lightbulb', { size: 15 })}
             <span>${hintRevealed ? escapeHtml(item.hint) : 'Show hint'}</span>
           </button>
-          <button type="button" class="text-outline hover:text-on-surface cursor-pointer bg-transparent border-none p-0" id="btn-skip-q">Skip Question &gt;</button>
+          <button type="button" class="text-outline hover:text-on-surface cursor-pointer bg-transparent border-none p-0" id="btn-skip-q">Skip</button>
         </div>
         <button type="button" class="px-5 py-2.5 bg-primary hover:bg-primary-container text-on-primary font-code-md text-code-md font-bold rounded transition-all flex items-center gap-2 cursor-pointer" id="btn-submit-answer" ${answered ? 'disabled style="opacity:0.5;cursor:default;"' : ''}>
-          <span>Submit Answer</span>
+          <span>Submit answer</span>
           <span class="text-sm font-mono">&crarr;</span>
         </button>
       </div>

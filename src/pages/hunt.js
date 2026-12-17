@@ -1,4 +1,4 @@
-// hunt.js — Module 1: Bug Hunt (Compiler Interface, Hint Panel & Verification Matrix)
+// hunt.js: Bug Hunt mission screen (editor, hints, checks, simulated console).
 import {
   startMission, submitAnswer, useHint, skipMission, getCurrentMission,
   getUnlockedHints, revealSolution, saveDraft
@@ -16,6 +16,7 @@ import { getPlayer } from '../game/player.js';
 import { navigate } from '../router.js';
 import { escapeHtml, showToast } from '../utils/helpers.js';
 import { highlightCode } from '../utils/syntax.js';
+import { icon, achievementIcon } from '../utils/icons.js';
 import { getRootCause, renderRootCauseText } from '../game/explain.js';
 import { getLevelFromXP } from '../game/xp.js';
 import { isPreviewMode, nextPreviewChallengeId, previewBannerHtml, PREVIEW_BANNER_CSS, unlockAllText } from '../game/preview.js';
@@ -43,7 +44,7 @@ function pad(n) { return String(n).padStart(2, '0'); }
 function heartsMarkup(lives, maxLives) {
   const max = Math.max(1, Math.min(10, maxLives || 5));
   const alive = Math.max(0, Math.min(max, lives));
-  return Array.from({ length: max }, (_, i) => `<span class="${i < alive ? 'heart-on' : 'heart-off'}">${i < alive ? '♥' : '♡'}</span>`).join('');
+  return Array.from({ length: max }, (_, i) => icon('heart', { size: 15, cls: i < alive ? 'heart-on' : 'heart-off' })).join('');
 }
 
 export function render(params) {
@@ -74,7 +75,7 @@ export function render(params) {
     : (challenge.hints && challenge.hints[0]) || 'Review statement syntax, identifier scope, and standard library headers.';
 
   return `
-  <div class="hunt-workspace-root flex-1 flex flex-col h-[calc(100vh-56px-36px)] bg-surface text-on-surface overflow-hidden">
+  <div class="hunt-workspace-root flex-1 flex flex-col h-[calc(100vh-56px-44px)] bg-surface text-on-surface overflow-hidden">
     <style>
       .hunt-workspace-root {
         font-family: var(--font-body);
@@ -82,7 +83,7 @@ export function render(params) {
 
       /* Top Sub-Bar (Breadcrumb + Timer) */
       .hunt-subbar {
-        height: 44px;
+        height: 40px;
         background: var(--bg-0a0e16);
         border-bottom: 1px solid var(--border-color);
         display: flex;
@@ -197,6 +198,7 @@ export function render(params) {
         display: grid;
         grid-template-columns: 320px 1fr;
         flex: 1;
+        min-height: 0;
         overflow: hidden;
       }
 
@@ -226,10 +228,10 @@ export function render(params) {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        font-size: 0.75rem;
+        font-size: 0.82rem;
         font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
+        text-transform: none;
+        letter-spacing: -0.005em;
         color: var(--text-muted);
       }
 
@@ -298,10 +300,10 @@ export function render(params) {
 
       /* Verification Matrix */
       .matrix-heading {
-        font-size: 0.75rem;
+        font-size: 0.82rem;
         font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
+        text-transform: none;
+        letter-spacing: -0.005em;
         color: var(--text-muted);
         margin-bottom: 0.6rem;
       }
@@ -504,11 +506,11 @@ export function render(params) {
       }
 
       .btn-run-sim {
-        background: var(--bg-262a33);
+        background: var(--bg-card);
         border: 1px solid var(--border-color);
         color: var(--text-primary);
-        padding: 0.45rem 1rem;
-        border-radius: var(--radius-sm);
+        padding: 0.42rem 0.95rem;
+        border-radius: 999px;
         font-size: 0.82rem;
         font-weight: 600;
         cursor: pointer;
@@ -517,25 +519,25 @@ export function render(params) {
         gap: 0.35rem;
         transition: all 0.15s ease;
       }
-      .btn-run-sim:hover { background: var(--bg-31353e); border-color: var(--text-secondary); }
+      .btn-run-sim:hover { background: var(--bg-tertiary); border-color: var(--text-muted); }
 
       .btn-submit-green {
-        background: var(--primary);
-        color: var(--on-accent);
-        border: 1px solid rgba(var(--rgb-4edea3), 0.4);
-        padding: 0.45rem 1.25rem;
-        border-radius: var(--radius-sm);
+        background: var(--accent-brand);
+        color: var(--on-brand);
+        border: 1px solid var(--accent-brand);
+        padding: 0.42rem 1.2rem;
+        border-radius: 999px;
         font-size: 0.82rem;
-        font-weight: 700;
+        font-weight: 650;
         cursor: pointer;
         display: flex;
         align-items: center;
         gap: 0.35rem;
         transition: all 0.15s ease;
-        box-shadow: 0 0 14px -3px rgba(var(--rgb-4edea3), 0.4);
       }
       .btn-submit-green:hover {
-        background: var(--bg-6ffbbe);
+        background: var(--accent-brand-strong);
+        border-color: var(--accent-brand-strong);
       }
 
       .sandbox-indicator {
@@ -625,7 +627,7 @@ export function render(params) {
       .hidden { display: none !important; }
 
       .console-container {
-        height: var(--console-h, 180px);
+        height: var(--console-h, 140px);
         min-height: 90px;
         max-height: 65vh;
         transition: height 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -729,7 +731,7 @@ export function render(params) {
         color: var(--tx-dfe2ee); overflow: auto; max-height: 260px; white-space: pre; tab-size: 4;
       }
       .solution-alts { margin-top: 0.6rem; }
-      .solution-alts-head { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.35rem; }
+      .solution-alts-head { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: none; letter-spacing: 0.05em; margin-bottom: 0.35rem; }
       .solution-alt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
       .solution-alt { border-left: 2px solid rgba(var(--rgb-4edea3), 0.5); padding-left: 0.55rem; }
       .solution-alt-code { margin: 0; padding: 0.35rem 0.55rem; background: var(--bg-0a0e16); border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-family: var(--font-code); font-size: 0.76rem; line-height: 1.5; color: var(--tx-dfe2ee); overflow-x: auto; white-space: pre; }
@@ -744,8 +746,8 @@ export function render(params) {
         transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
       }
       .btn-solution-action:hover { background: var(--bg-31353e); border-color: var(--text-secondary); }
-      .btn-solution-action.primary { background: var(--primary); color: var(--on-accent); border-color: rgba(var(--rgb-4edea3), 0.4); }
-      .btn-solution-action.primary:hover { background: var(--bg-6ffbbe); }
+      .btn-solution-action.primary { background: var(--accent-brand); color: var(--on-brand); border-color: var(--accent-brand); }
+      .btn-solution-action.primary:hover { background: var(--accent-brand-strong); border-color: var(--accent-brand-strong); }
       .btn-solution-action:active { transform: scale(0.98); }
 
       .predict-box { padding: 0.75rem; background: var(--bg-181c24); border-top: 1px solid var(--border-color); flex-shrink: 0; }
@@ -759,12 +761,12 @@ export function render(params) {
       /* ----- Completion modal ----- */
       .modal-backdrop {
         position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1rem;
-        background: rgb(var(--scrim-rgb) / calc(0.72 * var(--scrim-k))); backdrop-filter: blur(4px); animation: fadeIn 0.2s ease;
+        background: var(--scrim); animation: fadeIn 0.2s ease;
       }
       .modal-card {
         width: 100%; max-width: 42rem; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;
-        background: var(--bg-181c24); border: 1px solid var(--border-color); border-radius: var(--radius-xl);
-        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); animation: modalIn 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+        background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-xl);
+        box-shadow: var(--shadow-lg); animation: modalIn 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.1);
       }
       @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
       @keyframes modalIn { from { opacity: 0; transform: translateY(14px) scale(0.97); } to { opacity: 1; transform: none; } }
@@ -772,7 +774,7 @@ export function render(params) {
       ${PREVIEW_BANNER_CSS}
       .preview-banner { flex-shrink: 0; }
       .why-callout { background: rgba(var(--rgb-ffb95f), 0.08); border: 1px solid rgba(var(--rgb-ffb95f), 0.35); border-left: 4px solid var(--bd-ffb95f); border-radius: var(--radius-md); padding: 0.75rem 1rem; }
-      .why-callout h4 { margin: 0 0 0.3rem; display: flex; align-items: center; gap: 0.5rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--tx-ffb95f); }
+      .why-callout h4 { margin: 0 0 0.3rem; display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--tx-ffb95f); }
       .why-callout .why-lang { margin-left: auto; font-size: 0.65rem; padding: 0.05rem 0.5rem; border-radius: 999px; border: 1px solid rgba(var(--rgb-ffb95f), 0.4); color: var(--tx-ffb95f); letter-spacing: 0.05em; }
       .why-callout p { margin: 0; font-size: 0.9rem; line-height: 1.5; color: var(--text-primary); }
       .why-callout code { background: rgba(0, 0, 0, 0.35); padding: 0.05rem 0.3rem; border-radius: 4px; font-family: var(--font-mono, monospace); font-size: 0.85em; }
@@ -787,7 +789,7 @@ export function render(params) {
       .ach-chip { background: rgba(var(--rgb-7bd0ff), 0.1); border: 1px solid rgba(var(--rgb-7bd0ff), 0.3); color: var(--tertiary); font-size: 0.75rem; padding: 0.2rem 0.55rem; border-radius: 999px; }
       .breakdown-card { background: var(--bg-1c2028); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.85rem 1rem; }
       .breakdown-card.accent { border-left: 4px solid var(--primary); }
-      .breakdown-card h4 { margin: 0 0 0.25rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+      .breakdown-card h4 { margin: 0 0 0.25rem; font-size: 0.84rem; font-weight: 700; letter-spacing: 0; text-transform: none; }
       .breakdown-card p { margin: 0; font-size: 0.9rem; line-height: 1.5; color: var(--text-primary); }
       .breakdown-card .solution-code { margin-top: 0.4rem; max-height: 220px; }
       .btn-modal-primary, .btn-modal-secondary {
@@ -810,7 +812,7 @@ export function render(params) {
     ${isPreviewMode() ? previewBannerHtml() : ''}
     <div class="hunt-subbar">
       <div class="subbar-left">
-        <a href="#/map" class="btn-back-map">&larr; Map</a>
+        <a href="#/map" class="btn-back-map with-ico">${icon('arrow-left', { size: 15 })}Map</a>
         <span class="text-outline">/</span>
         <h2 class="mission-header-title">${escapeHtml(challenge.title)}</h2>
         <span class="pill-badge">${meta.label}</span>
@@ -820,14 +822,14 @@ export function render(params) {
 
       <div class="subbar-right">
         <div class="timer-capsule" id="hunt-timer" title="Time remaining for the speed bonus">
-          <span class="material-symbols-outlined text-sm" data-icon="timer">timer</span>
+          ${icon('timer', { size: 15 })}
           <span id="timer-text">--:--</span>
         </div>
         <div class="lives-hearts" id="lives-display" title="Lives">${heartsMarkup(player.lives, player.maxLives)}</div>
         <span class="text-outline">|</span>
         <button class="btn-skip-sub" id="btn-skip-mission">
-          <span>Skip mission</span>
-          <span>&rarr;</span>
+          <span>Skip</span>
+          ${icon('arrow-right', { size: 15 })}
         </button>
       </div>
     </div>
@@ -837,7 +839,7 @@ export function render(params) {
       <!-- Left Briefing Column -->
       <aside class="hunt-briefing-col">
         <div class="briefing-card-header">
-          <span>MISSION BRIEFING</span>
+          <span>Briefing</span>
           <span class="diff-badge diff-${diffClass}">${difficultyLabel}</span>
         </div>
 
@@ -847,24 +849,24 @@ export function render(params) {
         <section class="hint-panel" id="hint-panel" aria-label="Hints and solution">
           <div class="hint-tabs" role="tablist">
             <button type="button" class="hint-tab active" id="hint-tab-hint" role="tab" aria-selected="true" aria-controls="hint-pane-hint">
-              <span class="material-symbols-outlined text-sm" data-icon="lightbulb">lightbulb</span> Hint
+              ${icon('lightbulb', { size: 15 })} Hint
             </button>
             <button type="button" class="hint-tab" id="hint-tab-solution" role="tab" aria-selected="false" aria-controls="hint-pane-solution">
-              <span class="material-symbols-outlined text-sm" data-icon="key">key</span> Full Solution
+              ${icon('key-round', { size: 15 })} Solution
             </button>
           </div>
 
           <div class="hint-pane" id="hint-pane-hint" role="tabpanel">
             <div class="clue-callout-card">
               <div class="clue-title">
-                <span class="material-symbols-outlined text-sm" data-icon="info">info</span>
-                <span>Compiler Diagnostics Clue</span>
+                ${icon('info', { size: 15 })}
+                <span>Clue</span>
               </div>
               <pre class="clue-body">${escapeHtml(clue)}</pre>
             </div>
             <button class="btn-hint-trigger" id="btn-request-hint" type="button">
-              <span class="material-symbols-outlined text-base" data-icon="lightbulb">lightbulb</span>
-              <span>Request Hint ( <span id="hint-count">0</span> / ${totalHints} )</span>
+              ${icon('lightbulb', { size: 17 })}
+              <span>Get a hint (<span id="hint-count">0</span>/${totalHints})</span>
             </button>
             <ol class="hint-list" id="hint-list"></ol>
           </div>
@@ -872,12 +874,11 @@ export function render(params) {
           <div class="hint-pane hidden" id="hint-pane-solution" role="tabpanel">
             <div id="solution-locked">
               <p class="solution-warning">
-                Stuck? Reveal the complete working ${isPredict ? 'answer' : 'solution'}.
-                You can still finish the mission for <strong>30% XP</strong>, but it won't count as a perfect solve.
+                Stuck? See the working ${isPredict ? 'answer' : 'solution'}. Finishing after that pays <strong>30% XP</strong>.
               </p>
               <button class="btn-reveal-solution" id="btn-reveal-solution" type="button">
-                <span class="material-symbols-outlined text-base" data-icon="visibility">visibility</span>
-                <span>Show Full Solution</span>
+                ${icon('eye', { size: 17 })}
+                <span>Show solution</span>
               </button>
             </div>
             <div id="solution-open" class="hidden">
@@ -889,12 +890,12 @@ export function render(params) {
               <div class="solution-alts" id="solution-alts"></div>
               <div class="solution-actions">
                 <button type="button" class="btn-solution-action" id="btn-copy-solution">
-                  <span class="material-symbols-outlined text-sm" data-icon="content_copy">content_copy</span>
-                  <span id="copy-solution-label">Copy Solution</span>
+                  ${icon('copy', { size: 15 })}
+                  <span id="copy-solution-label">Copy</span>
                 </button>
                 <button type="button" class="btn-solution-action primary" id="btn-apply-solution">
-                  <span class="material-symbols-outlined text-sm" data-icon="edit_note">edit_note</span>
-                  <span>Apply to Editor</span>
+                  ${icon('file-pen-line', { size: 15 })}
+                  <span>Put in editor</span>
                 </button>
               </div>
             </div>
@@ -902,17 +903,17 @@ export function render(params) {
         </section>
 
         <div>
-          <div class="matrix-heading">VERIFICATION MATRIX</div>
+          <div class="matrix-heading">Checks</div>
           <div class="matrix-item" id="matrix-structure">
-            <div class="matrix-top"><span>○ Test 1 · Structure</span><span class="matrix-status-pill">Pending</span></div>
+            <div class="matrix-top"><span class="matrix-title"><span class="matrix-ico">${icon('circle-dashed', { size: 16 })}</span>Structure</span><span class="matrix-status-pill">Pending</span></div>
             <p class="matrix-desc">Brackets, quotes and blocks are balanced</p>
           </div>
           <div class="matrix-item" id="matrix-fix">
-            <div class="matrix-top"><span>○ Test 2 · Fix applied</span><span class="matrix-status-pill">Pending</span></div>
+            <div class="matrix-top"><span class="matrix-title"><span class="matrix-ico">${icon('circle-dashed', { size: 16 })}</span>Fix applied</span><span class="matrix-status-pill">Pending</span></div>
             <p class="matrix-desc">${isPredict ? 'Predicted output matches the real stdout' : 'The reported defect has been corrected'}</p>
           </div>
           <div class="matrix-item" id="matrix-regression">
-            <div class="matrix-top"><span>○ Test 3 · No regressions</span><span class="matrix-status-pill">Pending</span></div>
+            <div class="matrix-top"><span class="matrix-title"><span class="matrix-ico">${icon('circle-dashed', { size: 16 })}</span>No regressions</span><span class="matrix-status-pill">Pending</span></div>
             <p class="matrix-desc">${isPredict ? 'Whitespace and case tolerant comparison' : 'The original buggy pattern is gone'}</p>
           </div>
         </div>
@@ -926,7 +927,7 @@ export function render(params) {
       <main class="hunt-editor-col">
         <div class="editor-window-tabbar">
           <div class="tab-active-indicator">
-            <span class="material-symbols-outlined text-sm" data-icon="description">description</span>
+            ${icon('file-text', { size: 15 })}
             <span>${meta.file}</span>
           </div>
 
@@ -936,7 +937,7 @@ export function render(params) {
               Compiler: ${meta.compiler}
             </span>
             <button type="button" class="icon-btn" id="btn-reset-code" title="Reset to original code" aria-label="Reset code">
-              <span class="material-symbols-outlined text-sm" data-icon="refresh">refresh</span>
+              ${icon('rotate-ccw', { size: 15 })}
             </button>
           </div>
         </div>
@@ -960,13 +961,13 @@ export function render(params) {
           <div class="action-btns-group">
             ${!isPredict ? `
               <button class="btn-run-sim" id="btn-run-sim" type="button">
-                <span class="material-symbols-outlined text-sm" data-icon="play_arrow">play_arrow</span>
-                <span>Run (Simulate)</span>
+                ${icon('play', { size: 15 })}
+                <span>Run</span>
               </button>
             ` : ''}
             <button class="btn-submit-green" id="btn-submit-code" type="button">
-              <span class="material-symbols-outlined text-sm" data-icon="check">check</span>
-              <span id="submit-label">SUBMIT FIX</span>
+              ${icon('check', { size: 15 })}
+              <span id="submit-label">Submit fix</span>
             </button>
           </div>
 
@@ -982,26 +983,26 @@ export function render(params) {
             <div class="console-tab-group" role="tablist">
               <button class="console-tab-btn active" id="tab-stdout" type="button" role="tab" aria-selected="true">
                 <span class="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span>
-                <span>Output Terminal</span>
+                <span>Output</span>
               </button>
               <button class="console-tab-btn" id="tab-diag" type="button" role="tab" aria-selected="false">
-                <span class="material-symbols-outlined text-xs" data-icon="warning">warning</span>
+                ${icon('triangle-alert', { size: 13 })}
                 <span>Diagnostics</span>
               </button>
               <button class="console-tab-btn" id="tab-ai" type="button" role="tab" aria-selected="false">
-                <span class="material-symbols-outlined text-xs" data-icon="smart_toy">smart_toy</span>
-                <span>AI Debugger</span>
+                ${icon('lightbulb', { size: 13 })}
+                <span>Explain</span>
               </button>
             </div>
 
             <div class="flex items-center gap-2 text-outline">
-              <button type="button" class="icon-btn" id="btn-clear-term" title="Clear Terminal" aria-label="Clear terminal"><span class="material-symbols-outlined text-sm" data-icon="block">block</span></button>
-              <button type="button" class="icon-btn" id="btn-toggle-console" title="Toggle Height" aria-label="Toggle console height"><span class="material-symbols-outlined text-sm" data-icon="unfold_more">unfold_more</span></button>
+              <button type="button" class="icon-btn" id="btn-clear-term" title="Clear console" aria-label="Clear console">${icon('ban', { size: 15 })}</button>
+              <button type="button" class="icon-btn" id="btn-toggle-console" title="Resize console" aria-label="Toggle console height">${icon('chevrons-up-down', { size: 15 })}</button>
             </div>
           </div>
 
-          <pre class="console-output-pre" id="console-output" aria-live="polite">HUNT Safe Virtual Compiler ready. Click 'Run' to test your code or 'Submit Fix' to verify your solution.
-[${meta.compiler.toUpperCase()}] Target: x86_64-pc-linux-gnu | Standard Library Loaded
+          <pre class="console-output-pre" id="console-output" aria-live="polite">Ready. Run tries your code, Submit fix checks it.
+[${meta.compiler}] simulated: nothing is executed
 hunt@sandbox:~$ █</pre>
         </div>
 
@@ -1072,8 +1073,8 @@ export function init(params) {
       if (pill) pill.textContent = c.passed ? 'Passed' : 'Failed';
       const desc = el.querySelector('.matrix-desc');
       if (desc && c.detail) desc.textContent = c.detail;
-      const title = el.querySelector('.matrix-top span');
-      if (title) title.textContent = title.textContent.replace(/^[○✓✗]/, c.passed ? '✓' : '✗');
+      const ico = el.querySelector('.matrix-ico');
+      if (ico) ico.innerHTML = icon(c.passed ? 'circle-check' : 'circle-x', { size: 16 });
     });
   };
 
@@ -1336,8 +1337,8 @@ export function init(params) {
       ta.remove();
     }
     if (label) {
-      label.textContent = ok ? 'Copied!' : 'Copy failed';
-      setTimeout(() => { label.textContent = 'Copy Solution'; }, 1600);
+      label.textContent = ok ? 'Copied' : 'Copy failed';
+      setTimeout(() => { label.textContent = 'Copy'; }, 1600);
     }
   });
   on(document.getElementById('btn-apply-solution'), 'click', () => {
@@ -1379,29 +1380,29 @@ export function init(params) {
       ? `+${result.xpEarned} XP · +${result.coinsEarned} coins`
       : 'Already solved · no repeat XP';
     const solutionNote = result.isFirstCompletion && result.solutionViewed
-      ? `<p class="solution-xp-note">Solution viewed — ${result.solutionXpPercent}% XP awarded</p>`
+      ? `<p class="solution-xp-note">You viewed the solution, so this paid ${result.solutionXpPercent}% XP.</p>`
       : '';
     // Quick Preview: finish the free missions, then ask for a real account instead of walking into a locked one
     const previewing = isPreviewMode();
     const previewNextId = previewing ? nextPreviewChallengeId(challenge.id) : null;
     const nextLabel = previewing
-      ? (previewNextId ? 'Next Free Preview' : 'Sign Up Free to Continue')
-      : (nextCh ? 'Next Mission' : 'Complete Zone');
+      ? (previewNextId ? 'Next free mission' : 'Sign up to continue')
+      : (nextCh ? 'Next mission' : 'Finish zone');
     const previewNote = previewing
-      ? `<p class="preview-signup-note">⚡ Quick Preview · ${escapeHtml(unlockAllText())}. Your XP carries over to your new account.</p>`
+      ? `<p class="preview-signup-note">${escapeHtml(unlockAllText())}. The XP you earn here moves to your new account.</p>`
       : '';
     const rootCause = getRootCause(challenge);
     prefetchStanding(); // so the Share Result click can copy synchronously with the player's rank
-    const levelUp = result.leveledUp ? `<div class="levelup-chip">LEVEL UP → ${result.newLevel}</div>` : '';
-    const achievements = (result.achievementsUnlocked || []).map(a => `<span class="ach-chip">${escapeHtml(a.icon || '🏆')} ${escapeHtml(a.name)}</span>`).join('');
+    const levelUp = result.leveledUp ? `<div class="levelup-chip">${icon('trending-up', { size: 16 })}Level ${result.newLevel}</div>` : '';
+    const achievements = (result.achievementsUnlocked || []).map(a => `<span class="ach-chip">${achievementIcon(a, { size: 15 })}${escapeHtml(a.name)}</span>`).join('');
 
     slot.innerHTML = `
       <div class="modal-backdrop" id="solution-modal" role="dialog" aria-modal="true" aria-labelledby="solution-modal-title">
         <div class="modal-card">
           <div class="modal-head">
             <h3 id="solution-modal-title" class="font-headline-md text-headline-md font-bold text-primary flex items-center gap-2">
-              <span class="material-symbols-outlined text-primary text-xl">check_circle</span>
-              <span>Bug Defeated! Solution Breakdown</span>
+              ${icon('circle-check', { size: 20, cls: 'text-primary' })}
+              <span>Fixed</span>
             </h3>
             <span class="reward-chip">${escapeHtml(rewardChip)}</span>
           </div>
@@ -1410,19 +1411,19 @@ export function init(params) {
           <div class="modal-body">
             ${levelUp}${achievements ? `<div class="ach-row">${achievements}</div>` : ''}
             <div class="why-callout" id="why-bug-callout">
-              <h4><span aria-hidden="true">💡</span> Why This Bug Happened <span class="why-lang">${escapeHtml(rootCause.language)}</span></h4>
+              <h4>${icon('lightbulb', { size: 16 })} Why this bug happened <span class="why-lang">${escapeHtml(rootCause.language)}</span></h4>
               <p>${renderRootCauseText(rootCause.text, escapeHtml)}</p>
             </div>
-            <div class="breakdown-card"><h4 class="text-primary">1. What was wrong?</h4><p>${escapeHtml(fivePoints.whatWasWrong)}</p></div>
-            <div class="breakdown-card"><h4 class="text-tertiary">2. Why did the error occur?</h4><p>${escapeHtml(fivePoints.whyItOccurred)}</p></div>
-            <div class="breakdown-card"><h4 class="text-secondary">3. Which programming concept is involved?</h4><p>${escapeHtml(fivePoints.conceptInvolved)}</p></div>
-            <div class="breakdown-card"><h4 class="text-primary-fixed">4. What is the correct solution?</h4><pre class="solution-code">${escapeHtml(fivePoints.correctSolution)}</pre></div>
-            <div class="breakdown-card accent"><h4 class="text-primary">5. How to avoid this mistake in the future?</h4><p>${escapeHtml(fivePoints.preventionTip)}</p></div>
+            <div class="breakdown-card"><h4 class="text-primary">What was wrong</h4><p>${escapeHtml(fivePoints.whatWasWrong)}</p></div>
+            <div class="breakdown-card"><h4 class="text-tertiary">Why it happened</h4><p>${escapeHtml(fivePoints.whyItOccurred)}</p></div>
+            <div class="breakdown-card"><h4 class="text-secondary">Concept</h4><p>${escapeHtml(fivePoints.conceptInvolved)}</p></div>
+            <div class="breakdown-card"><h4 class="text-primary-fixed">Correct code</h4><pre class="solution-code">${escapeHtml(fivePoints.correctSolution)}</pre></div>
+            <div class="breakdown-card accent"><h4 class="text-primary">Next time</h4><p>${escapeHtml(fivePoints.preventionTip)}</p></div>
           </div>
           <div class="modal-foot">
-            <button class="btn-modal-secondary" id="btn-back-map" type="button">Back to Map</button>
-            <button class="btn-modal-secondary" id="btn-share-result" type="button">📋 Share Result</button>
-            <button class="btn-modal-primary" id="btn-next-mission" type="button"><span>${nextLabel}</span><span>&rarr;</span></button>
+            <button class="btn-modal-secondary" id="btn-back-map" type="button">Map</button>
+            <button class="btn-modal-secondary" id="btn-share-result" type="button">${icon('share-2', { size: 16 })}Share</button>
+            <button class="btn-modal-primary" id="btn-next-mission" type="button"><span>${nextLabel}</span>${icon('arrow-right', { size: 16 })}</button>
           </div>
         </div>
       </div>
@@ -1464,8 +1465,8 @@ export function init(params) {
     submitting = true;
     if (submitBtn) submitBtn.disabled = true;
     if (runBtn) runBtn.disabled = true;
-    if (submitLabel) submitLabel.textContent = 'VERIFYING…';
-    if (runStatusText) runStatusText.textContent = 'Verifying…';
+    if (submitLabel) submitLabel.textContent = 'Checking…';
+    if (runStatusText) runStatusText.textContent = 'Checking…';
 
     // Yield one frame so the "verifying" state paints before the (synchronous) check runs
     requestAnimationFrame(() => setTimeout(() => {
@@ -1517,11 +1518,11 @@ export function init(params) {
         submitting = false;
         if (submitBtn) submitBtn.disabled = false;
         if (runBtn) runBtn.disabled = false;
-        if (submitLabel) submitLabel.textContent = isPredict ? 'SUBMIT ANSWER' : 'SUBMIT FIX';
+        if (submitLabel) submitLabel.textContent = isPredict ? 'Submit answer' : 'Submit fix';
       }
     }, 0));
   };
-  if (submitLabel && isPredict) submitLabel.textContent = 'SUBMIT ANSWER';
+  if (submitLabel && isPredict) submitLabel.textContent = 'Submit answer';
   on(submitBtn, 'click', processSubmission);
 
   // ---- skip -------------------------------------------------------------------------

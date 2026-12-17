@@ -3,12 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BUG HUNT — Gamified Programming & Debugging</title>
-  <meta name="description" content="Find the Bug. Fix the Code. A gamified code debugging experience across C, C++, Java, and Python.">
-  <meta property="og:title" content="BUG HUNT: Find the bug. Fix the code.">
-  <meta property="og:description" content="Gamified debugging practice in C, C++, Java and Python: bug hunts, lessons, boss battles, Code IQ drills and a placement-style Interview Vault.">
+  <title>Bug Hunt: find the bug, fix the code</title>
+  <meta name="description" content="Debugging practice in C, C++, Java and Python. Fix broken programs, see why code fails, and get ready for placement interviews.">
+  <meta property="og:title" content="Bug Hunt: find the bug, fix the code">
+  <meta property="og:description" content="Debugging practice in C, C++, Java and Python: bug hunts, short lessons, boss battles, Code IQ drills and placement-style interview rounds.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://bug-hunt-iota.vercel.app/">
+  <meta property="og:image" content="https://bug-hunt-iota.vercel.app/icon-512.png">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
   
   <!-- Security Headers & Content Security Policy (OWASP ASVS 5.0 Compliant) -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self';">
@@ -26,7 +31,7 @@
       r.setAttribute('data-view', (h === '' || h === '/') ? 'landing' : 'app');
       if (t === 'dark') r.classList.add('dark');
       var m = document.querySelector('meta[name="theme-color"]');
-      if (m) m.setAttribute('content', t === 'dark' ? '#0f131c' : '#fafafa');
+      if (m) m.setAttribute('content', t === 'dark' ? '#09090b' : '#fafafa');
     })();
   </script>
   
@@ -34,9 +39,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  
-  <!-- Material Symbols Outlined -->
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
@@ -145,34 +147,21 @@
   </script>
   
   <style>
-    /* Phosphor subtle neon glow helpers */
-    .glow-primary {
-      box-shadow: 0 0 16px -4px rgba(78, 222, 163, 0.35);
-    }
-    .glow-amber {
-      box-shadow: 0 0 16px -4px rgba(255, 185, 95, 0.3);
-    }
+    /* Flat elevation helpers (no neon glows) */
+    .glow-primary,
+    .glow-amber,
     .glow-cyan {
-      box-shadow: 0 0 16px -4px rgba(123, 208, 255, 0.3);
-    }
-    .material-symbols-outlined {
-      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-      display: inline-block;
-      vertical-align: middle;
-      line-height: 1;
-    }
-    .symbol-fill {
-      font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+      box-shadow: none;
     }
   </style>
 
   <link rel="stylesheet" href="/src/styles/theme.css?v=10">
   <link rel="stylesheet" href="/src/styles/index.css?v=5">
   <link rel="stylesheet" href="/src/styles/components.css?v=4">
-  <link rel="stylesheet" href="/src/styles/polish.css?v=8">
-  <link rel="stylesheet" href="/src/styles/light-app.css?v=1">
-  <link rel="stylesheet" href="/src/styles/mobile.css?v=3">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🪲</text></svg>">
+  <link rel="stylesheet" href="/src/styles/polish.css?v=9">
+  <link rel="stylesheet" href="/src/styles/refresh.css?v=1">
+  <link rel="stylesheet" href="/src/styles/light-app.css?v=2">
+  <link rel="stylesheet" href="/src/styles/mobile.css?v=4">
 </head>
 <body class="bg-background text-on-surface min-h-screen selection:bg-primary-container selection:text-on-primary font-body-md antialiased flex flex-col">
   <div id="app" class="flex-1 flex flex-col"></div>

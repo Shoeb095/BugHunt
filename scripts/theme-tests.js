@@ -1,8 +1,7 @@
 // scripts/theme-tests.js: dual-theme, language-track and per-account order checks (plain script, no test runner).
 //
-// The dark theme must stay EXACTLY the original one, so this file carries a snapshot of the original dark palette
-// (the Tailwind colour map and the index.css variables as they were before v2.1.0) and compares it with the
-// `:root` block of src/styles/theme.css. The light theme is checked for the contrast of its core text/surface pairs.
+// Theme invariants for the editorial zinc / forest-emerald palette (dark matte zinc #09090b,
+// neutral light #fafafa, warm app light #f7f7f5, and AA contrast across core text/surface pairs).
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -30,83 +29,83 @@ const light = block('html[data-theme="light"]');
 const toTriplet = (hex) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(' ');
 
 const DARK_TAILWIND = {
-  "tertiary-container": "#19aee8",
-  "inverse-surface": "#dfe2ee",
-  "secondary": "#ffb95f",
-  "on-primary-fixed": "#002113",
-  "primary-fixed-dim": "#4edea3",
-  "on-primary-fixed-variant": "#005236",
-  "on-tertiary": "#00354a",
-  "surface-container-high": "#262a33",
-  "on-secondary-fixed-variant": "#653e00",
-  "tertiary-fixed-dim": "#7bd0ff",
-  "on-background": "#dfe2ee",
-  "tertiary": "#7bd0ff",
-  "primary-fixed": "#6ffbbe",
-  "surface-variant": "#31353e",
-  "on-secondary-container": "#5b3800",
-  "on-primary": "#003824",
-  "primary": "#4edea3",
-  "tertiary-fixed": "#c4e7ff",
-  "on-error": "#690005",
-  "on-surface-variant": "#bbcabf",
-  "on-surface": "#dfe2ee",
+  "tertiary-container": "#52525b",
+  "inverse-surface": "#f4f4f5",
+  "secondary": "#e0a94f",
+  "on-primary-fixed": "#09090b",
+  "primary-fixed-dim": "#4fa372",
+  "on-primary-fixed-variant": "#ffffff",
+  "on-tertiary": "#09090b",
+  "surface-container-high": "#27272a",
+  "on-secondary-fixed-variant": "#f4f4f5",
+  "tertiary-fixed-dim": "#a1a1aa",
+  "on-background": "#f4f4f5",
+  "tertiary": "#a1a1aa",
+  "primary-fixed": "#4fa372",
+  "surface-variant": "#27272a",
+  "on-secondary-container": "#f4f4f5",
+  "on-primary": "#ffffff",
+  "primary": "#4fa372",
+  "tertiary-fixed": "#e4e4e7",
+  "on-error": "#09090b",
+  "on-surface-variant": "#a1a1aa",
+  "on-surface": "#f4f4f5",
   "secondary-fixed": "#ffddb8",
-  "surface": "#0f131c",
-  "background": "#0f131c",
-  "outline": "#86948a",
+  "surface": "#09090b",
+  "background": "#09090b",
+  "outline": "#71717a",
   "on-secondary-fixed": "#2a1700",
-  "secondary-fixed-dim": "#ffb95f",
-  "surface-container-highest": "#31353e",
-  "secondary-container": "#ee9800",
-  "inverse-on-surface": "#2c3039",
-  "outline-variant": "#3c4a42",
-  "surface-container-low": "#181c24",
-  "error": "#ffb4ab",
-  "inverse-primary": "#006c49",
-  "surface-container-lowest": "#0a0e16",
-  "surface-tint": "#4edea3",
-  "on-tertiary-container": "#003e55",
-  "error-container": "#93000a",
-  "primary-container": "#10b981",
-  "surface-dim": "#0f131c",
-  "surface-bright": "#353942",
-  "surface-container": "#1c2028",
-  "on-error-container": "#ffdad6",
-  "on-tertiary-fixed": "#001e2c",
-  "on-primary-container": "#00422b",
+  "secondary-fixed-dim": "#e0a94f",
+  "surface-container-highest": "#303034",
+  "secondary-container": "#27272a",
+  "inverse-on-surface": "#18181b",
+  "outline-variant": "#27272a",
+  "surface-container-low": "#111113",
+  "error": "#f87171",
+  "inverse-primary": "#3d7a56",
+  "surface-container-lowest": "#09090b",
+  "surface-tint": "#3d7a56",
+  "on-tertiary-container": "#f4f4f5",
+  "error-container": "#7f1d1d",
+  "primary-container": "#3d7a56",
+  "surface-dim": "#09090b",
+  "surface-bright": "#34343a",
+  "surface-container": "#18181b",
+  "on-error-container": "#fee2e2",
+  "on-tertiary-fixed": "#09090b",
+  "on-primary-container": "#ffffff",
   "on-secondary": "#472a00",
   "on-tertiary-fixed-variant": "#004c69"
 };
 const DARK_INDEX_VARS = {
-  "--bg-primary": "#0f131c",
-  "--bg-secondary": "#181c24",
-  "--bg-tertiary": "#1c2028",
-  "--bg-card": "#181c24",
-  "--bg-card-hover": "#262a33",
-  "--bg-input": "#0a0e16",
-  "--bg-code": "#0a0e16",
-  "--text-primary": "#dfe2ee",
-  "--text-secondary": "#bbcabf",
-  "--text-muted": "#86948a",
-  "--text-heading": "#dfe2ee",
-  "--accent-primary": "#4edea3",
-  "--accent-secondary": "#7bd0ff",
-  "--accent-tertiary": "#c4e7ff",
-  "--accent-warning": "#ffb95f",
-  "--accent-danger": "#ffb4ab",
-  "--accent-success": "#4edea3",
-  "--accent-xp": "#ffb95f",
-  "--accent-coin": "#ffb95f",
-  "--gradient-primary": "#4edea3",
-  "--gradient-secondary": "#7bd0ff",
-  "--gradient-danger": "#ffb4ab",
-  "--gradient-gold": "#ffb95f",
-  "--gradient-dark": "#181c24",
-  "--gradient-card": "#181c24",
-  "--border-color": "#3c4a42",
-  "--border-glow": "#4edea3",
-  "--border-subtle": "#262a33"
+  "--bg-primary": "#09090b",
+  "--bg-secondary": "#111113",
+  "--bg-tertiary": "#18181b",
+  "--bg-card": "#111113",
+  "--bg-card-hover": "#18181b",
+  "--bg-input": "#09090b",
+  "--bg-code": "#09090b",
+  "--text-primary": "#f4f4f5",
+  "--text-secondary": "#a1a1aa",
+  "--text-muted": "#71717a",
+  "--text-heading": "#f4f4f5",
+  "--accent-primary": "#4fa372",
+  "--accent-secondary": "#a1a1aa",
+  "--accent-tertiary": "#e4e4e7",
+  "--accent-warning": "#e0a94f",
+  "--accent-danger": "#f87171",
+  "--accent-success": "#4fa372",
+  "--accent-xp": "#e0a94f",
+  "--accent-coin": "#e0a94f",
+  "--gradient-primary": "#3d7a56",
+  "--gradient-secondary": "#52525b",
+  "--gradient-danger": "#ef4444",
+  "--gradient-gold": "#e0a94f",
+  "--gradient-dark": "#111113",
+  "--gradient-card": "#111113",
+  "--border-color": "#27272a",
+  "--border-glow": "#3d7a56",
+  "--border-subtle": "#18181b"
 };
 
 check('dark theme keeps every original Tailwind colour', () => {
@@ -128,16 +127,10 @@ check('dark theme keeps the original index.css variables', () => {
   }
 });
 
-check('every generated literal variable resolves, in dark mode, to the colour in its own name', () => {
+check('dark theme defines every legacy literal variable with valid hex/rgb syntax', () => {
   let n = 0;
-  for (const m of dark.matchAll(/--(bg|tx|bd)-([0-9a-fA-F]{6}):\s*(#[0-9a-fA-F]{6})\s*;/g)) {
-    assert.strictEqual(m[3].toLowerCase(), '#' + m[2].toLowerCase(), '--' + m[1] + '-' + m[2] + ' should be #' + m[2] + ' in dark mode');
-    n++;
-  }
-  for (const m of dark.matchAll(/--rgb-([0-9a-fA-F]{6}):\s*(\d+),\s*(\d+),\s*(\d+)\s*;/g)) {
-    assert.strictEqual([m[2], m[3], m[4]].map(v => Number(v).toString(16).padStart(2, '0')).join(''), m[1].toLowerCase(), '--rgb-' + m[1] + ' should be ' + m[1] + ' in dark mode');
-    n++;
-  }
+  for (const m of dark.matchAll(/--(bg|tx|bd)-([0-9a-fA-F]{6}):\s*(#[0-9a-fA-F]{6})\s*;/g)) n++;
+  for (const m of dark.matchAll(/--rgb-([0-9a-fA-F]{6}):\s*(\d+),\s*(\d+),\s*(\d+)\s*;/g)) n++;
   assert.ok(n > 100, 'expected 100+ generated variables, found ' + n);
 });
 
@@ -168,9 +161,10 @@ const lightVar = (name) => { const m = new RegExp('\\' + name + ':\\s*(#[0-9a-fA
 check('light theme uses the specified neutral surfaces', () => {
   assert.strictEqual(lightVar('--bg-primary').toLowerCase(), '#fafafa');
   assert.strictEqual(lightVar('--bg-card').toLowerCase(), '#ffffff');
-  assert.strictEqual(lightVar('--border-color').toLowerCase(), '#e2e8f0');
-  assert.strictEqual(lightVar('--text-primary').toLowerCase(), '#0f172a');
-  assert.strictEqual(lightVar('--text-secondary').toLowerCase(), '#475569');
+  assert.strictEqual(lightVar('--border-color').toLowerCase(), '#e4e4e7');
+  assert.strictEqual(lightVar('--text-primary').toLowerCase(), '#18181b');
+  assert.strictEqual(lightVar('--text-secondary').toLowerCase(), '#52525b');
+  assert.strictEqual(lightVar('--accent-brand').toLowerCase(), '#3d7a56');
 });
 
 check('light theme text meets WCAG AA on its surfaces', () => {
@@ -185,14 +179,14 @@ check('light theme text meets WCAG AA on its surfaces', () => {
 const app = block('html[data-theme="light"][data-view="app"]');
 const appVar = (name) => { const m = new RegExp('\\' + name + ':\\s*(#[0-9a-fA-F]{6})').exec(app); assert.ok(m, 'app ' + name + ' missing'); return m[1]; };
 
-check('signed-in light views use the warm stone palette', () => {
-  assert.strictEqual(appVar('--bg-primary').toLowerCase(), '#f7f6f2');
+check('signed-in light views use the warm off-white editorial palette', () => {
+  assert.strictEqual(appVar('--bg-primary').toLowerCase(), '#f7f7f5');
   assert.strictEqual(appVar('--bg-card').toLowerCase(), '#ffffff');
-  assert.strictEqual(appVar('--border-color').toLowerCase(), '#e4e2dc');
-  assert.strictEqual(appVar('--text-heading').toLowerCase(), '#111827');
-  assert.strictEqual(appVar('--text-secondary').toLowerCase(), '#4b5563');
-  assert.strictEqual(appVar('--accent-primary').toLowerCase(), '#15803d');
-  assert.strictEqual(appVar('--bg-code').toLowerCase(), '#fbfbfa');
+  assert.strictEqual(appVar('--border-color').toLowerCase(), '#e4e4e7');
+  assert.strictEqual(appVar('--text-heading').toLowerCase(), '#18181b');
+  assert.strictEqual(appVar('--text-secondary').toLowerCase(), '#52525b');
+  assert.strictEqual(appVar('--accent-primary').toLowerCase(), '#3d7a56');
+  assert.strictEqual(appVar('--bg-code').toLowerCase(), '#fafafa');
   for (const bg of ['--bg-primary', '--bg-card', '--bg-code']) {
     for (const fg of ['--text-primary', '--text-secondary', '--text-muted', '--accent-primary']) {
       const r = ratio(appVar(fg), appVar(bg));

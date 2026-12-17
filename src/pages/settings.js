@@ -1,4 +1,5 @@
 import { getPlayer, updateSettings, savePlayer } from '../game/player.js';
+import { icon } from '../utils/icons.js';
 import { getAllChallenges } from '../data/challenges.js';
 import { navigate } from '../router.js';
 import { apiResetProgress, apiGetMe, apiChangePassword, apiGetProfile, apiUpdateLab } from '../utils/api.js';
@@ -84,11 +85,11 @@ export function render(params) {
     <div class="container page animate-fadeIn">
       <div class="settings-page">
         <div class="settings-header">
-          <h1 class="settings-title">⚙️ Settings</h1>
+          <h1 class="settings-title">Settings</h1>
         </div>
         
         <div class="settings-section">
-          <h2 class="section-title">👤 Profile Settings</h2>
+          <h2 class="section-title">${icon('user', { size: 19 })}Profile</h2>
           <div class="setting-row">
             <div class="setting-info">
               <div class="setting-name"><label for="set-player-name">Username</label></div>
@@ -96,12 +97,12 @@ export function render(params) {
             </div>
             <div class="setting-control setting-control-col">
               <input type="text" class="setting-input setting-input-locked cursor-not-allowed" id="set-player-name" value="${escapeHtml(player.name)}" maxlength="20" readonly disabled aria-describedby="username-note">
-              <small class="setting-note" id="username-note">Username is permanent and cannot be changed once created.</small>
+              <small class="setting-note" id="username-note">Usernames cannot be changed.</small>
             </div>
           </div>
 
           <form class="pw-form" id="lab-details-form" autocomplete="on" novalidate>
-            <h3 class="pw-title">🎓 Lab record (optional)</h3>
+            <h3 class="pw-title with-ico">${icon('graduation-cap', { size: 17 })}Lab record (optional)</h3>
             <p class="setting-desc" style="margin:0 0 0.5rem">Your name and college email help your instructor match this account to the lab register. Only the administrator can see them; they never appear on the leaderboard.</p>
             <label>Full name
               <input type="text" class="setting-input" id="lab-full-name" maxlength="80" autocomplete="name" placeholder="e.g. Asha Rao">
@@ -114,7 +115,7 @@ export function render(params) {
           </form>
 
           <form class="pw-form" id="change-password-form" autocomplete="off" novalidate>
-            <h3 class="pw-title">🔑 Change Password</h3>
+            <h3 class="pw-title with-ico">${icon('key-round', { size: 17 })}Change password</h3>
             <label>Current Password
               <input type="password" class="setting-input" id="pw-current" autocomplete="current-password" maxlength="128" required>
             </label>
@@ -130,7 +131,7 @@ export function render(params) {
         </div>
         
         <div class="settings-section">
-          <h2 class="section-title">🎮 Game Settings</h2>
+          <h2 class="section-title">${icon('gamepad-2', { size: 19 })}Game</h2>
           <div class="setting-row">
             <div class="setting-info">
               <div class="setting-name">Sound Effects</div>
@@ -184,7 +185,7 @@ export function render(params) {
         </div>
         
         <div class="settings-section">
-          <h2 class="section-title">🖥️ Display Settings</h2>
+          <h2 class="section-title">${icon('monitor', { size: 19 })}Display</h2>
           <div class="setting-row">
             <div class="setting-info">
               <div class="setting-name">Code Editor Theme</div>
@@ -226,7 +227,7 @@ export function render(params) {
         </div>
         
         <div class="settings-section">
-          <h2 class="section-title">💾 Data Management</h2>
+          <h2 class="section-title">${icon('save', { size: 19 })}Your data</h2>
           <div class="setting-row">
             <div class="setting-info">
               <div class="setting-name">Export Progress</div>
@@ -270,7 +271,7 @@ export function render(params) {
     <!-- Modal -->
     <div class="modal-overlay" id="reset-modal">
       <div class="modal-content">
-        <h2 class="modal-title">⚠️ Warning</h2>
+        <h2 class="modal-title with-ico">${icon('triangle-alert', { size: 22 })}Are you sure?</h2>
         <p>Are you sure you want to reset all progress? All XP, ranks, achievements, and statistics will be permanently deleted.</p>
         <p><strong>This action cannot be undone.</strong></p>
         <div class="modal-actions">

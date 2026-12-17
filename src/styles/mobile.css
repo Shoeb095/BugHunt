@@ -144,3 +144,25 @@
   from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: none; }
 }
+
+@media (max-width: 768px) {
+  /* ---------- Bug Hunt map: full-width controls, the language row scrolls sideways instead of wrapping */
+  html .map-controls-row > * { width: 100%; max-width: 100%; }
+  html .lang-filter-group { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; }
+  html .lang-filter-group::-webkit-scrollbar { display: none; }
+  html .lang-filter-group .lang-btn { flex: 1 0 auto; justify-content: center; min-height: 40px; }
+  html .diff-filter-group .diff-btn { flex: 1 1 0; min-height: 40px; }
+  html .map-controls-row .shuffle-order-btn { justify-content: center; min-height: 40px; }
+  html .map-stats-strip { width: 100%; justify-content: space-between; }
+
+  /* ---------- dashboard: language cards lie flat on phones (mark beside the name) */
+  html .track-card { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; column-gap: 0.75rem; row-gap: 0.3rem; align-items: center; }
+  html .track-card .track-card-top { display: contents; }
+  html .track-card .track-card-mark { grid-row: 1 / span 2; width: 2.4rem; height: 2.4rem; }
+  html .track-card .track-card-check { grid-column: 3; grid-row: 1; }
+  html .track-card .track-card-name { grid-column: 2; grid-row: 1; font-size: 0.92rem; }
+  html .track-card .track-card-count { grid-column: 2; grid-row: 2; }
+  html .track-card .track-card-bar { grid-column: 1 / -1; grid-row: 3; }
+  html .dash-mod { padding: 1rem 1.1rem; gap: 0.25rem; }
+  html .dash-mod .dm-foot { padding-top: 0.75rem; }
+}

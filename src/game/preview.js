@@ -1,4 +1,4 @@
-// preview.js — Quick Preview: the no-login guest trial.
+// preview.js: Quick Preview, the no-login guest trial.
 //
 // A visitor can try one representative mission per language without an account. Nothing about a guest ever
 // reaches the database: their trial solves live only in localStorage (see preview-store.js) and are handed to
@@ -7,6 +7,7 @@ import { PREVIEW_CHALLENGE_IDS, isPreviewChallengeId } from '../data/preview-cha
 import { getAllChallenges } from '../data/challenges.js';
 import { isLoggedIn } from './auth.js';
 import { getPreviewSolves } from './preview-store.js';
+import { icon } from '../utils/icons.js';
 
 export * from './preview-store.js';
 export { PREVIEW_CHALLENGE_IDS, isPreviewChallengeId };
@@ -23,7 +24,7 @@ export function canPlayChallenge(id) {
 
 /** "Sign up free to unlock all 228 levels": the count follows the real mission list. */
 export function unlockAllText() {
-  return `Sign up free to unlock all ${getAllChallenges().length} levels`;
+  return `Sign up free to unlock all ${getAllChallenges().length} missions`;
 }
 
 /** Slim banner shown at the top of the map and the mission screen while previewing. */
@@ -31,7 +32,7 @@ export function previewBannerHtml() {
   const solved = getPreviewSolves().length;
   return `
     <div class="preview-banner" role="status">
-      <span class="preview-banner-text"><strong>⚡ Quick Preview</strong> · <span class="preview-banner-count">${solved}/${PREVIEW_CHALLENGE_IDS.length} free missions tried (1 per language). </span>${unlockAllText()}.</span>
+      <span class="preview-banner-text"><strong class="with-ico">${icon('zap', { size: 14, stroke: 2 })}Quick preview</strong><span class="preview-banner-count">${solved} of ${PREVIEW_CHALLENGE_IDS.length} free missions tried.</span> ${unlockAllText()}.</span>
       <button type="button" class="preview-banner-cta" data-preview-signup>Sign up free</button>
     </div>`;
 }

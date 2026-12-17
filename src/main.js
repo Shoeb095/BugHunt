@@ -2,6 +2,7 @@ import { initRouter, registerRoute, navigate } from './router.js';
 import { load, save, KEYS } from './utils/storage.js';
 import { escapeHtml, formatNumber, showToast } from './utils/helpers.js';
 import { themeToggleHtml } from './utils/theme.js';
+import { icon, logoMark } from './utils/icons.js';
 import { apiGetMe, getSessionToken, SESSION_EXPIRED_EVENT, PROGRESS_SYNCED_EVENT } from './utils/api.js';
 
 // Import game modules
@@ -47,29 +48,36 @@ function createNavbar() {
   const currentHash = window.location.hash || '#/dashboard';
 
   const navItems = [
-    { label: 'Dashboard', path: '/dashboard', hash: '#/dashboard' },
-    { label: 'Learn', path: '/learn', hash: '#/learn' },
-    { label: 'Bug Hunt', path: '/map', hash: '#/map' },
-    { label: 'Why It Failed', path: '/errors', hash: '#/errors' },
-    { label: 'Code IQ', path: '/codeiq', hash: '#/codeiq' },
-    { label: 'Boss Battles', path: '/boss', hash: '#/boss' },
-    { label: 'Interview Vault', path: '/interviews', hash: '#/interviews' },
-    { label: 'Leaderboard', path: '/leaderboard', hash: '#/leaderboard' }
+    { label: 'Dashboard', path: '/dashboard', hash: '#/dashboard', icon: 'house' },
+    { label: 'Learn', path: '/learn', hash: '#/learn', icon: 'book-open' },
+    { label: 'Bug Hunt', path: '/map', hash: '#/map', icon: 'bug' },
+    { label: 'Why It Failed', path: '/errors', hash: '#/errors', icon: 'triangle-alert' },
+    { label: 'Code IQ', path: '/codeiq', hash: '#/codeiq', icon: 'brain' },
+    { label: 'Boss Battles', path: '/boss', hash: '#/boss', icon: 'swords' },
+    { label: 'Interview Vault', path: '/interviews', hash: '#/interviews', icon: 'briefcase' },
+    { label: 'Leaderboard', path: '/leaderboard', hash: '#/leaderboard', icon: 'trophy' }
+  ];
+  const menuItems = [
+    ...navItems,
+    { label: 'Profile', hash: '#/profile', icon: 'user' },
+    { label: 'Achievements', hash: '#/achievements', icon: 'award' },
+    { label: 'Settings', hash: '#/settings', icon: 'settings' },
+    ...(isAdminUser() ? [{ label: 'Admin', hash: '#/admin', icon: 'shield' }] : [])
   ];
 
   return `
     <header class="hunt-header flex justify-between items-center w-full px-4 sm:px-6 h-14 bg-surface-container-lowest border-b border-outline-variant sticky top-0 z-50">
       <div class="flex items-center min-w-0">
-        <a class="hunt-brand font-headline-md text-headline-md font-extrabold text-primary tracking-tight font-code-lg flex items-center gap-2 cursor-pointer shrink-0" href="#/dashboard">
-          <span class="material-symbols-outlined text-primary text-xl" data-icon="bug_report">bug_report</span>
-          <span>BUG HUNT</span>
+        <a class="hunt-brand flex items-center gap-2 cursor-pointer shrink-0" href="#/dashboard" aria-label="Bug Hunt dashboard">
+          ${logoMark({ size: 26 })}
+          <span class="hunt-wordmark">Bug Hunt</span>
         </a>
 
         <nav class="hunt-nav hidden lg:flex items-center gap-5" id="mainNavLinks" aria-label="Primary">
           ${navItems.map(item => {
             const isActive = currentHash.startsWith(item.hash) || (item.path === '/map' && currentHash.startsWith('#/hunt'));
             return `
-              <a class="hunt-nav-link ${isActive ? 'is-active' : ''} font-code-md text-code-md"
+              <a class="hunt-nav-link ${isActive ? 'is-active' : ''}"
                  href="${item.hash}"
                  ${isActive ? 'aria-current="page"' : ''}
                  data-path="${item.path}">${item.label}</a>
@@ -82,24 +90,16 @@ function createNavbar() {
         ${renderNavStats(player, levelInfo, rank, displayName)}
       </div>
 
-      <button class="mobile-menu-btn lg:hidden text-on-surface hover:text-primary text-2xl p-1" id="mobileMenuBtn" aria-label="Open menu" aria-expanded="false">☰</button>
+      <button class="mobile-menu-btn lg:hidden" id="mobileMenuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileNavLinks">${icon('menu', { size: 22, cls: 'mm-open' })}${icon('x', { size: 22, cls: 'mm-close' })}</button>
     </header>
 
-    <div class="mobile-nav-dropdown" id="mobileNavLinks" hidden>
-        <a href="#/dashboard" class="nav-link">Dashboard</a>
-        <a href="#/learn" class="nav-link">Learn the Basics</a>
-        <a href="#/map" class="nav-link">Bug Hunt</a>
-        <a href="#/errors" class="nav-link">Why Did It Fail?</a>
-        <a href="#/codeiq" class="nav-link">Code IQ Arena</a>
-        <a href="#/boss" class="nav-link">Boss Battles</a>
-        <a href="#/interviews" class="nav-link">Interview Vault</a>
-        <a href="#/leaderboard" class="nav-link">Leaderboard</a>
-        <a href="#/profile" class="nav-link">Profile</a>
-        <a href="#/achievements" class="nav-link">Achievements</a>
-        <a href="#/settings" class="nav-link">Settings</a>
-        ${isAdminUser() ? `<a href="#/admin" class="nav-link">🛡️ Admin Panel</a>` : ''}
-        ${isLoggedIn() ? `<button class="mobile-logout-btn" id="mobileLogoutBtn">Log Out</button>` : ''}
-    </div>
+    <nav class="mobile-nav-dropdown" id="mobileNavLinks" aria-label="Menu" hidden>
+        ${menuItems.map(item => {
+          const isActive = currentHash.startsWith(item.hash) || (item.hash === '#/map' && currentHash.startsWith('#/hunt'));
+          return `<a href="${item.hash}" class="nav-link${isActive ? ' is-active' : ''}"${isActive ? ' aria-current="page"' : ''}>${icon(item.icon, { size: 18 })}<span>${item.label}</span></a>`;
+        }).join('')}
+        ${isLoggedIn() ? `<button class="mobile-logout-btn" id="mobileLogoutBtn">${icon('log-out', { size: 18 })}<span>Log out</span></button>` : ''}
+    </nav>
   `;
 }
 
@@ -121,19 +121,19 @@ function renderNavStats(player, levelInfo, rank, displayName) {
       </div>
 
       <div class="hunt-stat hunt-stat-xp" title="${formatNumber(player.xp)} / ${formatNumber(nextXp)} XP to level ${levelInfo.level + 1}">
-        <span class="material-symbols-outlined text-primary text-base symbol-fill" data-icon="bolt">bolt</span>
+        ${icon('zap', { size: 15, cls: 'hs-ico hs-xp' })}
         <span class="hunt-stat-value" data-stat="xp">${formatNumber(player.xp)}</span>
         <span class="hunt-stat-label">XP</span>
         <span class="hunt-xp-bar" aria-hidden="true"><span style="width:${pct}%"></span></span>
       </div>
 
       <div class="hunt-stat hunt-stat-streak" title="Daily streak">
-        <span class="material-symbols-outlined text-secondary text-base symbol-fill" data-icon="local_fire_department">local_fire_department</span>
+        ${icon('flame', { size: 15, cls: 'hs-ico hs-streak' })}
         <span class="hunt-stat-value" data-stat="streak">${streakVal}</span>
       </div>
 
       <div class="hunt-stat hunt-stat-coins" title="Coins">
-        <span class="material-symbols-outlined text-secondary text-base symbol-fill" data-icon="token">token</span>
+        ${icon('coins', { size: 15, cls: 'hs-ico hs-coins' })}
         <span class="hunt-stat-value" data-stat="coins">${formatNumber(player.coins)}</span>
       </div>
 
@@ -142,18 +142,18 @@ function renderNavStats(player, levelInfo, rank, displayName) {
       <div class="user-menu-container relative flex items-center pl-2 ml-1 border-l border-outline-variant">
         <button class="user-avatar-btn flex items-center gap-2 bg-surface-container hover:bg-surface-container-high border border-outline-variant hover:border-outline text-on-surface px-2.5 py-1 rounded transition-all duration-150 active:scale-[0.98]" id="userAvatarBtn" aria-haspopup="menu" aria-expanded="false">
           <div class="w-5 h-5 rounded-sm bg-primary-container text-on-primary-container font-label-sm text-label-sm font-bold flex items-center justify-center">${escapeHtml(initial)}</div>
-          <span class="font-code-md text-code-md text-on-surface font-medium hidden md:inline max-w-[9rem] truncate" data-stat="username">${escapeHtml(displayName)}</span>
-          <span class="material-symbols-outlined text-on-surface-variant text-sm" data-icon="expand_more">expand_more</span>
+          <span class="text-on-surface font-medium hidden md:inline text-[0.84rem] max-w-[9rem] truncate" data-stat="username">${escapeHtml(displayName)}</span>
+          ${icon('chevron-down', { size: 14, cls: 'ua-chev' })}
         </button>
 
         <div class="user-dropdown" id="userDropdown" role="menu">
-          <a href="#/profile" class="dropdown-item" role="menuitem"><span>👤</span> Profile</a>
-          <a href="#/achievements" class="dropdown-item" role="menuitem"><span>🏆</span> Achievements</a>
-          <a href="#/leaderboard" class="dropdown-item" role="menuitem"><span>📊</span> Leaderboard</a>
-          <a href="#/settings" class="dropdown-item" role="menuitem"><span>⚙️</span> Settings</a>
-          ${isAdminUser() ? `<a href="#/admin" class="dropdown-item" role="menuitem" id="navAdminLink"><span>🛡️</span> Admin Panel</a>` : ''}
+          <a href="#/profile" class="dropdown-item" role="menuitem">${icon('user', { size: 16 })} Profile</a>
+          <a href="#/achievements" class="dropdown-item" role="menuitem">${icon('award', { size: 16 })} Achievements</a>
+          <a href="#/leaderboard" class="dropdown-item" role="menuitem">${icon('trophy', { size: 16 })} Leaderboard</a>
+          <a href="#/settings" class="dropdown-item" role="menuitem">${icon('settings', { size: 16 })} Settings</a>
+          ${isAdminUser() ? `<a href="#/admin" class="dropdown-item" role="menuitem" id="navAdminLink">${icon('shield', { size: 16 })} Admin</a>` : ''}
           <div class="dropdown-divider"></div>
-          <button class="dropdown-item dropdown-logout" id="navLogoutBtn" role="menuitem"><span>🚪</span> Logout</button>
+          <button class="dropdown-item dropdown-logout" id="navLogoutBtn" role="menuitem">${icon('log-out', { size: 16 })} Log out</button>
         </div>
       </div>
     </div>
@@ -307,23 +307,9 @@ function wrapPage(pageModule) {
         <main class="flex-1 flex flex-col min-h-0 bg-background text-on-surface">
           ${pageHtml}
         </main>
-        <footer class="h-9 px-4 sm:px-6 bg-surface-container-lowest border-t border-outline-variant flex items-center justify-between font-label-sm text-label-sm text-outline z-40 shrink-0 select-none">
-          <div class="flex items-center gap-2.5">
-            <span class="flex items-center gap-1.5 text-primary font-semibold">
-              <span class="w-2 h-2 rounded-full bg-primary inline-block"></span>
-              ${hash.startsWith('/hunt') ? 'SANDBOX READY' : 'SYSTEM READY'}
-            </span>
-            <span>·</span>
-            <span>NODE v20.11.0</span>
-            <span>·</span>
-            <span>LLVM 17.0 COMPILER HOOKS CONNECTED</span>
-          </div>
-          <div class="hidden sm:flex items-center gap-4">
-            <span>Designed &amp; Developed by <a href="https://github.com/Shoeb095" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">Mohammed Shoeb ↗</a></span>
-            <a href="#/settings" class="hover:text-on-surface transition-colors">Privacy Policy</a>
-            <a href="#/errors" class="hover:text-on-surface transition-colors">Diagnostic Logs</a>
-            <span class="font-code-sm text-on-surface-variant font-mono">BUG HUNT v2.4</span>
-          </div>
+        <footer class="app-footer">
+          <span class="app-footer-brand">${logoMark({ size: 16 })}<span>Bug Hunt</span></span>
+          <span>Built by <a href="https://github.com/Shoeb095" target="_blank" rel="noopener noreferrer">Mohammed Shoeb${icon('arrow-up-right', { size: 13 })}</a></span>
         </footer>
       `;
     },
@@ -344,11 +330,11 @@ function wrapPage(pageModule) {
         mobileBtn.addEventListener('click', () => {
           const willOpen = mobileNav.hasAttribute('hidden');
           mobileNav.toggleAttribute('hidden', !willOpen);
-          mobileBtn.textContent = willOpen ? '✕' : '☰';
           mobileBtn.setAttribute('aria-expanded', String(willOpen));
+          mobileBtn.setAttribute('aria-label', willOpen ? 'Close menu' : 'Open menu');
         });
         mobileNav.addEventListener('click', (e) => {
-          if (e.target.closest('a')) { mobileNav.setAttribute('hidden', ''); mobileBtn.textContent = '☰'; }
+          if (e.target.closest('a')) { mobileNav.setAttribute('hidden', ''); mobileBtn.setAttribute('aria-expanded', 'false'); mobileBtn.setAttribute('aria-label', 'Open menu'); }
         });
       }
 
@@ -383,30 +369,25 @@ function injectAuthStyles() {
     .login-overlay {
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
-      background: rgba(var(--rgb-0a0c10), 0.75);
-      backdrop-filter: blur(4px);
+      background: var(--scrim);
       z-index: 10000;
       display: flex;
       justify-content: center;
       align-items: center;
       padding: 1.5rem;
       opacity: 1;
-      transition: opacity 0.2s ease;
+      transition: opacity 0.18s ease;
     }
 
     .login-modal {
-      background: var(--bg-161b22);
-      border: 1px solid var(--bd-30363d);
-      border-radius: 8px;
-      padding: 2rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 1.75rem;
       width: 100%;
       max-width: 380px;
-      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+      box-shadow: var(--shadow-lg);
       position: relative;
-    }
-
-    .login-modal-glow {
-      display: none;
     }
 
     .login-header {
@@ -540,13 +521,13 @@ function injectAuthStyles() {
 
     .login-btn {
       width: 100%;
-      padding: 0.65rem 1rem;
-      background: var(--bg-238636);
-      color: var(--tx-ffffff);
-      border: 1px solid rgba(var(--rgb-f0f6fc), 0.1);
-      border-radius: 6px;
+      padding: 0.68rem 1.25rem;
+      background: var(--accent-brand);
+      color: var(--on-brand);
+      border: 1px solid var(--accent-brand);
+      border-radius: 999px;
       font-size: 0.9rem;
-      font-weight: 600;
+      font-weight: 650;
       cursor: pointer;
       text-transform: none;
       letter-spacing: 0;
@@ -554,19 +535,18 @@ function injectAuthStyles() {
       align-items: center;
       justify-content: center;
       gap: 0.5rem;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-      transition: background 0.15s ease;
+      transition: background 0.15s ease, border-color 0.15s ease;
       margin-top: 0.5rem;
     }
 
     .login-btn:hover {
-      background: var(--bg-2ea043);
+      background: var(--accent-brand-strong);
+      border-color: var(--accent-brand-strong);
       transform: none;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
     }
 
     .login-btn:active {
-      background: var(--bg-238636);
+      background: var(--accent-brand-strong);
     }
 
     .login-forgot-link { display: block; margin: -0.25rem 0 0.75rem auto; background: none; border: none; padding: 0.25rem 0; color: var(--accent-primary); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
@@ -594,11 +574,11 @@ function injectAuthStyles() {
     .login-preview-btn {
       width: 100%;
       margin-bottom: 0.85rem;
-      padding: 0.6rem 0.75rem;
-      background: transparent;
-      color: var(--tx-4edea3);
-      border: 1px dashed rgba(var(--rgb-4edea3), 0.45);
-      border-radius: 6px;
+      padding: 0.6rem 1rem;
+      background: var(--bg-card);
+      color: var(--text-heading);
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
       font-size: 0.85rem;
       font-weight: 600;
       cursor: pointer;
@@ -606,8 +586,8 @@ function injectAuthStyles() {
     }
 
     .login-preview-btn:hover {
-      background: rgba(var(--rgb-4edea3), 0.08);
-      border-color: var(--bd-4edea3);
+      background: var(--bg-tertiary);
+      border-color: var(--text-muted);
     }
 
     .login-modal.shake {

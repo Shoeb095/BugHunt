@@ -14,6 +14,9 @@ import { MODULE_BY_ID, LANGUAGE_LABEL } from '../data/catalog.js';
 import { feedbackBarHtml } from '../game/feedback.js';
 import { creditContestSolve } from '../game/player.js';
 import { CODEIQ_BLANK } from '../data/codeiq-data.js';
+import { icon } from '../utils/icons.js';
+
+const MEDAL_INK = ['var(--tx-fbbf24)', 'var(--text-muted)', 'var(--tx-fb923c)'];
 
 let view = null; // { slug, data, open, drafts, choices, orders, board, warn, lastSwitch, clockOffset }
 let timers = [];
@@ -81,8 +84,8 @@ function questionBody(id) {
       const byId = Object.fromEntries(q.blocks.map(b => [b.id, b]));
       body = `<p class="cx-q">${escapeHtml(q.instruction)}</p><ol class="cx-order">${order.map((bid, i) => `
         <li><code>${escapeHtml(byId[bid].text)}</code><span>
-          <button type="button" data-cx-move="${i}" data-dir="-1" aria-label="Move up" ${disabled || (i === 0 ? 'disabled' : '')}>↑</button>
-          <button type="button" data-cx-move="${i}" data-dir="1" aria-label="Move down" ${disabled || (i === order.length - 1 ? 'disabled' : '')}>↓</button></span></li>`).join('')}</ol>`;
+          <button type="button" data-cx-move="${i}" data-dir="-1" aria-label="Move up" ${disabled || (i === 0 ? 'disabled' : '')}>${icon('chevron-up', { size: 16 })}</button>
+          <button type="button" data-cx-move="${i}" data-dir="1" aria-label="Move down" ${disabled || (i === order.length - 1 ? 'disabled' : '')}>${icon('chevron-down', { size: 16 })}</button></span></li>`).join('')}</ol>`;
     } else {
       const code = q.code || (q.codeTemplate ? q.codeTemplate.replace(CODEIQ_BLANK, '_____') : '');
       body = `${code ? codeBox(code, lang) : ''}${q.question ? `<p class="cx-q">${escapeHtml(q.question)}</p>` : ''}${options(q.options)}`;
@@ -92,7 +95,7 @@ function questionBody(id) {
   return `
     ${body}
     <div class="cx-actions">
-      ${solved ? '<span class="cx-solved">✓ Solved</span>' : `<button type="button" class="cx-submit" data-cx-submit ${disabled}>Submit answer</button>`}
+      ${solved ? `<span class="cx-solved">${icon('circle-check', { size: 15 })}Solved</span>` : `<button type="button" class="cx-submit" data-cx-submit ${disabled}>Submit answer</button>`}
       <span class="cx-status" role="status" aria-live="polite"></span>
     </div>
     ${feedbackBarHtml({ id, title: entry.title, module: entry.module, language: entry.language })}`;
@@ -108,7 +111,7 @@ function questionsHtml() {
     return `
       <li class="cx-item${done.has(id) ? ' is-done' : ''}${open ? ' is-open' : ''}" data-cx-id="${escapeHtml(id)}">
         <button type="button" class="cx-head" data-cx-toggle aria-expanded="${open}">
-          <span class="cx-num">${done.has(id) ? '✓' : i + 1}</span>
+          <span class="cx-num">${done.has(id) ? icon('check', { size: 15, stroke: 2.5 }) : i + 1}</span>
           <span class="cx-title">${escapeHtml(entry.title)}</span>
           <span class="cx-meta">${escapeHtml(MODULE_BY_ID[entry.module].short)}${entry.language ? ` · ${escapeHtml(LANGUAGE_LABEL[entry.language])}` : ''}</span>
           <span class="cx-pts">${contestPoints(id)} pts</span>
@@ -121,8 +124,8 @@ function questionsHtml() {
 function boardHtml() {
   const rows = view.board || [];
   if (!rows.length) return '<p class="cx-muted">No solves yet. The board fills in as people score.</p>';
-  return `<table class="cx-board"><thead><tr><th>#</th><th>Hunter</th><th>Score</th><th>Solved</th><th>Last solve</th></tr></thead><tbody>${rows.slice(0, 50).map(r => `
-    <tr class="${r.isCurrentUser ? 'is-me' : ''}"><td>${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</td><td>${escapeHtml(r.username)}${r.isCurrentUser ? ' <span class="cx-you">You</span>' : ''}</td>
+  return `<table class="cx-board"><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Solved</th><th>Last solve</th></tr></thead><tbody>${rows.slice(0, 50).map(r => `
+    <tr class="${r.isCurrentUser ? 'is-me' : ''}"><td>${r.rank <= 3 ? `<span class="cx-medal" style="--m:${MEDAL_INK[r.rank - 1]}">${r.rank}</span>` : r.rank}</td><td>${escapeHtml(r.username)}${r.isCurrentUser ? ' <span class="cx-you">You</span>' : ''}</td>
       <td><strong>${r.score}</strong></td><td>${r.solved}</td><td>${r.finished_at ? new Date(r.finished_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}</td></tr>`).join('')}</tbody></table>`;
 }
 
@@ -133,7 +136,7 @@ function pageHtml() {
   const header = `
     <header class="cx-hero">
       <div>
-        <span class="cx-kicker">${c.status === 'live' ? '● Live campus event' : c.status === 'upcoming' ? 'Upcoming campus event' : 'Campus event (ended)'}</span>
+        <span class="cx-kicker">${c.status === 'live' ? '<span class="cx-live-dot" aria-hidden="true"></span>Live now' : c.status === 'upcoming' ? 'Starts soon' : 'Ended'}</span>
         <h1>${escapeHtml(c.title)}</h1>
         ${c.description ? `<p>${escapeHtml(c.description)}</p>` : ''}
         <p class="cx-muted">${escapeHtml(when(c.starts_at))} – ${escapeHtml(when(c.ends_at))} · ${c.question_count} questions · ${c.duration_minutes}-minute countdown${c.has_pin ? ' · PIN required' : ''}</p>
@@ -159,12 +162,12 @@ function pageHtml() {
     const total = c.challenge_ids.reduce((n, id) => n + contestPoints(id), 0);
     main = `
       <div class="cx-bar${active ? '' : ' is-over'}">
-        <span class="cx-clock">${active ? `⏱ <strong data-cx-clock>${mmss(deadlineMs() - now())}</strong> left` : '⏹ Time is up: submissions are locked'}</span>
+        <span class="cx-clock">${active ? `${icon('timer', { size: 16 })}<strong data-cx-clock>${mmss(deadlineMs() - now())}</strong> left` : `${icon('lock', { size: 16 })}Time is up. Answers are locked.`}</span>
         <span>Score <strong>${d.score}</strong> / ${total}</span>
         <span>Solved <strong>${solvedSet().size}</strong> / ${c.challenge_ids.length}</span>
         <span class="${d.entry.tab_switches ? 'cx-warn-text' : ''}">Tab switches <strong data-cx-switches>${d.entry.tab_switches}</strong></span>
       </div>
-      ${view.warn ? `<div class="cx-warning" role="alert">⚠ You left the contest tab. Tab switches are reported to your instructor (${d.entry.tab_switches} so far).</div>` : ''}
+      ${view.warn ? `<div class="cx-warning" role="alert">${icon('triangle-alert', { size: 16 })}<span>You left the contest tab. Your instructor sees tab switches (${d.entry.tab_switches} so far).</span></div>` : ''}
       ${c.challenge_ids.length ? questionsHtml() : ''}`;
   }
 
@@ -237,7 +240,7 @@ function reportTabSwitch() {
 function paintWarning() {
   if (document.querySelector('.cx-warning')) return;
   const bar = document.querySelector('.cx-bar');
-  if (bar) bar.insertAdjacentHTML('afterend', `<div class="cx-warning" role="alert">⚠ You left the contest tab. Tab switches are reported to your instructor.</div>`);
+  if (bar) bar.insertAdjacentHTML('afterend', `<div class="cx-warning" role="alert">${icon('triangle-alert', { size: 16 })}<span>You left the contest tab. Your instructor sees tab switches.</span></div>`);
 }
 
 function answerFor(id) {
@@ -268,7 +271,7 @@ async function submit(id, btn) {
     if (res.locked) load();
     return;
   }
-  if (!res.passed) { status.textContent = '✗ Not yet. Look again and resubmit.'; return; }
+  if (!res.passed) { status.textContent = 'Not yet. Look again and resubmit.'; return; }
   const entry = contestItem(id);
   const credit = creditContestSolve(entry, contestPoints(id));
   view.data.solved.push({ id, points: res.points || 0, at: new Date().toISOString() });
@@ -365,7 +368,14 @@ const CX_STYLES = `
   .cx-hero { margin-bottom: 1rem; }
   .cx-hero h1 { margin: 0.2rem 0 0.4rem; font-size: 1.9rem; color: var(--text-heading); letter-spacing: -0.02em; }
   .cx-hero p { margin: 0 0 0.3rem; line-height: 1.5; max-width: 44rem; }
-  .cx-kicker { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-primary); }
+  .cx-kicker { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.82rem; font-weight: 700; color: var(--accent-primary); }
+  .cx-live-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent); animation: cxPulse 1.4s ease-in-out infinite; }
+  @keyframes cxPulse { 50% { opacity: 0.4; } }
+  @media (prefers-reduced-motion: reduce) { .cx-live-dot { animation: none; } }
+  .cx-clock { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .cx-warning { display: flex; align-items: center; gap: 0.5rem; }
+  .cx-order button { display: inline-grid; place-items: center; color: var(--text-primary); }
+  .cx-medal { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; font-size: 0.78rem; font-weight: 800; color: var(--m); background: color-mix(in srgb, var(--m) 16%, transparent); box-shadow: inset 0 0 0 2px var(--m); }
   .cx-muted { color: var(--text-muted); font-size: 0.85rem; }
   .cx-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 0.9rem; padding: 1.1rem 1.2rem; margin-bottom: 1rem; }
   .cx-card h2 { margin: 0 0 0.5rem; font-size: 1.15rem; color: var(--text-heading); }
@@ -411,7 +421,7 @@ const CX_STYLES = `
   .cx-order button { min-width: 2.2rem; min-height: 2.2rem; border-radius: 0.4rem; border: 1px solid var(--border-color); background: var(--bg-secondary); cursor: pointer; }
   .cx-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
   .cx-status { font-size: 0.86rem; font-weight: 600; }
-  .cx-solved { font-weight: 800; color: var(--accent-primary); }
+  .cx-solved { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 800; color: var(--accent-primary); }
   .cx-board { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   .cx-board th { text-align: left; padding: 0.5rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); border-bottom: 1px solid var(--border-color); }
   .cx-board td { padding: 0.55rem 0.5rem; border-bottom: 1px solid var(--border-color); }

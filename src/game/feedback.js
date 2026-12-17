@@ -1,4 +1,4 @@
-// feedback.js: the 👍 / 👎 + "Feedback / Report issue" bar shown under every question in the six modules, plus
+// feedback.js: the helpful / not helpful + "Report issue" bar shown under every question in the six modules, plus
 // per-question attempt tracking (Review Mistakes, the admin's "Top Struggled Challenges", mock-test summaries).
 //
 // Votes and reports go to the server (/api/feedback*) with the question's id, title, module and language; the
@@ -6,6 +6,7 @@
 import { isLoggedIn, getAuthUser, openAuthModal } from './auth.js';
 import { apiVote, apiSendFeedback, apiRecordAttempts, apiMyMistakes } from '../utils/api.js';
 import { escapeHtml, showToast } from '../utils/helpers.js';
+import { icon } from '../utils/icons.js';
 import { catalogItem } from '../data/catalog.js';
 import { noteMockAttempt } from './mock-timer.js';
 
@@ -40,10 +41,10 @@ export function feedbackBarHtml(ctx) {
   return `
     <div class="fb-bar" ${attrs}>
       <div class="fb-row">
-        <span class="fb-q">Was this question useful?</span>
-        <button type="button" class="fb-btn fb-vote${vote === 1 ? ' is-on' : ''}" data-fb-vote="1" aria-pressed="${vote === 1}" aria-label="Thumbs up">👍 <span>Helpful</span></button>
-        <button type="button" class="fb-btn fb-vote${vote === -1 ? ' is-on is-down' : ''}" data-fb-vote="-1" aria-pressed="${vote === -1}" aria-label="Thumbs down">👎 <span>Not helpful</span></button>
-        <button type="button" class="fb-btn fb-open" data-fb-open aria-expanded="false">✎ Feedback / Report issue</button>
+        <span class="fb-q">Was this useful?</span>
+        <button type="button" class="fb-btn fb-vote${vote === 1 ? ' is-on' : ''}" data-fb-vote="1" aria-pressed="${vote === 1}" aria-label="Helpful">${icon('thumbs-up', { size: 16 })}<span>Helpful</span></button>
+        <button type="button" class="fb-btn fb-vote${vote === -1 ? ' is-on is-down' : ''}" data-fb-vote="-1" aria-pressed="${vote === -1}" aria-label="Not helpful">${icon('thumbs-down', { size: 16 })}<span>Not helpful</span></button>
+        <button type="button" class="fb-btn fb-open" data-fb-open aria-expanded="false">${icon('message-square-warning', { size: 16 })}<span>Report issue</span></button>
       </div>
       <form class="fb-form" data-fb-form hidden>
         <div class="fb-reasons" role="group" aria-label="What is the problem?">

@@ -12,6 +12,7 @@ import {
 } from '../utils/api.js';
 import { escapeHtml, formatNumber, showToast } from '../utils/helpers.js';
 import { deviceSummary as summarizeDevice } from '../utils/device.js';
+import { icon } from '../utils/icons.js';
 import { catalogItem, catalogTotals, MODULES, MODULE_BY_ID, LANGUAGE_LABEL } from '../data/catalog.js';
 import { apiAdminResetPassword, apiAdminResolvePasswordRequest, apiAdminBackup } from '../utils/api.js';
 import {
@@ -104,7 +105,7 @@ function studentRowsHtml() {
         </td>
         <td class="ad-num">${formatNumber(u.xp)}</td>
         <td class="ad-num">${totalSolved(u)}</td>
-        <td class="ad-num">${u.streak || 0}🔥</td>
+        <td class="ad-num"><span class="ad-ico-num">${u.streak || 0}${icon('flame', { size: 13 })}</span></td>
         <td class="ad-when">${escapeHtml(when(u.last_active))}</td>
         <td class="ad-device">${escapeHtml(u.device || 'Unknown device')}</td>
         <td><span class="ad-badge ${disabled ? 'off' : 'on'}">${disabled ? 'Disabled' : 'Active'}</span></td>
@@ -159,7 +160,7 @@ function studentsTabHtml() {
         <div class="ad-pills" role="group" aria-label="Quick filters">
           ${pill('all', 'All Students')}${pill('active', 'Active This Week')}${pill('inactive', '0 Solved / Inactive')}
         </div>
-        <button type="button" class="ad-btn" id="ad-export" style="margin-right:0">⬇ Export CSV</button>
+        <button type="button" class="ad-btn" id="ad-export" style="margin-right:0">${icon('download', { size: 15 })}Export CSV</button>
       </div>
       <div class="ad-scroll">
         <table class="ad-table">
@@ -251,7 +252,7 @@ function profileHtml(student) {
         <h2 id="pf-title">${escapeHtml(student.full_name || student.username)}</h2>
         <div class="ad-subline">@${escapeHtml(student.username)} · ${student.email ? escapeHtml(student.email) : 'no email on file'}</div>
       </div>
-      <button type="button" class="ad-btn" data-close-profile aria-label="Close profile">✕</button>
+      <button type="button" class="ad-btn" data-close-profile aria-label="Close profile">${icon('x', { size: 16 })}</button>
     </header>
     <div class="pf-facts">
       <div><span>Device / OS</span><strong>${escapeHtml(dev ? dev.summary : 'Unknown device')}</strong></div>
@@ -281,7 +282,7 @@ function profileHtml(student) {
     }).join('')}</ol>` : '<p class="pf-line">Nothing solved yet.</p>'}
 
     <h3>Feedback given</h3>
-    <p class="pf-line">👍 ${student.likes} · 👎 ${student.dislikes} · ✎ ${student.reports} report${student.reports === 1 ? '' : 's'}</p>
+    <p class="pf-line ad-ico-row">${icon('thumbs-up', { size: 13 })}${student.likes}${icon('thumbs-down', { size: 13 })}${student.dislikes}${icon('message-square-warning', { size: 13 })}${student.reports} report${student.reports === 1 ? '' : 's'}</p>
 
     <h3>Recent sign-ins</h3>
     ${student.devices && student.devices.length ? `<ul class="pf-devices">${student.devices.map(d => `<li>${escapeHtml(d.summary)} <span class="ad-subline">${d.event === 'signup' ? 'sign-up' : 'login'} · ${escapeHtml(when(d.at))}</span></li>`).join('')}</ul>` : '<p class="pf-line">No sign-ins recorded.</p>'}
@@ -294,7 +295,7 @@ function profileHtml(student) {
             <input class="ad-input" type="text" data-reset-custom maxlength="128" autocomplete="off" placeholder="Type a new password (8+ characters)" aria-label="New password">
             <button type="button" class="ad-btn" data-reset-set>Set password</button>
           </div>
-          <button type="button" class="ad-primary" data-reset-generate>🔑 Generate Temporary Password</button>
+          <button type="button" class="ad-primary" data-reset-generate>${icon('key-round', { size: 15 })}Generate temporary password</button>
           <div class="pf-reset-result" data-reset-result hidden></div>
         </div>`}
     <p class="pf-privacy">Private to the administrator. Password hashes and session tokens are never sent to this page.</p>`;
@@ -327,7 +328,7 @@ async function openProfile(userId) {
     if (!res.ok || !res.success) { out.innerHTML = `<p class="pf-line ad-error">${escapeHtml(res.message || 'Could not reset the password.')}</p>`; return; }
     box.querySelector('[data-reset-custom]').value = '';
     out.innerHTML = res.temporaryPassword
-      ? `<p class="pf-line">${escapeHtml(res.message)}</p><div class="pf-temp"><code>${escapeHtml(res.temporaryPassword)}</code><button type="button" class="ad-btn" data-copy-temp="${escapeHtml(res.temporaryPassword)}">📋 Copy</button></div><p class="ad-subline">Shown once: it is not stored anywhere you can read it again.</p>`
+      ? `<p class="pf-line">${escapeHtml(res.message)}</p><div class="pf-temp"><code>${escapeHtml(res.temporaryPassword)}</code><button type="button" class="ad-btn" data-copy-temp="${escapeHtml(res.temporaryPassword)}">${icon('copy', { size: 14 })}Copy</button></div><p class="ad-subline">Shown once: it is not stored anywhere you can read it again.</p>`
       : `<p class="pf-line">${escapeHtml(res.message)}</p>`;
   });
   const res = await apiAdminStudent(userId);
@@ -352,21 +353,21 @@ function inboxTabHtml() {
       const mod = MODULE_BY_ID[f.module] || { label: f.module, n: '' };
       const title = f.item_title || (item && item.title) || f.item_id;
       const route = (item && item.route) || mod.route || '#/dashboard';
-      const vote = Number(f.vote) === 1 ? '👍 Liked' : Number(f.vote) === -1 ? '👎 Disliked' : 'No vote';
+      const vote = Number(f.vote) === 1 ? `${icon('thumbs-up', { size: 13 })}Liked` : Number(f.vote) === -1 ? `${icon('thumbs-down', { size: 13 })}Disliked` : 'No vote';
       return `
         <li class="fb-entry${f.resolved_at ? ' is-resolved' : ''}">
           <div class="fb-entry-head">
-            <span class="ad-badge ${f.kind === 'report' ? 'signup' : 'off'}">${f.kind === 'report' ? 'Report' : '👎 Thumbs down'}</span>
+            <span class="ad-badge ${f.kind === 'report' ? 'signup' : 'off'}">${f.kind === 'report' ? 'Report' : 'Not helpful'}</span>
             <span class="ad-badge login">${escapeHtml(mod.n ? `${mod.n}. ${mod.label}` : mod.label)}</span>
             ${f.language ? `<span class="ad-badge login">${escapeHtml(LANGUAGE_LABEL[f.language] || f.language)}</span>` : ''}
             <span class="fb-vote-state">${vote}</span>
             <span class="ad-when">${escapeHtml(when(f.created_at))}</span>
           </div>
           <a class="fb-item" href="${escapeHtml(route)}">${escapeHtml(title)}</a> <span class="ad-subline">${escapeHtml(f.item_id)}</span>
-          ${f.message ? `<p class="fb-msg">${escapeHtml(f.message)}</p>` : '<p class="fb-msg fb-msg-empty">No note: the student only pressed 👎.</p>'}
+          ${f.message ? `<p class="fb-msg">${escapeHtml(f.message)}</p>` : '<p class="fb-msg fb-msg-empty">No note: the student only marked it not helpful.</p>'}
           <div class="fb-entry-foot">
             <span class="ad-subline">From <strong>${escapeHtml(f.full_name || f.username)}</strong> (@${escapeHtml(f.username)}${f.email ? ` · ${escapeHtml(f.email)}` : ''})</span>
-            <button type="button" class="ad-btn" data-resolve="${f.id}" data-resolved="${f.resolved_at ? '1' : ''}" style="margin-right:0">${f.resolved_at ? 'Reopen' : '✓ Mark Resolved'}</button>
+            <button type="button" class="ad-btn" data-resolve="${f.id}" data-resolved="${f.resolved_at ? '1' : ''}" style="margin-right:0">${f.resolved_at ? 'Reopen' : `${icon('check', { size: 14, stroke: 2.2 })}Mark resolved`}</button>
           </div>
         </li>`;
     }).join('')}</ul>`;
@@ -377,7 +378,7 @@ function inboxTabHtml() {
     <ul class="fb-list">${requests.map(r => `
       <li class="fb-entry fb-pw${r.resolved_at ? ' is-resolved' : ''}">
         <div class="fb-entry-head">
-          <span class="ad-badge signup">🔑 Password reset</span>
+          <span class="ad-badge signup">Password reset</span>
           <span class="ad-when">${escapeHtml(when(r.created_at))}</span>
           ${r.user_id ? '' : '<span class="ad-badge off">No account with this username</span>'}
         </div>
@@ -385,10 +386,10 @@ function inboxTabHtml() {
         ${r.note ? `<p class="fb-msg">${escapeHtml(r.note)}</p>` : '<p class="fb-msg fb-msg-empty">No note.</p>'}
         <div class="fb-entry-foot">
           <span class="ad-pills">
-            ${r.user_id && !r.resolved_at ? `<button type="button" class="ad-primary" data-pwreset="${escapeHtml(r.user_id)}" data-pwname="${escapeHtml(r.username)}">🔑 Reset &amp; show temporary password</button>` : ''}
+            ${r.user_id && !r.resolved_at ? `<button type="button" class="ad-primary" data-pwreset="${escapeHtml(r.user_id)}" data-pwname="${escapeHtml(r.username)}">${icon('key-round', { size: 14 })}Reset &amp; show temporary password</button>` : ''}
             ${r.user_id ? `<button type="button" class="ad-btn" data-pwprofile="${escapeHtml(r.user_id)}">Open profile</button>` : ''}
           </span>
-          <button type="button" class="ad-btn" data-pwresolve="${r.id}" data-resolved="${r.resolved_at ? '1' : ''}" style="margin-right:0">${r.resolved_at ? 'Reopen' : '✓ Mark Resolved'}</button>
+          <button type="button" class="ad-btn" data-pwresolve="${r.id}" data-resolved="${r.resolved_at ? '1' : ''}" style="margin-right:0">${r.resolved_at ? 'Reopen' : `${icon('check', { size: 14, stroke: 2.2 })}Mark resolved`}</button>
         </div>
         <div class="pf-reset-result" data-pwresult="${escapeHtml(r.user_id || '')}" hidden></div>
       </li>`).join('')}</ul>
@@ -425,7 +426,7 @@ function analyticsTabHtml() {
     const likePct = total ? Math.round((v.likes / total) * 100) : 0;
     const acc = at.fails + at.solves ? Math.round((at.solves / (at.fails + at.solves)) * 100) : null;
     return `<tr><td>${m.n}. ${escapeHtml(m.label)}</td>
-      <td><div class="an-ratio" title="${v.likes} likes, ${v.dislikes} dislikes"><span style="width:${likePct}%"></span></div><span class="ad-subline">👍 ${v.likes} · 👎 ${v.dislikes}${total ? ` · ${likePct}% positive` : ''}</span></td>
+      <td><div class="an-ratio" title="${v.likes} likes, ${v.dislikes} dislikes"><span style="width:${likePct}%"></span></div><span class="ad-subline ad-ico-row">${icon('thumbs-up', { size: 13 })}${v.likes}${icon('thumbs-down', { size: 13 })}${v.dislikes}${total ? ` · ${likePct}% positive` : ''}</span></td>
       <td class="ad-num">${acc === null ? '—' : `${acc}%`}</td><td class="ad-num">${at.learners}</td></tr>`;
   }).join('');
   return `
@@ -445,10 +446,10 @@ function tabsHtml() {
   const tab = (id, label, badge) => `<button type="button" role="tab" class="ad-tab${state.tab === id ? ' is-active' : ''}" aria-selected="${state.tab === id}" data-tab="${id}">${label}${badge}</button>`;
   return `
     <div class="ad-tabs" role="tablist" aria-label="Admin sections">
-      ${tab('students', '👥 Students &amp; Profiles', ` <span class="ad-tab-n">${state.users.length}</span>`)}
-      ${tab('inbox', '📥 Feedback Inbox', state.openFeedback ? ` <span class="ad-tab-badge" aria-label="${state.openFeedback} unread">${state.openFeedback}</span>` : '')}
-      ${tab('analytics', '📊 Lab Analytics', '')}
-      ${tab('contests', '🏆 Contests &amp; Events', '')}
+      ${tab('students', `${icon('users', { size: 16 })}Students`, ` <span class="ad-tab-n">${state.users.length}</span>`)}
+      ${tab('inbox', `${icon('inbox', { size: 16 })}Feedback`, state.openFeedback ? ` <span class="ad-tab-badge" aria-label="${state.openFeedback} unread">${state.openFeedback}</span>` : '')}
+      ${tab('analytics', `${icon('chart-column', { size: 16 })}Analytics`, '')}
+      ${tab('contests', `${icon('trophy', { size: 16 })}Contests`, '')}
     </div>`;
 }
 
@@ -669,10 +670,10 @@ export function render() {
     </style>
 
     <div class="ad-page">
-      <h1 class="ad-title"><span aria-hidden="true">🛡️</span> Admin Command Center</h1>
+      <h1 class="ad-title">${icon('shield', { size: 24 })}Admin</h1>
       <p class="ad-sub">Visible to the administrator only. Every action and every student record is checked on the server; student profiles are never public.</p>
       <div class="ad-headbar">
-        <button type="button" class="ad-btn" id="ad-backup" style="margin-right:0">⬇ Download DB Backup (JSON)</button>
+        <button type="button" class="ad-btn" id="ad-backup" style="margin-right:0">${icon('download', { size: 15 })}Download backup (JSON)</button>
         <span class="ad-subline">Every table except password hashes and sessions, as bughunt-backup-YYYY-MM-DD.json.</span>
       </div>
       <div id="ad-root"></div>
@@ -743,7 +744,7 @@ export function init() {
       const out = pwReset.closest('.fb-entry').querySelector('[data-pwresult]');
       out.hidden = false;
       out.innerHTML = res.ok && res.temporaryPassword
-        ? `<div class="pf-temp"><code>${escapeHtml(res.temporaryPassword)}</code><button type="button" class="ad-btn" data-copy-temp="${escapeHtml(res.temporaryPassword)}">📋 Copy</button></div><p class="ad-subline">Give this to the student. It is shown once.</p>`
+        ? `<div class="pf-temp"><code>${escapeHtml(res.temporaryPassword)}</code><button type="button" class="ad-btn" data-copy-temp="${escapeHtml(res.temporaryPassword)}">${icon('copy', { size: 14 })}Copy</button></div><p class="ad-subline">Give this to the student. It is shown once.</p>`
         : `<p class="ad-error">${escapeHtml(res.message || 'Could not reset the password.')}</p>`;
       if (!res.ok) pwReset.disabled = false;
       else { pwReset.remove(); state.openFeedback = Math.max(0, state.openFeedback - 1); const tabs = document.querySelector('.ad-tabs'); if (tabs) tabs.outerHTML = tabsHtml(); }

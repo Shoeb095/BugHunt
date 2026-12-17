@@ -1,4 +1,4 @@
-// interviews.js — Interview Vault (#/interviews), three modes:
+// interviews.js: Interview Vault (#/interviews), three modes:
 //   Mode 1 Conceptual & Trap MCQs (+25 XP)   Mode 2 Active Recall, typed answers with no options (+40 XP)
 //   Mode 3 Multi-Line Interview Debugging (+50 XP)
 // Code is never executed: debugging answers are graded by the same token-based verifier as the main game, typed answers
@@ -17,6 +17,7 @@ import { highlightCode } from '../utils/syntax.js';
 import { escapeHtml, showToast } from '../utils/helpers.js';
 import { getTrack, setTrack } from '../utils/track.js';
 import { orderByRank, shuffleButtonHtml, canShuffle } from '../game/order.js';
+import { icon, brand, langIcon } from '../utils/icons.js';
 
 // Only items that would render and grade completely are ever offered.
 const VIVA = vivaItems.filter(i => validateInterviewItem(i).length === 0);
@@ -79,7 +80,7 @@ function completedIds() {
 // ---------------------------------------------------------------- small render helpers
 function companyBadge(item) {
   const c = COMPANY_BY_ID[item.company];
-  return `<span class="iv-company" style="--c:${c.color}"><span class="iv-company-dot"></span>Asked in ${escapeHtml(c.label)}</span>`;
+  return `<span class="iv-company" style="--c:${c.color}" title="Interview pattern: ${escapeHtml(c.label)}">${brand(c.id, { size: 15 })}${escapeHtml(c.label)}</span>`;
 }
 
 function tierBadge(item) {
@@ -101,7 +102,8 @@ function codeBlock(code, lang, fileName) {
 
 function pill(group, opt, count) {
   const active = filters[group] === opt.id;
-  return `<button type="button" class="iv-pill${active ? ' is-active' : ''}" data-act="filter" data-group="${group}" data-value="${opt.id}" aria-pressed="${active}">${escapeHtml(opt.label)}<span class="iv-pill-n">${count}</span></button>`;
+  const mark = opt.id === 'all' ? '' : group === 'company' ? `<span class="iv-pill-mark" style="--c:${COMPANY_BY_ID[opt.id].color}">${brand(opt.id, { size: 14 })}</span>` : group === 'language' ? langIcon(opt.id, { size: 14 }) : '';
+  return `<button type="button" class="iv-pill${active ? ' is-active' : ''}" data-act="filter" data-group="${group}" data-value="${opt.id}" aria-pressed="${active}">${mark}${escapeHtml(opt.label)}<span class="iv-pill-n">${count}</span></button>`;
 }
 
 function filterBar() {
@@ -114,7 +116,7 @@ function filterBar() {
     </div>`;
   return `
     <div class="iv-filters">
-      ${row('Experience Tier', 'tier', TIER_FILTERS)}
+      ${row('Level', 'tier', TIER_FILTERS)}
       ${row('Company', 'company', COMPANY_FILTERS)}
       ${row('Language', 'language', LANGUAGE_FILTERS)}
       ${canShuffle() ? `<div class="iv-filter-row"><span class="iv-filter-label">Question order</span>${shuffleButtonHtml()}</div>` : ''}
@@ -128,7 +130,7 @@ function chipStrip(items, done) {
       ${items.map((it, i) => {
         const c = COMPANY_BY_ID[it.company];
         const cls = ['iv-chip', i === index ? 'is-current' : '', done.has(it.id) ? 'is-done' : ''].filter(Boolean).join(' ');
-        return `<button type="button" role="listitem" class="${cls}" data-act="jump" data-i="${i}" style="--c:${c.color}" title="${escapeHtml(`${c.label}: ${it.title}`)}">${done.has(it.id) ? '✓' : i + 1}</button>`;
+        return `<button type="button" role="listitem" class="${cls}" data-act="jump" data-i="${i}" style="--c:${c.color}" title="${escapeHtml(`${c.label}: ${it.title}`)}">${done.has(it.id) ? icon('check', { size: 14, stroke: 2.5 }) : i + 1}</button>`;
       }).join('')}
     </div>`;
 }
@@ -142,8 +144,8 @@ function optionsMarkup(item) {
         const letter = String.fromCharCode(65 + idx);
         let state = '';
         let mark = '';
-        if (locked && idx === item.correctIndex) { state = ' is-right'; mark = '<span class="iv-mark">✔</span>'; }
-        else if (locked && idx === selected) { state = ' is-wrong'; mark = '<span class="iv-mark">✖</span>'; }
+        if (locked && idx === item.correctIndex) { state = ' is-right'; mark = `<span class="iv-mark">${icon('circle-check', { size: 18 })}</span>`; }
+        else if (locked && idx === selected) { state = ' is-wrong'; mark = `<span class="iv-mark">${icon('circle-x', { size: 18 })}</span>`; }
         else if (idx === selected) { state = ' is-selected'; }
         return `
           <button type="button" class="iv-option${state}" data-act="opt" data-idx="${idx}" ${locked ? 'disabled' : ''}>
@@ -163,13 +165,13 @@ function vivaCard(item, items) {
           ? (answered.firstTime ? `Correct! +${answered.xp} XP` : 'Correct! (already solved, no repeat XP)')
           : 'Not quite. Study the explanation, then try again.'}</span>
       </div>
-      <h3 class="iv-reveal-title">Interviewer's Explanation</h3>
+      <h3 class="iv-reveal-title">Why</h3>
       <p class="iv-reveal-text">${escapeHtml(item.explanation)}</p>
       <h4 class="iv-reveal-sub">How to say it in the viva</h4>
       <p class="iv-reveal-text">${escapeHtml(item.howToSay)}</p>
       <div class="iv-row">
         ${answered.correct ? '' : '<button type="button" class="iv-btn iv-btn-ghost" data-act="retry">Try again</button>'}
-        <button type="button" class="iv-btn iv-btn-primary" data-act="next">${index + 1 < items.length ? 'Next question →' : 'Back to the first question'}</button>
+        <button type="button" class="iv-btn iv-btn-primary" data-act="next">${index + 1 < items.length ? `Next question${icon('arrow-right', { size: 15, stroke: 2 })}` : 'Back to the first question'}</button>
       </div>
     </div>` : '';
 
@@ -188,8 +190,8 @@ function vivaCard(item, items) {
       ${optionsMarkup(item)}
       <div class="iv-row iv-row-split">
         <div class="iv-row">
-          <button type="button" class="iv-link" data-act="prev" ${index === 0 ? 'disabled' : ''}>← Previous</button>
-          <button type="button" class="iv-link" data-act="next">Skip →</button>
+          <button type="button" class="iv-link" data-act="prev" ${index === 0 ? 'disabled' : ''}>${icon('arrow-left', { size: 15, stroke: 2 })}Previous</button>
+          <button type="button" class="iv-link" data-act="next">Skip${icon('arrow-right', { size: 15, stroke: 2 })}</button>
         </div>
         <button type="button" class="iv-btn iv-btn-primary" data-act="submit-viva" ${answered ? 'disabled' : ''}>Submit answer</button>
       </div>
@@ -213,7 +215,7 @@ function recallCard(item, items) {
         : 'Answer revealed (no XP this time)'}</div>
       <h3 class="iv-reveal-title">Answer: <code class="iv-answer">${escapeHtml(item.answer)}</code></h3>
       <p class="iv-reveal-text">${escapeHtml(item.explanation)}</p>
-      <div class="iv-row"><button type="button" class="iv-btn iv-btn-primary" data-act="next">${index + 1 < items.length ? 'Next question →' : 'Back to the first question'}</button></div>
+      <div class="iv-row"><button type="button" class="iv-btn iv-btn-primary" data-act="next">${index + 1 < items.length ? `Next question${icon('arrow-right', { size: 15, stroke: 2 })}` : 'Back to the first question'}</button></div>
     </div>` : '';
   const miss = r && !r.correct && !r.revealed ? `
     <div class="iv-miss" role="status">
@@ -247,8 +249,8 @@ function recallCard(item, items) {
       ${miss}
       <div class="iv-row iv-row-split">
         <div class="iv-row">
-          <button type="button" class="iv-link" data-act="prev" ${index === 0 ? 'disabled' : ''}>← Previous</button>
-          <button type="button" class="iv-link" data-act="next">Skip →</button>
+          <button type="button" class="iv-link" data-act="prev" ${index === 0 ? 'disabled' : ''}>${icon('arrow-left', { size: 15, stroke: 2 })}Previous</button>
+          <button type="button" class="iv-link" data-act="next">Skip${icon('arrow-right', { size: 15, stroke: 2 })}</button>
         </div>
         <button type="button" class="iv-btn iv-btn-primary" data-act="submit-recall" ${locked ? 'disabled' : ''}>Check answer</button>
       </div>
@@ -283,12 +285,12 @@ function evaluate(item, code) {
 
 function testRows(item) {
   const rows = lastRun ? lastRun.rows : item.tests.map(t => ({ name: t.name, expected: t.expected, actual: '', status: 'idle' }));
-  const icon = { pass: '✔', fail: '✖', pending: '…', idle: '○' };
+  const glyph = { pass: 'circle-check', fail: 'circle-x', pending: 'hourglass', idle: 'circle-dashed' };
   return `
     <ul class="iv-tests">
       ${rows.map(r => `
         <li class="iv-test is-${r.status}">
-          <span class="iv-test-icon">${icon[r.status]}</span>
+          <span class="iv-test-icon">${icon(glyph[r.status], { size: 16 })}</span>
           <div>
             <div class="iv-test-name">${escapeHtml(r.name)}</div>
             <div class="iv-test-detail">Expected <code>${escapeHtml(r.expected)}</code>${r.actual && r.status !== 'pass' ? ` &middot; ${r.status === 'fail' ? 'got' : ''} <code>${escapeHtml(r.actual)}</code>` : ''}</div>
@@ -302,9 +304,9 @@ function checksPanel() {
   const { verdict } = lastRun;
   return `
     <div class="iv-checks ${verdict.passed ? 'is-pass' : 'is-fail'}" role="status">
-      <div class="iv-checks-head">${verdict.passed ? 'All verification checks passed' : escapeHtml(verdict.summary)}</div>
-      <ul>${verdict.checks.map(c => `<li class="${c.passed ? 'ok' : 'bad'}">${c.passed ? '✔' : '✖'} <strong>${escapeHtml(c.label)}</strong> <span>${escapeHtml(c.detail)}</span></li>`).join('')}</ul>
-      <div class="iv-note">Checked by HUNT's static verifier: your code is never executed.</div>
+      <div class="iv-checks-head">${verdict.passed ? 'All checks passed' : escapeHtml(verdict.summary)}</div>
+      <ul>${verdict.checks.map(c => `<li class="${c.passed ? 'ok' : 'bad'}">${icon(c.passed ? 'circle-check' : 'circle-x', { size: 15 })} <strong>${escapeHtml(c.label)}</strong> <span>${escapeHtml(c.detail)}</span></li>`).join('')}</ul>
+      <div class="iv-note">Checked by comparing tokens. Your code is never run.</div>
     </div>`;
 }
 
@@ -368,14 +370,14 @@ function debugCard(item, items) {
       ${hints.length ? `<ol class="iv-hints">${hints.map(h => `<li>${escapeHtml(h)}</li>`).join('')}</ol>` : ''}
       <div class="iv-row iv-row-split">
         <div class="iv-row">
-          <button type="button" class="iv-link" data-act="prev" ${index === 0 ? 'disabled' : ''}>← Previous</button>
+          <button type="button" class="iv-link" data-act="prev" ${index === 0 ? 'disabled' : ''}>${icon('arrow-left', { size: 15, stroke: 2 })}Previous</button>
           <button type="button" class="iv-link" data-act="hint" ${hintLevel >= item.hints.length ? 'disabled' : ''}>Hint (${hintLevel}/${item.hints.length})</button>
           <button type="button" class="iv-link" data-act="reset-code">Reset code</button>
-          <button type="button" class="iv-link" data-act="next">${index + 1 < items.length ? 'Next →' : 'First →'}</button>
+          <button type="button" class="iv-link" data-act="next">${index + 1 < items.length ? 'Next' : 'First'}${icon('arrow-right', { size: 15, stroke: 2 })}</button>
         </div>
         <div class="iv-row">
           <button type="button" class="iv-btn iv-btn-ghost" data-act="run">Run / Test</button>
-          <button type="button" class="iv-btn iv-btn-primary" data-act="submit-fix">Submit Fix</button>
+          <button type="button" class="iv-btn iv-btn-primary" data-act="submit-fix">Submit fix</button>
         </div>
       </div>
       ${checksPanel()}
@@ -411,31 +413,31 @@ export function render() {
     <header class="iv-head">
       <div>
         <h1>Interview Vault</h1>
-        <p>Placement-style questions in three modes: trap MCQs, typed answers with no options, and multi-line debugging rounds. Start with the Fresher / Campus set, then step up to Experienced / Systems rounds.</p>
+        <p>Placement-style questions in three formats. Start with the campus set, then move to the experienced rounds.</p>
       </div>
       <div class="iv-stats">
         <span><strong>${solvedViva}</strong>/${VIVA.length} MCQs</span>
         <span><strong>${solvedRecall}</strong>/${RECALL.length} type-in</span>
         <span><strong>${solvedDebug}</strong>/${DEBUG.length} debug rounds</span>
-        <span><strong>${xpEarned}</strong> XP earned here</span>
+        <span><strong>${xpEarned}</strong> XP</span>
       </div>
     </header>
 
     <div class="iv-tabs" role="tablist" aria-label="Interview Vault sections">
       <button type="button" role="tab" aria-selected="${tab === 'viva'}" class="iv-tab${tab === 'viva' ? ' is-active' : ''}" data-act="tab" data-tab="viva">
-        <em>Mode 1</em><span>Conceptual &amp; Trap MCQs</span><small>${VIVA.length} questions · +${VIVA_XP} XP each</small>
+        <em>${icon('list-checks', { size: 18 })}</em><span>Multiple choice</span><small>${VIVA.length} questions, +${VIVA_XP} XP each</small>
       </button>
       <button type="button" role="tab" aria-selected="${tab === 'recall'}" class="iv-tab${tab === 'recall' ? ' is-active' : ''}" data-act="tab" data-tab="recall">
-        <em>Mode 2</em><span>Active Recall (Type-In)</span><small>${RECALL.length} questions · no options · +${RECALL_XP} XP each</small>
+        <em>${icon('keyboard', { size: 18 })}</em><span>Type the answer</span><small>${RECALL.length} questions, no options, +${RECALL_XP} XP each</small>
       </button>
       <button type="button" role="tab" aria-selected="${tab === 'debug'}" class="iv-tab${tab === 'debug' ? ' is-active' : ''}" data-act="tab" data-tab="debug">
-        <em>Mode 3</em><span>Multi-Line Interview Debugging</span><small>${DEBUG.length} rounds · +${DEBUG_XP} XP each</small>
+        <em>${icon('bug', { size: 18 })}</em><span>Debugging rounds</span><small>${DEBUG.length} rounds, +${DEBUG_XP} XP each</small>
       </button>
     </div>
 
     ${filterBar()}
     ${body}
-    <p class="iv-foot">Company tags show the interview pattern each question is modelled on, not official past papers. Python answers and Big-O claims are machine-checked by running them; C, C++ and Java items are hand-traced, and debugging fixes are graded by token matching.</p>
+    <p class="iv-foot">Company tags show the interview style a question is modelled on; they are not past papers. Python answers are checked by running them, C, C++ and Java items were traced by hand.</p>
   </div>`;
 }
 
@@ -653,7 +655,7 @@ function ensureStyles() {
   .iv-stats strong { color: var(--tx-22c55e); }
 
   .iv-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 1rem; }
-  .iv-tab em { font-style: normal; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tx-6b7686); }
+  .iv-tab em { display: inline-flex; font-style: normal; color: var(--tx-6b7686); margin-bottom: 0.15rem; }
   .iv-tab.is-active em { color: var(--tx-4ade80); }
   .iv-tab { text-align: left; background: var(--bg-12161d); border: 1px solid var(--bd-262a33); border-radius: 0.7rem; padding: 0.8rem 1rem; color: var(--tx-9aa4b2); cursor: pointer; display: flex; flex-direction: column; gap: 0.15rem; font: inherit; transition: border-color .15s, background .15s, color .15s; }
   .iv-tab span { font-weight: 700; font-size: 0.95rem; }
@@ -681,8 +683,12 @@ function ensureStyles() {
 
   .iv-card { background: var(--bg-12161d); border: 1px solid var(--bd-262a33); border-radius: 0.9rem; padding: 1.1rem; display: flex; flex-direction: column; gap: 0.9rem; }
   .iv-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
-  .iv-company { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0.8rem; border-radius: 0.5rem; background: color-mix(in srgb, var(--c) 18%, var(--bg-0c1017)); border: 1px solid var(--c); color: var(--c); font-weight: 800; font-size: 0.85rem; letter-spacing: 0.01em; }
-  .iv-company-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+  .iv-company { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.32rem 0.75rem 0.32rem 0.6rem; border-radius: 999px; background: color-mix(in srgb, var(--c) 10%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); color: var(--c); font-weight: 700; font-size: 0.84rem; }
+  .iv-pill-mark { display: inline-flex; color: var(--c); }
+  .iv-link { display: inline-flex; align-items: center; gap: 0.3rem; }
+  .iv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
+  .iv-checks li .ico { vertical-align: -3px; }
+  .iv-chip { display: inline-flex; align-items: center; justify-content: center; }
   .iv-tier { padding: 0.3rem 0.65rem; border-radius: 0.5rem; border: 1px solid var(--c); color: var(--c); font-weight: 700; font-size: 0.78rem; background: color-mix(in srgb, var(--c) 10%, transparent); }
   .iv-tag { padding: 0.28rem 0.6rem; border-radius: 0.5rem; background: var(--bg-181c24); border: 1px solid var(--bd-2a303b); color: var(--tx-aab3c0); font-size: 0.76rem; }
   .iv-xp { padding: 0.28rem 0.6rem; border-radius: 0.5rem; background: rgba(var(--rgb-22c55e), 0.1); border: 1px solid rgba(var(--rgb-22c55e), 0.35); color: var(--tx-4ade80); font-size: 0.76rem; font-weight: 700; }
@@ -706,7 +712,7 @@ function ensureStyles() {
   .iv-option.is-selected { border-color: var(--bd-22c55e); background: rgba(var(--rgb-22c55e), 0.1); }
   .iv-option.is-right { border-color: var(--bd-22c55e); background: rgba(var(--rgb-22c55e), 0.16); }
   .iv-option.is-wrong { border-color: var(--bd-f87171); background: rgba(var(--rgb-f87171), 0.12); }
-  .iv-mark { flex: none; font-weight: 800; }
+  .iv-mark { flex: none; display: inline-flex; animation: bhPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
   .iv-option.is-right .iv-mark { color: var(--tx-4ade80); }
   .iv-option.is-wrong .iv-mark { color: var(--tx-f87171); }
 
@@ -735,7 +741,7 @@ function ensureStyles() {
   .iv-statement p { margin: 0; line-height: 1.6; color: var(--tx-cdd3de); }
   .iv-tests { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
   .iv-test { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.45rem 0.7rem; border-radius: 0.5rem; background: var(--bg-181c24); border: 1px solid var(--bd-262a33); }
-  .iv-test-icon { flex: none; width: 1.2rem; text-align: center; font-weight: 800; color: var(--tx-6b7686); }
+  .iv-test-icon { flex: none; display: inline-flex; width: 1.2rem; justify-content: center; color: var(--tx-6b7686); }
   .iv-test.is-pass { border-color: rgba(var(--rgb-22c55e), 0.4); } .iv-test.is-pass .iv-test-icon { color: var(--tx-4ade80); }
   .iv-test.is-fail { border-color: rgba(var(--rgb-f87171), 0.45); } .iv-test.is-fail .iv-test-icon { color: var(--tx-f87171); }
   .iv-test.is-pending .iv-test-icon { color: var(--tx-fbbf24); }

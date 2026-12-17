@@ -10,6 +10,14 @@ import { highlightCode } from '../utils/syntax.js';
 import { getTrack, setTrack } from '../utils/track.js';
 import { orderByRank, shuffleButtonHtml } from '../game/order.js';
 import { feedbackBarHtml, recordAttempt } from '../game/feedback.js';
+import { icon, bossIcon, langIcon } from '../utils/icons.js';
+
+/** Label of the solution button: reference (boss beaten), unlocked (paid for) or the offer. */
+function solutionLabel(state) {
+  if (state === 'reference') return `${icon('book-open', { size: 15 })}Reference solution`;
+  if (state === 'unlocked') return `${icon('book-open', { size: 15 })}Solution unlocked`;
+  return `${icon('lightbulb', { size: 15 })}Show solution (−${BOSS_SOLUTION_PENALTY_XP} XP)`;
+}
 
 let currentBossId = 'boss-c-inventory';
 let languageFilter = 'all';
@@ -43,7 +51,7 @@ function renderTests(boss, states, forceAllPassed = false) {
     const ok = forceAllPassed || states[i];
     return `
       <li class="boss-test ${ok ? 'pass' : 'fail'}">
-        <span class="boss-test-mark">${ok ? '✓' : '✕'}</span>
+        <span class="boss-test-mark">${icon(ok ? 'circle-check' : 'circle-x', { size: 16 })}</span>
         <span><span class="boss-test-id">test ${i + 1}</span> ${escapeHtml(bug.symptom)}</span>
       </li>`;
   }).join('');
@@ -89,7 +97,7 @@ export function render(params) {
     .boss-progress-pill { font-family: var(--font-code); font-size: 0.8rem; color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 999px; padding: 0.3rem 0.85rem; background: var(--bg-card); }
 
     .boss-filters { display: flex; gap: 0.5rem; margin-bottom: 0.9rem; flex-wrap: wrap; }
-    .boss-filter { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 999px; padding: 0.35rem 0.9rem; font-size: 0.8rem; font-family: var(--font-code); color: var(--text-secondary); cursor: pointer; transition: all 0.15s ease; }
+    .boss-filter { display: inline-flex; align-items: center; gap: 0.4rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 999px; padding: 0.35rem 0.9rem; font-size: 0.82rem; font-family: var(--font-body); color: var(--text-secondary); cursor: pointer; transition: all 0.15s ease; }
     .boss-filter:hover { background: var(--bg-tertiary); color: var(--tx-ffffff); }
     .boss-filter.active { background: var(--bg-tertiary); border-color: var(--bd-58a6ff); color: var(--tx-ffffff); font-weight: 600; }
 
@@ -122,7 +130,7 @@ export function render(params) {
     .briefing-card { min-width: 0; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
     .briefing-card h3 { font-size: 0.95rem; font-weight: 600; margin: 0; color: var(--text-heading); }
     .briefing-text { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.55; margin: 0; }
-    .boss-section-title { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin: 0.25rem 0 0 0; }
+    .boss-section-title { font-size: 0.88rem; font-weight: 650; color: var(--text-heading); margin: 0.25rem 0 0 0; }
     .boss-tests { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
     .boss-test { min-width: 0; overflow-wrap: anywhere; display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.5rem 0.6rem; border-radius: var(--radius-sm); background: var(--bg-0d1117); border: 1px solid var(--border-color); font-size: 0.76rem; font-family: var(--font-code); line-height: 1.45; color: var(--tx-e6edf3); }
     .boss-test.fail .boss-test-mark { color: var(--tx-f85149); }
@@ -169,7 +177,7 @@ export function render(params) {
     <div class="boss-header">
       <div class="boss-header-text">
         <h1>Boss Battles</h1>
-        <p>Twenty brutal encounters: five each in C, C++, Java and Python. Every boss hides several interacting bugs. You get symptoms, not locations. Slay them all to claim the bounty.</p>
+        <p>Twenty long programs, five per language, each hiding eight or nine bugs that interact. The tests tell you what breaks, never which line.</p>
       </div>
       <span class="boss-progress-pill" id="boss-progress-pill">${defeatedCount} / ${all.length} bosses defeated</span>
     </div>
@@ -177,7 +185,7 @@ export function render(params) {
     <div class="boss-filters" id="boss-filters">
       ${[{ id: 'all', label: 'All' }, ...BOSS_LANGUAGES].map(l => {
         const count = l.id === 'all' ? all.length : all.filter(b => b.language === l.id).length;
-        return `<button class="boss-filter ${languageFilter === l.id ? 'active' : ''}" data-lang="${l.id}">${escapeHtml(l.label)} · ${count}</button>`;
+        return `<button class="boss-filter ${languageFilter === l.id ? 'active' : ''}" data-lang="${l.id}">${langIcon(l.id, { size: 15 })}${escapeHtml(l.label)}<span class="boss-filter-n">${count}</span></button>`;
       }).join('')}
       ${shuffleButtonHtml()}
     </div>
@@ -188,17 +196,17 @@ export function render(params) {
         const info = langInfo(b.language);
         return `
           <button class="boss-tab ${currentBossId === b.id ? 'active' : ''}" data-id="${b.id}">
-            <span>${b.icon}</span>
+            <span class="boss-tab-ico">${bossIcon(b, { size: 16 })}</span>
             <span>${escapeHtml(b.name)}</span>
             <span class="lang-badge lang-${b.language}">${escapeHtml(info.badge)}</span>
-            ${done ? '<span style="color:var(--tx-3fb950)">✓</span>' : ''}
+            ${done ? `<span class="boss-tab-done">${icon('circle-check', { size: 15 })}</span>` : ''}
           </button>`;
       }).join('')}
     </div>
 
     <div class="boss-arena-card">
       <div class="boss-identity">
-        <div class="boss-icon-wrap">${selectedBoss.icon}</div>
+        <div class="boss-icon-wrap">${bossIcon(selectedBoss, { size: 26 })}</div>
         <div class="boss-title-wrap">
           <h2>${escapeHtml(selectedBoss.name)} <span class="lang-badge lang-${selectedBoss.language}">${escapeHtml(lang.badge)}</span></h2>
           <span class="sub">${escapeHtml(selectedBoss.title)} · ${escapeHtml(selectedBoss.zone)} · ${escapeHtml(selectedBoss.subtitle)}</span>
@@ -207,35 +215,35 @@ export function render(params) {
 
       <div class="boss-health-gauge">
         <div class="hp-label-row">
-          <span>BOSS INTEGRITY</span>
-          <span id="boss-hp-text">${isDefeated ? 'DEFEATED' : `${remaining}/${total} HP`}</span>
+          <span>Boss HP</span>
+          <span id="boss-hp-text">${isDefeated ? 'Defeated' : `${remaining}/${total} HP`}</span>
         </div>
         <div class="hp-bar-bg">
           <div class="hp-bar-fill ${isDefeated ? 'defeated' : ''}" id="boss-hp-bar" style="width: ${isDefeated ? 100 : (remaining / total) * 100}%"></div>
         </div>
-        <div class="corrupt-line ${isDefeated ? 'clear' : ''}" id="boss-corrupt-line">${isDefeated ? 'All subsystems stable' : `${remaining}/${total} Subsystems Corrupted`}</div>
+        <div class="corrupt-line ${isDefeated ? 'clear' : ''}" id="boss-corrupt-line">${isDefeated ? 'All bugs fixed' : `${remaining} of ${total} bugs left`}</div>
       </div>
     </div>
 
     <div class="boss-workspace">
       <div class="briefing-card">
-        <h3>Mission Briefing</h3>
+        <h3>Briefing</h3>
         <p class="briefing-text">${escapeHtml(selectedBoss.briefing)}</p>
 
-        <h4 class="boss-section-title">Failing Tests</h4>
+        <h4 class="boss-section-title">Failing tests</h4>
         <ul class="boss-tests" id="boss-tests">${renderTests(selectedBoss, states, isDefeated)}</ul>
 
         <div class="boss-bounty ${viewed && !isDefeated ? 'forfeited' : ''}" id="boss-bounty">
           ${viewed && !isDefeated
             ? '<strong>Bounty forfeited:</strong> the solution was viewed, so this boss now pays 0 XP and 0 Coins.'
-            : `<strong>Victory Bounty:</strong> +${selectedBoss.xpReward} XP, +${selectedBoss.coinReward} Coins`}
+            : `<strong>Reward:</strong> +${selectedBoss.xpReward} XP, +${selectedBoss.coinReward} coins`}
         </div>
       </div>
 
       <div class="compiler-card">
         <div class="compiler-toolbar">
           <span>${escapeHtml(BOSS_FILE_NAMES[selectedBoss.language] || 'main')}</span>
-          <span>${escapeHtml(lang.label)} · Safe Sandbox Engine</span>
+          <span>${escapeHtml(lang.label)}</span>
         </div>
 
         <div class="boss-editor-container">
@@ -245,13 +253,13 @@ export function render(params) {
 
         <div class="compiler-actions">
           <div class="left">
-            <button class="btn-run-sim" id="btn-boss-run">▶ Run Tests</button>
-            <button class="btn-solution" id="btn-boss-solution">${isDefeated ? '📖 View Reference Solution' : (viewed ? '📖 Solution Unlocked' : `💡 Show Solution (−${BOSS_SOLUTION_PENALTY_XP} XP)`)}</button>
+            <button class="btn-run-sim" id="btn-boss-run">${icon('play', { size: 15 })}Run tests</button>
+            <button class="btn-solution" id="btn-boss-solution">${solutionLabel(isDefeated ? 'reference' : (viewed ? 'unlocked' : 'offer'))}</button>
           </div>
-          <button class="btn-submit-boss" id="btn-boss-submit">⚔️ SUBMIT FIX</button>
+          <button class="btn-submit-boss" id="btn-boss-submit">${icon('swords', { size: 16 })}Submit fix</button>
         </div>
 
-        <div class="terminal-output-box" id="boss-terminal">Ready. 'Run Tests' reports which behaviours still fail; 'Submit Fix' engages the boss.</div>
+        <div class="terminal-output-box" id="boss-terminal">Ready. Run tests shows which behaviours still fail. Submit fix attacks the boss.</div>
       </div>
     </div>
 
@@ -331,9 +339,9 @@ export function init(params) {
       hpBar.style.width = defeated ? '100%' : `${(remaining / boss.maxHp) * 100}%`;
       hpBar.classList.toggle('defeated', defeated);
     }
-    if (hpText) hpText.textContent = defeated ? 'DEFEATED' : `${remaining}/${boss.maxHp} HP`;
+    if (hpText) hpText.textContent = defeated ? 'Defeated' : `${remaining}/${boss.maxHp} HP`;
     if (corruptLine) {
-      corruptLine.textContent = defeated ? 'All subsystems stable' : `${remaining}/${boss.maxHp} Subsystems Corrupted`;
+      corruptLine.textContent = defeated ? 'All bugs fixed' : `${remaining} of ${boss.maxHp} bugs left`;
       corruptLine.classList.toggle('clear', defeated);
     }
     return remaining;
@@ -391,9 +399,9 @@ export function init(params) {
         const result = completeBoss(boss.id, boss.xpReward, boss.coinReward, boss.bugs.length);
         paintProgress(boss.bugs.map(() => true), true);
         if (result.firstTime && result.forfeited) {
-          showToast('BOSS DEFEATED. The solution was viewed, so no bounty is paid.', 'success');
+          showToast('Boss defeated. You viewed the solution, so there is no reward.', 'success');
         } else if (result.firstTime) {
-          showToast(`BOSS DEFEATED! +${result.xpReward} XP, +${result.coinReward} Coins!`, 'success');
+          showToast(`Boss defeated: +${result.xpReward} XP, +${result.coinReward} coins.`, 'success');
         }
         terminal.style.color = 'var(--accent-primary)';
         terminal.innerText = result.forfeited
@@ -402,13 +410,13 @@ export function init(params) {
             ? `[VICTORY REPORT]\n✓ All ${boss.stageCount} bugs resolved. This boss was already defeated: no further reward.`
             : `[VICTORY REPORT]\n✓ All ${boss.stageCount} bugs resolved.\n✓ Boss integrity reached 0.\n✓ System stability restored.\nRewards granted!`);
         if (slot) slot.innerHTML = renderSolutionPanel(boss, true);
-        if (solutionBtn) { solutionBtn.textContent = '📖 View Reference Solution'; solutionBtn.disabled = false; }
+        if (solutionBtn) { solutionBtn.innerHTML = solutionLabel('reference'); solutionBtn.disabled = false; }
         if (bounty) {
           bounty.classList.remove('forfeited');
           bounty.innerHTML = `<strong>Victory Bounty:</strong> +${boss.xpReward} XP, +${boss.coinReward} Coins`;
         }
         const tab = document.querySelector(`.boss-tab[data-id="${boss.id}"]`);
-        if (tab && !tab.textContent.includes('✓')) tab.insertAdjacentHTML('beforeend', '<span style="color:var(--tx-3fb950)">✓</span>');
+        if (tab && !tab.querySelector('.boss-tab-done')) tab.insertAdjacentHTML('beforeend', `<span class="boss-tab-done">${icon('circle-check', { size: 15 })}</span>`);
         const pill = document.getElementById('boss-progress-pill');
         if (pill) {
           const total = getAllBossBattles().length;
@@ -444,7 +452,7 @@ export function init(params) {
         const result = await viewBossSolution(boss.id, BOSS_SOLUTION_PENALTY_XP);
         if (!result.ok) {
           solutionBtn.disabled = false;
-          solutionBtn.textContent = `💡 Show Solution (−${BOSS_SOLUTION_PENALTY_XP} XP)`;
+          solutionBtn.innerHTML = solutionLabel('offer');
           showToast(result.error || 'The solution could not be unlocked.', 'error');
           return;
         }
@@ -454,7 +462,7 @@ export function init(params) {
           bounty.innerHTML = '<strong>Bounty forfeited:</strong> the solution was viewed, so this boss now pays 0 XP and 0 Coins.';
         }
         solutionBtn.disabled = false;
-        solutionBtn.textContent = '📖 Solution Unlocked';
+        solutionBtn.innerHTML = solutionLabel('unlocked');
       }
       if (slot) {
         slot.innerHTML = renderSolutionPanel(boss, hasCompletedBoss(boss.id));

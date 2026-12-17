@@ -1,3 +1,5 @@
+import { icon } from './icons.js';
+
 // theme.js: Light / Dark theme, persisted in localStorage as `bughunt_theme` ('light' | 'dark').
 // A fresh visit gets Light. The same logic runs once in index.html's <head> before first paint, so there is no flash.
 export const THEME_KEY = 'bughunt_theme';
@@ -18,7 +20,7 @@ export function applyTheme(theme) {
   root.setAttribute('data-theme', t);
   root.classList.toggle('dark', t === 'dark');
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', t === 'dark' ? '#0f131c' : '#fafafa');
+  if (meta) meta.setAttribute('content', t === 'dark' ? '#09090b' : '#fafafa');
   return t;
 }
 
@@ -37,8 +39,8 @@ export function toggleTheme() {
 export function themeToggleHtml() {
   const dark = getTheme() === 'dark';
   const label = dark ? 'Switch to light mode' : 'Switch to dark mode';
-  const icon = dark ? 'light_mode' : 'dark_mode';
-  return `<button type="button" class="theme-toggle" data-theme-toggle aria-label="${label}" title="${label}" aria-pressed="${dark}"><span class="material-symbols-outlined" aria-hidden="true">${icon}</span></button>`;
+  // Both glyphs are always present; CSS shows the right one from html[data-theme] and cross-fades on switch.
+  return `<button type="button" class="theme-toggle" data-theme-toggle aria-label="${label}" title="${label}" aria-pressed="${dark}">${icon('sun', { size: 17, cls: 'tt-sun' })}${icon('moon', { size: 17, cls: 'tt-moon' })}</button>`;
 }
 
 /** Bring every rendered switch in line with the current theme. */
@@ -49,8 +51,6 @@ export function syncThemeToggles() {
     btn.setAttribute('aria-label', label);
     btn.setAttribute('title', label);
     btn.setAttribute('aria-pressed', String(dark));
-    const icon = btn.querySelector('.material-symbols-outlined');
-    if (icon) icon.textContent = dark ? 'light_mode' : 'dark_mode';
   });
 }
 

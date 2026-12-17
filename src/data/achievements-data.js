@@ -4,7 +4,7 @@ export const achievementDefs = [
     id: 'first-blood',
     name: 'First Blood',
     description: 'Defeat your first bug',
-    icon: '🩸',
+    icon: 'droplet',
     condition: (player) => player.completedMissions.length >= 1,
     xpBonus: 25,
     rarity: 'common'
@@ -13,7 +13,7 @@ export const achievementDefs = [
     id: 'bug-squasher',
     name: 'Bug Squasher',
     description: 'Squash 10 bugs',
-    icon: '🪲',
+    icon: 'bug',
     condition: (player) => player.completedMissions.length >= 10,
     xpBonus: 50,
     rarity: 'common'
@@ -22,7 +22,7 @@ export const achievementDefs = [
     id: 'getting-started',
     name: 'Getting Started',
     description: 'Complete the Bug Village zone',
-    icon: '🏠',
+    icon: 'flag',
     condition: (player) => {
       // Basic check, usually we'd import getZoneProgress but we rely on simple state check here
       const zoneIds = ['beginner-001', 'beginner-boss']; // Simplified check or actual count
@@ -38,7 +38,7 @@ export const achievementDefs = [
     id: 'exterminator',
     name: 'Exterminator',
     description: 'Fix 25 bugs',
-    icon: '🔫',
+    icon: 'crosshair',
     condition: (player) => player.completedMissions.length >= 25,
     xpBonus: 100,
     rarity: 'uncommon'
@@ -47,7 +47,7 @@ export const achievementDefs = [
     id: 'no-hint-5',
     name: 'No Help Needed',
     description: 'Complete 5 challenges without using any hints',
-    icon: '🧠',
+    icon: 'brain',
     condition: (player) => player.perfectSolves >= 5,
     xpBonus: 100,
     rarity: 'uncommon'
@@ -56,7 +56,7 @@ export const achievementDefs = [
     id: 'streak-3',
     name: 'Heating Up',
     description: 'Maintain a 3-day play streak',
-    icon: '🔥',
+    icon: 'flame',
     condition: (player) => player.streak.best >= 3,
     xpBonus: 100,
     rarity: 'uncommon'
@@ -65,7 +65,7 @@ export const achievementDefs = [
     id: 'speed-demon',
     name: 'Speed Demon',
     description: 'Complete a challenge in record time',
-    icon: '⚡',
+    icon: 'zap',
     // Assuming game engine sets a flag or we track it
     condition: (player) => player.speedDemonFlag === true, 
     xpBonus: 100,
@@ -77,7 +77,7 @@ export const achievementDefs = [
     id: 'bug-slayer',
     name: 'Bug Slayer',
     description: 'Fix 50 bugs',
-    icon: '🗡️',
+    icon: 'sword',
     condition: (player) => player.completedMissions.length >= 50,
     xpBonus: 200,
     rarity: 'rare'
@@ -86,7 +86,7 @@ export const achievementDefs = [
     id: 'streak-7',
     name: 'On Fire',
     description: 'Maintain a 7-day play streak',
-    icon: '☄️',
+    icon: 'flame-kindling',
     condition: (player) => player.streak.best >= 7,
     xpBonus: 200,
     rarity: 'rare'
@@ -95,7 +95,7 @@ export const achievementDefs = [
     id: 'perfect-10',
     name: 'Perfect 10',
     description: 'Achieve 10 perfect scores',
-    icon: '💯',
+    icon: 'target',
     condition: (player) => player.perfectSolves >= 10,
     xpBonus: 200,
     rarity: 'rare'
@@ -104,7 +104,7 @@ export const achievementDefs = [
     id: 'zone-clear',
     name: 'Explorer',
     description: 'Clear an entire zone',
-    icon: '🗺️',
+    icon: 'map',
     condition: (player) => player.completedMissions.includes('beginner-boss'),
     xpBonus: 200,
     rarity: 'rare'
@@ -113,7 +113,7 @@ export const achievementDefs = [
     id: 'multi-lingual',
     name: 'Polyglot',
     description: 'Fix bugs in at least 2 programming languages',
-    icon: '🗣️',
+    icon: 'languages',
     condition: (player) => player.polyglotFlag === true,
     xpBonus: 200,
     rarity: 'rare'
@@ -124,7 +124,7 @@ export const achievementDefs = [
     id: 'century',
     name: 'Century',
     description: 'Fix 100 bugs',
-    icon: '👑',
+    icon: 'crown',
     condition: (player) => player.completedMissions.length >= 100,
     xpBonus: 500,
     rarity: 'epic'
@@ -133,7 +133,7 @@ export const achievementDefs = [
     id: 'streak-14',
     name: 'Unstoppable',
     description: 'Maintain a 14-day play streak',
-    icon: '🌋',
+    icon: 'mountain',
     condition: (player) => player.streak.best >= 14,
     xpBonus: 500,
     rarity: 'epic'
@@ -142,7 +142,7 @@ export const achievementDefs = [
     id: 'boss-slayer',
     name: 'Boss Slayer',
     description: 'Defeat 3 zone bosses',
-    icon: '👹',
+    icon: 'swords',
     condition: (player) => {
       const bosses = ['beginner-boss', 'intermediate-boss', 'advanced-boss', 'dsa-boss'];
       return bosses.filter(b => player.completedMissions.includes(b)).length >= 3;
@@ -154,7 +154,7 @@ export const achievementDefs = [
     id: 'memory-master',
     name: 'Memory Master',
     description: 'Clear the Memory Graveyard',
-    icon: '🧠',
+    icon: 'memory-stick',
     condition: (player) => player.completedMissions.includes('dsa-boss'),
     xpBonus: 500,
     rarity: 'epic'
@@ -163,7 +163,7 @@ export const achievementDefs = [
     id: 'flawless',
     name: 'Flawless',
     description: '10 perfect solves in a row',
-    icon: '✨',
+    icon: 'sparkles',
     condition: (player) => player.perfectStreak >= 10,
     xpBonus: 500,
     rarity: 'epic'
@@ -174,7 +174,7 @@ export const achievementDefs = [
     id: 'master-hunter',
     name: 'Master Hunter',
     description: 'Fix 200 bugs',
-    icon: '🌟',
+    icon: 'star',
     condition: (player) => player.completedMissions.length >= 200,
     xpBonus: 1000,
     rarity: 'legendary'
@@ -183,7 +183,7 @@ export const achievementDefs = [
     id: 'streak-30',
     name: 'Legendary Streak',
     description: 'Maintain a 30-day play streak',
-    icon: '🌞',
+    icon: 'sun-medium',
     condition: (player) => player.streak.best >= 30,
     xpBonus: 1000,
     rarity: 'legendary'
@@ -192,7 +192,7 @@ export const achievementDefs = [
     id: 'kernel-hunter',
     name: 'Kernel Hacker',
     description: 'Clear Kernel Fortress',
-    icon: '👾',
+    icon: 'terminal',
     condition: (player) => player.completedMissions.includes('kernel-005'),
     xpBonus: 1000,
     rarity: 'legendary'
@@ -201,7 +201,7 @@ export const achievementDefs = [
     id: 'completionist',
     name: 'Completionist',
     description: 'Clear all zones',
-    icon: '🏆',
+    icon: 'trophy',
     condition: (player) => player.completedMissions.includes('kernel-005'),
     xpBonus: 2000,
     rarity: 'legendary'

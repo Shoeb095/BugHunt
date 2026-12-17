@@ -1,6 +1,7 @@
 import { getChallengeById } from '../data/challenges.js';
 import { navigate } from '../router.js';
 import { createConfetti, formatTime, escapeHtml } from '../utils/helpers.js';
+import { icon, achievementIcon } from '../utils/icons.js';
 
 export function render(params) {
     const result = window.__huntLastResult;
@@ -26,47 +27,43 @@ export function render(params) {
             display: flex;
             justify-content: center;
             align-items: center;
-            background: radial-gradient(circle at center, var(--bg-tertiary), var(--bg-primary));
+            background: var(--bg-primary);
             padding: 2rem;
             color: var(--text-primary);
         }
         
         .results-card {
             background: var(--bg-card);
-            border-radius: var(--radius-lg, 16px);
-            border: 1px solid var(--accent-primary);
-            box-shadow: 0 0 40px rgba(var(--rgb-00ff88), 0.2);
+            border-radius: var(--radius-lg, 12px);
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-lg);
             width: 100%;
             max-width: 600px;
             overflow: hidden;
-            animation: slideUp 0.5s ease-out;
+            animation: slideUp 0.35s ease-out;
         }
         
         @keyframes slideUp {
-            from { transform: translateY(50px); opacity: 0; }
+            from { transform: translateY(20px); opacity: 0; }
             to { transform: translateY(0); opacity: 1; }
         }
         
         .results-header {
             text-align: center;
-            padding: 3rem 2rem 2rem 2rem;
-            background: linear-gradient(to bottom, rgba(var(--rgb-4edea3), 0.1), transparent);
+            padding: 2.5rem 2rem 1.75rem 2rem;
+            border-bottom: 1px solid var(--border-color);
             position: relative;
         }
         
         .victory-title {
             font-family: var(--font-display);
-            font-size: 2.5rem;
+            font-size: 2.25rem;
             color: var(--text-heading);
             margin: 0 0 1rem 0;
-            text-shadow: 0 0 16px -4px rgba(var(--rgb-4edea3), 0.35);
-            animation: pulseText 2s infinite;
         }
         
         @keyframes pulseText {
-            0% { text-shadow: 0 0 16px -4px rgba(var(--rgb-4edea3), 0.35); }
-            50% { text-shadow: 0 0 20px -2px rgba(var(--rgb-4edea3), 0.6), 0 0 12px rgba(var(--rgb-7bd0ff), 0.4); }
-            100% { text-shadow: 0 0 16px -4px rgba(var(--rgb-4edea3), 0.35); }
+            0%, 100% { opacity: 1; }
         }
         
         .stars-container {
@@ -201,13 +198,13 @@ export function render(params) {
     <div class="results-page">
         <div class="results-card">
             <div class="results-header">
-                <h1 class="victory-title">BUG DEFEATED!</h1>
+                <h1 class="victory-title">Bug fixed</h1>
                 <p style="color: var(--text-secondary); margin-bottom: 2rem;">Mission: ${escapeHtml(challenge.title)}</p>
                 
                 <div class="stars-container">
-                    <div class="star" id="star-1">★</div>
-                    <div class="star" id="star-2">★</div>
-                    <div class="star" id="star-3">★</div>
+                    <div class="star" id="star-1">${icon('star', { size: 34, stroke: 1.5 })}</div>
+                    <div class="star" id="star-2">${icon('star', { size: 34, stroke: 1.5 })}</div>
+                    <div class="star" id="star-3">${icon('star', { size: 34, stroke: 1.5 })}</div>
                 </div>
             </div>
             
@@ -234,7 +231,7 @@ export function render(params) {
             ${result.leveledUp ? `
             <div class="level-up-section">
                 <div class="level-up-banner">
-                    🎉 LEVEL UP! You reached Level ${result.newLevel}! 🎉
+                    ${icon('trending-up', { size: 18 })} Level ${result.newLevel} reached
                 </div>
             </div>
             ` : ''}
@@ -244,7 +241,7 @@ export function render(params) {
                 <h4 style="margin:0 0 1rem 0; color:var(--text-heading);">New Achievements!</h4>
                 ${result.achievementsUnlocked.map(a => `
                     <div style="background:var(--bg-tertiary); padding:0.5rem; border-radius:4px; margin-bottom:0.5rem;">
-                        🏆 <strong>${a.name}</strong> - ${a.description}
+                        ${achievementIcon(a, { size: 16 })} <strong>${a.name}</strong>: ${a.description}
                     </div>
                 `).join('')}
             </div>
@@ -252,7 +249,7 @@ export function render(params) {
             
             <div class="explanation-section">
                 <button class="explanation-toggle" id="btn-explain">
-                    What was the bug? <span>▼</span>
+                    What was the bug? ${icon('chevron-down', { size: 16, cls: 'exp-chev' })}
                 </button>
                 <div class="explanation-content" id="explain-content">
                     ${escapeHtml(challenge.explanation) || 'You found the correct solution. Great job!'}
@@ -261,7 +258,7 @@ export function render(params) {
             
             <div class="action-buttons">
                 <button class="btn btn-secondary" id="btn-map">Back to Map</button>
-                <button class="btn btn-primary" id="btn-next">Next Mission →</button>
+                <button class="btn btn-primary" id="btn-next">Next mission${icon('arrow-right', { size: 16, stroke: 2 })}</button>
             </div>
         </div>
     </div>
@@ -291,10 +288,10 @@ export function init(params) {
     btnExplain.addEventListener('click', () => {
         if (contentExplain.style.display === 'block') {
             contentExplain.style.display = 'none';
-            btnExplain.innerHTML = 'What was the bug? <span>▼</span>';
+            btnExplain.classList.remove('is-open');
         } else {
             contentExplain.style.display = 'block';
-            btnExplain.innerHTML = 'What was the bug? <span>▲</span>';
+            btnExplain.classList.add('is-open');
         }
     });
 

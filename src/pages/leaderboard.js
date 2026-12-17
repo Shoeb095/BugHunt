@@ -4,6 +4,9 @@ import { formatNumber, escapeHtml } from '../utils/helpers.js';
 import { getAuthUser } from '../game/auth.js';
 import { apiGetLeaderboard } from '../utils/api.js';
 import { shareText, leaderboardShareText } from '../utils/share.js';
+import { icon } from '../utils/icons.js';
+
+const MEDAL_INK = ['var(--tx-fbbf24)', 'var(--text-muted)', 'var(--tx-fb923c)'];
 
 const SORTS = {
   xp: { label: 'XP', value: p => p.xp, text: p => `${formatNumber(p.xp)} XP` },
@@ -44,7 +47,7 @@ function podiumHtml(top, sortKey) {
   const layout = [3, 1, 0, 2, 4].filter(i => i < top.length);
   const ordered = layout.map(i => top[i]);
   const classes = layout.map(i => `podium-${i + 1}`);
-  const medals = layout.map(i => ['🥇', '🥈', '🥉', '#4', '#5'][i]);
+  const medals = layout.map(i => (i < 3 ? `<span class="medal-disc" style="--m:${MEDAL_INK[i]}" aria-label="Rank ${i + 1}">${i + 1}</span>` : `#${i + 1}`));
   return ordered.map((p, i) => `
     <div class="podium-place ${classes[i]} ${p.isPlayer ? 'is-player' : ''}">
       <div class="podium-avatar">${escapeHtml(p.name.charAt(0).toUpperCase())}</div>
@@ -53,10 +56,10 @@ function podiumHtml(top, sortKey) {
         <div class="podium-name" style="${p.isPlayer ? 'color: var(--accent-primary)' : ''}">
           ${escapeHtml(p.name)}${p.isPlayer ? ' <span class="you-tag">You</span>' : ''}
         </div>
-        ${p.isPlayer ? '<button type="button" class="share-btn" data-share-result title="Copy your result to share">📋 Share Result</button>' : ''}
+        ${p.isPlayer ? `<button type="button" class="share-btn" data-share-result title="Copy your result to share">${icon('share-2', { size: 13 })}Share</button>` : ''}
         <div class="podium-score">${text(p)}</div>
         <div class="podium-meta">
-          ${sortKey !== 'xp' ? `${formatNumber(p.xp)} XP · ` : ''}${p.solved ?? p.bugsFixed} solved · Lvl ${p.level}
+          ${sortKey !== 'xp' ? `${formatNumber(p.xp)} XP · ` : ''}${p.solved ?? p.bugsFixed} solved · Level ${p.level}
         </div>
       </div>
     </div>`).join('');
@@ -74,7 +77,7 @@ function rowsHtml(players, startRank, sortKey) {
           <div class="player-col">
             <div class="avatar-small">${escapeHtml(p.name.charAt(0).toUpperCase())}</div>
             <span class="lb-name">${escapeHtml(p.name)}${p.isPlayer ? ' <span class="you-tag">You</span>' : ''}</span>
-            ${p.isPlayer ? '<button type="button" class="share-btn" data-share-result title="Copy your result to share">📋 Share Result</button>' : ''}
+            ${p.isPlayer ? `<button type="button" class="share-btn" data-share-result title="Copy your result to share">${icon('share-2', { size: 13 })}Share</button>` : ''}
           </div>
         </td>
         <td>${p.level}</td>
@@ -139,7 +142,7 @@ function paint() {
   const rest = sorted.slice(podiumCount);
   const startRank = podiumCount + 1;
 
-  if (count) count.textContent = `🎮 ${sorted.length} Hunter${sorted.length !== 1 ? 's' : ''} Registered`;
+  if (count) count.innerHTML = `${icon('users', { size: 14 })}${sorted.length} player${sorted.length !== 1 ? 's' : ''}`;
   if (podium) {
     podium.innerHTML = hasPodium ? podiumHtml(sorted.slice(0, podiumCount), state.sort) : '';
     podium.style.display = hasPodium ? '' : 'none';
@@ -149,12 +152,12 @@ function paint() {
 
   if (empty) {
     if (state.error) {
-      empty.innerHTML = `<div class="lb-empty"><div class="lb-empty-icon">📡</div><h3>Couldn't reach the server</h3><p>${escapeHtml(state.error)} Showing your own stats for now.</p></div>`;
+      empty.innerHTML = `<div class="lb-empty"><div class="lb-empty-icon">${icon('radio', { size: 26 })}</div><h3>Couldn't reach the server</h3><p>${escapeHtml(state.error)} Showing your own stats for now.</p></div>`;
     } else if (sorted.length < 3) {
       const need = sorted.length <= 1
-        ? 'You are the first hunter on the board. Invite friends to register and compete.'
-        : `Only ${sorted.length} hunters have registered so far. The podium fills in as more join.`;
-      empty.innerHTML = `<div class="lb-empty"><div class="lb-empty-icon">🏁</div><h3>The race is just starting</h3><p>${escapeHtml(need)}</p></div>`;
+        ? 'You are the only one on the board so far. It fills up as friends sign up.'
+        : `${sorted.length} players so far. The podium fills in as more join.`;
+      empty.innerHTML = `<div class="lb-empty"><div class="lb-empty-icon">${icon('flag', { size: 26 })}</div><h3>Just getting started</h3><p>${escapeHtml(need)}</p></div>`;
     } else {
       empty.innerHTML = '';
     }
@@ -167,7 +170,7 @@ function paint() {
   if (stickyBadge) {
     stickyBadge.textContent = isLoggedIn
       ? `Rank #${rank || '—'} of ${sorted.length}`
-      : `Guest View · ${sorted.length} Hunters`;
+      : `${sorted.length} player${sorted.length === 1 ? '' : 's'}`;
   }
 }
 
@@ -187,27 +190,29 @@ export function render(params) {
       .filter-group { display: flex; background: var(--bg-card); border-radius: 20px; padding: 0.25rem; }
       .filter-btn { background: transparent; border: none; color: var(--text-secondary); padding: 0.5rem 1.5rem; border-radius: 15px; cursor: pointer; transition: var(--transition-fast); font-weight: bold; }
       .filter-btn:hover { color: var(--text-primary); }
-      .filter-btn.active { background: var(--accent-primary); color: var(--bg-primary); }
+      .filter-btn.active { background: var(--accent-brand); color: var(--on-brand); }
       
       .podium { display: flex; justify-content: center; align-items: flex-end; gap: 1rem; margin-bottom: 3rem; min-height: 250px; }
       .podium-place { display: flex; flex-direction: column; align-items: center; background: var(--bg-card); border-radius: var(--radius-lg) var(--radius-lg) 0 0; position: relative; width: 140px; }
       
-      .podium-1 { height: 180px; background: linear-gradient(to top, var(--bg-card), rgba(var(--rgb-ffb95f), 0.1)); border: 1px solid var(--bd-ffb95f); border-bottom: none; z-index: 3; box-shadow: 0 -10px 30px rgba(var(--rgb-ffb95f), 0.2); }
-      .podium-2 { height: 140px; background: linear-gradient(to top, var(--bg-card), rgba(var(--rgb-c0c0c0), 0.1)); border: 1px solid var(--bd-c0c0c0); border-bottom: none; z-index: 2; }
-      .podium-4 { height: 90px; width: 120px; background: linear-gradient(to top, var(--bg-card), rgb(var(--brand-rgb) / 0.06)); border: 1px solid var(--border-color); border-bottom: none; }
-      .podium-5 { height: 75px; width: 120px; background: linear-gradient(to top, var(--bg-card), rgb(var(--brand-rgb) / 0.04)); border: 1px solid var(--border-color); border-bottom: none; }
+      .podium-1 { height: 180px; background: var(--bg-card); border: 1px solid var(--bd-ffb95f); border-top-width: 2px; border-bottom: none; z-index: 3; }
+      .podium-2 { height: 140px; background: var(--bg-card); border: 1px solid var(--bd-c0c0c0); border-bottom: none; z-index: 2; }
+      .podium-4 { height: 90px; width: 120px; background: var(--bg-card); border: 1px solid var(--border-color); border-bottom: none; }
+      .podium-5 { height: 75px; width: 120px; background: var(--bg-card); border: 1px solid var(--border-color); border-bottom: none; }
       .podium-4 .podium-avatar, .podium-5 .podium-avatar { width: 50px; height: 50px; top: -25px; font-size: 1.2rem; border: 2px solid var(--border-color); }
       .podium-4 .podium-medal, .podium-5 .podium-medal { font-size: 0.95rem; font-weight: 800; color: var(--text-secondary); top: -8px; right: 0; }
       .podium-4 .podium-info, .podium-5 .podium-info { margin-top: 30px; }
-      .podium-3 { height: 110px; background: linear-gradient(to top, var(--bg-card), rgba(var(--rgb-cd7f32), 0.1)); border: 1px solid var(--bd-cd7f32); border-bottom: none; z-index: 1; }
+      .podium-3 { height: 110px; background: var(--bg-card); border: 1px solid var(--bd-cd7f32); border-bottom: none; z-index: 1; }
       
-      .podium-avatar { width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: bold; position: absolute; top: -30px; background: var(--bg-tertiary); box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+      .podium-avatar { width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: bold; position: absolute; top: -30px; background: var(--bg-tertiary); border: 1px solid var(--border-color); }
       .podium-1 .podium-avatar { width: 80px; height: 80px; top: -40px; border: 3px solid var(--bd-ffb95f); font-size: 2rem; }
       .podium-2 .podium-avatar { border: 3px solid var(--bd-c0c0c0); }
       .podium-3 .podium-avatar { border: 3px solid var(--bd-cd7f32); }
       
-      .podium-medal { position: absolute; top: -10px; right: -5px; font-size: 1.5rem; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); }
-      .podium-1 .podium-medal { top: -15px; right: -10px; font-size: 2rem; }
+      .podium-medal { position: absolute; top: -10px; right: -6px; }
+      .podium-1 .podium-medal { top: -12px; right: -10px; }
+      .medal-disc { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 0.8rem; font-weight: 800; color: var(--m); background: color-mix(in srgb, var(--m) 16%, var(--bg-card)); box-shadow: inset 0 0 0 2px var(--m), 0 2px 6px rgb(var(--scrim-rgb) / calc(0.25 * var(--scrim-k))); }
+      .podium-1 .medal-disc { width: 32px; height: 32px; font-size: 0.95rem; }
       
       .podium-info { text-align: center; margin-top: 40px; padding: 0 0.5rem; width: 100%; }
       .podium-1 .podium-info { margin-top: 50px; }
@@ -238,9 +243,9 @@ export function render(params) {
       .sticky-badge { background: var(--accent-primary); color: var(--bg-primary); padding: 0.2rem 0.8rem; border-radius: 12px; font-size: 0.9rem; }
 
       .lb-empty { text-align: center; padding: 4rem 2rem; color: var(--text-muted); }
-      .lb-empty-icon { font-size: 4rem; margin-bottom: 1rem; }
+      .lb-empty-icon { display: inline-grid; place-items: center; width: 3.25rem; height: 3.25rem; margin-bottom: 0.9rem; border-radius: 1rem; color: var(--accent-primary); background: color-mix(in srgb, var(--accent-primary) 11%, transparent); }
       .lb-empty h3 { color: var(--text-heading); margin-bottom: 0.5rem; }
-      .lb-player-count { background: rgba(var(--rgb-00ff88), 0.1); color: var(--accent-primary); padding: 0.3rem 1rem; border-radius: 20px; font-size: 0.85rem; font-weight: 600; border: 1px solid rgba(var(--rgb-00ff88), 0.2); }
+      .lb-player-count { display: inline-flex; align-items: center; gap: 0.4rem; background: rgba(var(--rgb-00ff88), 0.1); color: var(--accent-primary); padding: 0.3rem 1rem; border-radius: 20px; font-size: 0.85rem; font-weight: 600; border: 1px solid rgba(var(--rgb-00ff88), 0.2); }
       
       .lb-table-container { overflow-x: auto; }
       @media (max-width: 480px) {
@@ -253,7 +258,7 @@ export function render(params) {
         .lb-table th.hide-mobile, .lb-table td.hide-mobile { display: none; }
       }
       .lb-name { overflow-wrap: anywhere; }
-      .share-btn { background: transparent; color: var(--accent-primary); border: 1px solid rgba(var(--rgb-4edea3), 0.4); border-radius: 999px; padding: 0.15rem 0.65rem; font-size: 0.72rem; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 0.15s ease; }
+      .share-btn { display: inline-flex; align-items: center; gap: 0.3rem; background: transparent; color: var(--accent-primary); border: 1px solid rgba(var(--rgb-4edea3), 0.4); border-radius: 999px; padding: 0.15rem 0.65rem; font-size: 0.72rem; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 0.15s ease; }
       .share-btn:hover { background: rgba(var(--rgb-4edea3), 0.12); }
       .podium-info .share-btn { margin-top: 0.4rem; }
       .player-col .share-btn { margin-left: auto; }
@@ -266,10 +271,10 @@ export function render(params) {
 
     <div class="container page animate-fadeIn">
       <div class="lb-header">
-        <h1 class="lb-title">👑 Global Rankings 👑</h1>
-        <p class="lb-subtitle">Real progress from all registered hunters</p>
+        <h1 class="lb-title">Leaderboard</h1>
+        <p class="lb-subtitle">Everyone who has signed up, ranked by real progress.</p>
         <div style="margin-top: 0.75rem;">
-          <span class="lb-player-count">🎮 Loading hunters…</span>
+          <span class="lb-player-count">Loading…</span>
         </div>
       </div>
 
@@ -286,10 +291,10 @@ export function render(params) {
           <thead>
             <tr>
               <th class="rank-col">Rank</th>
-              <th>Hunter</th>
+              <th>Player</th>
               <th>Level</th>
               <th>XP</th>
-              <th>Bugs Fixed</th>
+              <th>Bugs fixed</th>
               <th class="hide-mobile">Streak</th>
             </tr>
           </thead>
@@ -311,16 +316,16 @@ export function render(params) {
           <div class="sticky-stats">
             <span class="hide-mobile" style="color: var(--accent-xp); margin-right: 1rem;">${formatNumber(me.xp)} XP</span>
             <span class="hide-mobile" style="color: var(--accent-tertiary); margin-right: 1rem;">${me.bugsFixed} Bugs</span>
-            <button type="button" class="share-btn" data-share-result>📋 Share Result</button>
+            <button type="button" class="share-btn" data-share-result>${icon('share-2', { size: 13 })}Share</button>
           </div>
         ` : `
           <div class="sticky-rank">
-            <div class="avatar-small">?</div>
+            <div class="avatar-small">${icon('user', { size: 15 })}</div>
             <span style="font-size: 0.95rem; color: var(--text-secondary);">Sign in to track your rank</span>
-            <span class="sticky-badge">Guest View</span>
+            <span class="sticky-badge">Guest</span>
           </div>
           <div class="sticky-stats">
-            <a href="#/" style="color: var(--accent-primary); font-weight: 700; text-decoration: none; font-size: 0.9rem;">Sign In &rarr;</a>
+            <a href="#/" style="color: var(--accent-primary); font-weight: 700; text-decoration: none; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 0.3rem;">Sign in${icon('arrow-right', { size: 15, stroke: 2 })}</a>
           </div>
         `}
       </div>

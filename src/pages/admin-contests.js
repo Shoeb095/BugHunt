@@ -5,6 +5,7 @@ import {
   apiAdminContests, apiAdminSaveContest, apiAdminDeleteContest, apiAdminContestStandings
 } from '../utils/api.js';
 import { escapeHtml, showToast } from '../utils/helpers.js';
+import { icon } from '../utils/icons.js';
 import { catalogItem, MODULE_BY_ID, LANGUAGE_LABEL } from '../data/catalog.js';
 import { challenges } from '../data/challenges.js';
 import { vivaItems, recallItems, debugItems } from '../data/interview-vault.js';
@@ -51,7 +52,7 @@ export function standingsCsv(rows) {
   return [head, ...rows.map(r => [r.rank, r.username, r.score, r.solved, r.tab_switches, r.finished_at || ''])].map(r => r.map(cell).join(',')).join('\r\n');
 }
 
-const statusBadge = (s) => `<span class="ad-badge ${s === 'live' ? 'on' : s === 'ended' ? 'off' : 'signup'}">${s === 'live' ? '● Live' : s === 'ended' ? 'Ended' : 'Upcoming'}</span>`;
+const statusBadge = (s) => `<span class="ad-badge ${s === 'live' ? 'on' : s === 'ended' ? 'off' : 'signup'}">${s === 'live' ? 'Live' : s === 'ended' ? 'Ended' : 'Upcoming'}</span>`;
 const whenShort = (iso) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
 function pickerResults(cs) {
@@ -77,7 +78,7 @@ function formHtml(cs) {
         <label>Link name (URL slug) <input class="ad-input" data-cfield="slug" maxlength="40" value="${escapeHtml(f.slug)}" placeholder="snist-2026"></label>
         <div class="ct-link">
           <code id="ct-link-preview">${escapeHtml(contestLink(f.slug || 'your-link'))}</code>
-          <button type="button" class="ad-btn" data-ccopy="${escapeHtml(f.slug)}" ${CONTEST_SLUG_REGEX.test(f.slug) ? '' : 'disabled'}>📋 Copy Contest Link</button>
+          <button type="button" class="ad-btn" data-ccopy="${escapeHtml(f.slug)}" ${CONTEST_SLUG_REGEX.test(f.slug) ? '' : 'disabled'}>${icon('copy', { size: 15 })}Copy contest link</button>
         </div>
         <label class="ct-wide">Description (shown to students) <textarea class="ad-input" data-cfield="description" rows="2" maxlength="600">${escapeHtml(f.description)}</textarea></label>
         <label>Join PIN (optional, 4 digits) <input class="ad-input" data-cfield="join_pin" inputmode="numeric" maxlength="4" value="${escapeHtml(f.join_pin || '')}" placeholder="e.g. 4821"></label>
@@ -94,7 +95,7 @@ function formHtml(cs) {
           <div class="ct-picker-head"><strong>Questions</strong> <span class="ad-subline">${f.challenge_ids.length}/${MAX_CONTEST_QUESTIONS} picked · ${total} points in total</span></div>
           <div class="ct-selected">${f.challenge_ids.length ? f.challenge_ids.map(id => {
             const e = catalogItem(id);
-            return `<span class="ct-chip">${escapeHtml(e ? e.title : id)} <small>${escapeHtml(e ? MODULE_BY_ID[e.module].short : '')} · ${contestPoints(id)} pts</small><button type="button" aria-label="Remove" data-cremove="${escapeHtml(id)}">✕</button></span>`;
+            return `<span class="ct-chip">${escapeHtml(e ? e.title : id)} <small>${escapeHtml(e ? MODULE_BY_ID[e.module].short : '')} · ${contestPoints(id)} pts</small><button type="button" aria-label="Remove" data-cremove="${escapeHtml(id)}" aria-label="Remove">${icon('x', { size: 13 })}</button></span>`;
           }).join('') : '<span class="ad-subline">Pick questions below.</span>'}</div>
           <div class="ad-pills">${modBtn('bughunt')}${modBtn('interview')}${modBtn('codeiq')}${modBtn('boss')}</div>
           <div class="ad-pills">${langBtn('all', 'All')}${['c', 'cpp', 'java', 'python'].map(l => langBtn(l, LANGUAGE_LABEL[l])).join('')}
@@ -124,7 +125,7 @@ function listHtml(cs) {
       <td class="ad-num">${c.challenge_ids.length}</td>
       <td class="ad-num">${c.participants}</td>
       <td class="ad-actions">
-        <button type="button" class="ad-btn" data-ccopy="${escapeHtml(c.slug)}">📋 Link</button>
+        <button type="button" class="ad-btn" data-ccopy="${escapeHtml(c.slug)}">${icon('link', { size: 15 })}Link</button>
         <button type="button" class="ad-btn" data-cstandings="${c.id}">Standings</button>
         <button type="button" class="ad-btn" data-cedit="${c.id}">Edit</button>
         <button type="button" class="ad-btn danger" data-cdelete="${c.id}">Delete</button>
@@ -152,8 +153,8 @@ function standingsHtml(cs) {
       <div class="ad-toolbar">
         <h2>Live standings: ${escapeHtml(s.title)} ${statusBadge(s.status)}</h2>
         <div class="ad-pills">
-          <button type="button" class="ad-btn" data-cstandings="${s.id}">↻ Refresh</button>
-          <button type="button" class="ad-btn" data-cexport="${s.id}" ${s.rows.length ? '' : 'disabled'}>⬇ Export CSV</button>
+          <button type="button" class="ad-btn" data-cstandings="${s.id}">${icon('refresh-cw', { size: 15 })}Refresh</button>
+          <button type="button" class="ad-btn" data-cexport="${s.id}" ${s.rows.length ? '' : 'disabled'}>${icon('download', { size: 15 })}Export CSV</button>
         </div>
       </div>
       <div class="ad-scroll"><table class="ad-table">

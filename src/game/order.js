@@ -7,6 +7,7 @@
 import { load, save, KEYS } from '../utils/storage.js';
 import { apiRotateShuffle } from '../utils/api.js';
 import { showToast } from '../utils/helpers.js';
+import { icon } from '../utils/icons.js';
 
 export const ORDER_CHANGED_EVENT = 'hunt:orderchange';
 
@@ -89,7 +90,7 @@ export async function rerollOrder() {
 /** The "Shuffle Order" button used in the practice views (hidden for guests, who have no account to seed from). */
 export function shuffleButtonHtml(extraClass = '') {
   if (!canShuffle()) return '';
-  return `<button type="button" class="shuffle-order-btn ${extraClass}" data-shuffle-order title="Re-roll the order of questions for your account. Your solved questions stay solved."><span class="material-symbols-outlined" aria-hidden="true">shuffle</span>Shuffle order</button>`;
+  return `<button type="button" class="shuffle-order-btn ${extraClass}" data-shuffle-order title="Deal the questions in a new order. Solved ones stay solved.">${icon('shuffle', { size: 16 })}Shuffle order</button>`;
 }
 
 if (typeof document !== 'undefined') {

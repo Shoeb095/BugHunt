@@ -7,6 +7,7 @@ import { feedbackBarHtml } from '../game/feedback.js';
 import { completeErrorCase, hasCompletedErrorCase } from '../game/player.js';
 import { errorCaseXp } from '../game/xp-ladder.js';
 import { showToast } from '../utils/helpers.js';
+import { icon, langIcon } from '../utils/icons.js';
 
 let selectedCategory = 'all';
 let searchQuery = '';
@@ -253,14 +254,14 @@ export function render(params) {
 
   <div class="errors-page">
     <div class="errors-header">
-      <h1>Why Did It Fail?</h1>
-      <p>Error Academy & Root-Cause Encyclopedia. Learn why compilers reject code, how CPU faults happen, and how to avoid them.</p>
+      <h1>Why it failed</h1>
+      <p>Real compiler and runtime errors. Each one shows the broken code, the fix and how to avoid it next time.</p>
     </div>
 
     <!-- Controls -->
     <div class="errors-controls">
       <div class="category-tabs" id="errors-lang-bar" role="group" aria-label="Language">
-        ${TRACKS.map(t => `<button class="cat-tab ${track === t.id ? 'active' : ''}" data-track="${t.id}" aria-pressed="${track === t.id}">${escapeHtml(t.label)}</button>`).join('')}
+        ${TRACKS.map(t => `<button class="cat-tab ${track === t.id ? 'active' : ''}" data-track="${t.id}" aria-pressed="${track === t.id}">${langIcon(t.id, { size: 15 })}${escapeHtml(t.id === 'all' ? 'All' : t.label)}</button>`).join('')}
       </div>
       <div class="category-tabs">
         ${errorCategories.map(c => `
@@ -301,34 +302,34 @@ export function render(params) {
           <div class="code-comparison-grid">
             <div class="snippet-box">
               <div class="snippet-header header-broken">
-                <span>✕ BROKEN CODE</span>
+                <span class="with-ico">${icon('circle-x', { size: 15 })}Broken</span>
               </div>
               <pre class="snippet-code">${escapeHtml(err.brokenCode)}</pre>
             </div>
 
             <div class="snippet-box">
               <div class="snippet-header header-fixed">
-                <span>✓ CORRECTED CODE</span>
+                <span class="with-ico">${icon('circle-check', { size: 15 })}Fixed</span>
               </div>
               <pre class="snippet-code">${escapeHtml(err.fixedCode)}</pre>
             </div>
           </div>
 
           <!-- Compiler Diagnostic -->
-          <div style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.35rem; font-family: var(--font-code);">
-            SIMULATED COMPILER / RUNTIME OUTPUT:
+          <div style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.35rem; font-family: var(--font-body);">
+            What the compiler or runtime says
           </div>
           <pre class="compiler-trace-box">${escapeHtml(err.compilerMessage)}</pre>
 
           <!-- Prevention Tip -->
           <div class="prevention-box">
-            <span>💡</span>
-            <div><strong>How to prevent this:</strong> ${escapeHtml(err.preventionTip)}</div>
+            ${icon('lightbulb', { size: 18, cls: 'prev-ico' })}
+            <div><strong>Avoid it:</strong> ${escapeHtml(err.preventionTip)}</div>
           </div>
           <div class="study-row">
             ${hasCompletedErrorCase(err.id)
-              ? '<span class="study-done">✓ Studied</span>'
-              : `<button type="button" class="study-btn" data-study="${escapeHtml(err.id)}">✓ I understand this case (+${errorCaseXp(err.severity)} XP)</button>`}
+              ? `<span class="study-done">${icon('circle-check', { size: 15 })}Studied</span>`
+              : `<button type="button" class="study-btn" data-study="${escapeHtml(err.id)}">${icon('check', { size: 15, stroke: 2.2 })}Got it (+${errorCaseXp(err.severity)} XP)</button>`}
           </div>
           ${feedbackBarHtml({ id: err.id, title: err.title, module: 'errors', language: err.language })}
         </div>
@@ -345,7 +346,7 @@ export function init(params) {
       const err = getAllErrors().find(e => e.id === btn.dataset.study);
       if (!err) return;
       const r = completeErrorCase(err.id, errorCaseXp(err.severity));
-      btn.outerHTML = '<span class="study-done">✓ Studied</span>';
+      btn.outerHTML = `<span class="study-done">${icon('circle-check', { size: 15 })}Studied</span>`;
       showToast(r.firstTime ? `Case studied: +${r.xpEarned} XP` : 'Already studied.', r.firstTime ? 'success' : 'info');
     });
   });

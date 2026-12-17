@@ -10,6 +10,10 @@ import { escapeHtml } from '../utils/helpers.js';
 import { getTrack, setTrack } from '../utils/track.js';
 import { orderByDifficulty, shuffleButtonHtml } from '../game/order.js';
 import { mockTimerControlHtml } from '../game/mock-timer.js';
+import { icon, zoneIcon, langIcon } from '../utils/icons.js';
+
+const ZONE_INK = ['var(--mod-hunt)', 'var(--mod-learn)', 'var(--mod-errors)', 'var(--mod-codeiq)', 'var(--mod-boss)', 'var(--mod-vault)'];
+const exploreLabel = (count) => `${count} mission${count === 1 ? '' : 's'}${icon('arrow-right', { size: 15, stroke: 2 })}`;
 
 let activeLanguage = 'all';
 let activeDifficulty = 'all';
@@ -276,16 +280,18 @@ export function render(params) {
       }
 
       .zone-icon-box {
-        width: 44px;
-        height: 44px;
-        border-radius: var(--radius-md);
-        background: var(--bg-tertiary);
-        border: 1px solid var(--border-color);
+        width: 46px;
+        height: 46px;
+        flex-shrink: 0;
+        border-radius: 0.8rem;
+        color: var(--zone-ink, var(--accent-primary));
+        background: color-mix(in srgb, var(--zone-ink, var(--accent-primary)) 11%, transparent);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--zone-ink, var(--accent-primary)) 22%, transparent);
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.4rem;
       }
+      .zone-card.locked .zone-icon-box { color: var(--text-muted); background: var(--bg-tertiary); box-shadow: inset 0 0 0 1px var(--border-color); }
 
       .zone-card-title {
         font-size: 1.15rem;
@@ -297,7 +303,7 @@ export function render(params) {
       .zone-card-req {
         font-size: 0.75rem;
         color: var(--text-muted);
-        text-transform: uppercase;
+        text-transform: none;
         font-weight: 600;
       }
 
@@ -311,15 +317,15 @@ export function render(params) {
       }
 
       .status-cleared {
-        background: rgba(var(--rgb-3fb950), 0.15);
+        background: rgba(var(--rgb-3fb950), 0.12);
         color: var(--accent-primary);
         border: 1px solid rgba(var(--rgb-3fb950), 0.3);
       }
 
       .status-available {
-        background: rgba(var(--rgb-58a6ff), 0.15);
-        color: var(--accent-secondary);
-        border: 1px solid rgba(var(--rgb-58a6ff), 0.3);
+        background: var(--bg-tertiary);
+        color: var(--text-secondary);
+        border: 1px solid var(--border-color);
       }
 
       .status-locked {
@@ -395,9 +401,9 @@ export function render(params) {
       }
 
       .btn-explore-zone:hover:not(:disabled) {
-        background: var(--bg-283038);
-        border-color: var(--bd-58a6ff);
-        color: var(--tx-58a6ff);
+        background: var(--bg-tertiary);
+        border-color: var(--accent-brand);
+        color: var(--text-heading);
       }
 
       .btn-explore-zone:disabled {
@@ -409,8 +415,7 @@ export function render(params) {
       .missions-drawer-overlay {
         position: fixed;
         inset: 0;
-        background: rgb(var(--scrim-rgb) / calc(0.65 * var(--scrim-k)));
-        backdrop-filter: blur(4px);
+        background: var(--scrim);
         z-index: 1000;
         display: none;
         align-items: center;
@@ -423,7 +428,7 @@ export function render(params) {
       }
 
       .missions-drawer {
-        background: var(--bg-secondary);
+        background: var(--bg-card);
         border: 1px solid var(--border-color);
         border-radius: var(--radius-lg);
         width: 100%;
@@ -432,7 +437,7 @@ export function render(params) {
         display: flex;
         flex-direction: column;
         overflow: hidden;
-        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+        box-shadow: var(--shadow-lg);
       }
 
       .drawer-header {
@@ -584,9 +589,9 @@ export function render(params) {
       }
 
       .btn-solve-bug:hover {
-        background: var(--accent-secondary);
-        color: #0d1117;
-        border-color: var(--accent-secondary);
+        background: var(--accent-brand);
+        color: var(--on-brand);
+        border-color: var(--accent-brand);
       }
 
       .btn-solve-bug.solved {
@@ -599,21 +604,21 @@ export function render(params) {
     ${guest ? previewBannerHtml() : ''}
     <div class="map-topbar">
       <div class="map-title-area">
-        <h1>Debugging Missions & Zones</h1>
-        <p>Explore progressive debugging territories calibrated for C, C++, Java, and Python.</p>
+        <h1>Bug Hunt</h1>
+        <p>Six zones, easiest first. New zones open as you level up.</p>
       </div>
 
       <div class="map-stats-strip">
         <div class="map-stat-item">
-          <span class="map-stat-label">Hunter Level</span>
+          <span class="map-stat-label">Level</span>
           <span class="map-stat-val">Lvl ${currentLevel.level} · ${currentLevel.rank.name}</span>
         </div>
         <div class="map-stat-item">
-          <span class="map-stat-label">Total XP</span>
+          <span class="map-stat-label">XP</span>
           <span class="map-stat-val">${player.xp}</span>
         </div>
         <div class="map-stat-item">
-          <span class="map-stat-label">Missions Solved</span>
+          <span class="map-stat-label">Solved</span>
           <span class="map-stat-val">${player.completedMissions ? player.completedMissions.length : 0}</span>
         </div>
       </div>
@@ -622,11 +627,8 @@ export function render(params) {
     <!-- Filter and Search Row -->
     <div class="map-controls-row">
       <div class="lang-filter-group" id="lang-filter-bar">
-        <button class="lang-btn ${activeLanguage === 'all' ? 'active' : ''}" data-lang="all">All Languages</button>
-        <button class="lang-btn ${activeLanguage === 'c' ? 'active' : ''}" data-lang="c">C (GCC)</button>
-        <button class="lang-btn ${activeLanguage === 'cpp' ? 'active' : ''}" data-lang="cpp">C++ (Clang)</button>
-        <button class="lang-btn ${activeLanguage === 'java' ? 'active' : ''}" data-lang="java">Java (OpenJDK)</button>
-        <button class="lang-btn ${activeLanguage === 'python' ? 'active' : ''}" data-lang="python">Python (3.12)</button>
+        ${[['all', 'All'], ['c', 'C'], ['cpp', 'C++'], ['java', 'Java'], ['python', 'Python']].map(([id, label]) =>
+          `<button class="lang-btn ${activeLanguage === id ? 'active' : ''}" data-lang="${id}">${langIcon(id, { size: 16 })}<span>${label}</span></button>`).join('')}
       </div>
 
       <div class="diff-filter-group" id="diff-filter-bar">
@@ -640,7 +642,7 @@ export function render(params) {
         type="text" 
         class="map-search-input" 
         id="map-search" 
-        placeholder="Search bugs by keyword or tag..."
+        placeholder="Search missions"
         value="${searchQuery}"
       />
       ${shuffleButtonHtml()}
@@ -649,7 +651,7 @@ export function render(params) {
 
     <!-- Zones Grid -->
     <div class="zones-grid" id="zones-grid">
-      ${zones.map(z => {
+      ${zones.map((z, zi) => {
         const isLocked = z.requiredLevel > currentLevel.level;
         const progress = getZoneProgress(z.id, player.completedMissions) || { completed: 0, total: 1, percentage: 0 };
         const isCleared = progress.completed === progress.total && progress.total > 0;
@@ -663,14 +665,14 @@ export function render(params) {
         });
 
         return `
-        <div class="zone-card ${isLocked ? 'locked' : ''}" data-zone-id="${z.id}">
+        <div class="zone-card ${isLocked ? 'locked' : ''}" data-zone-id="${z.id}" style="--zone-ink:${ZONE_INK[zi % ZONE_INK.length]}">
           <div>
             <div class="zone-card-header">
               <div class="zone-badge-wrap">
-                <div class="zone-icon-box">${z.icon}</div>
+                <div class="zone-icon-box">${zoneIcon(z, { size: 22 })}</div>
                 <div>
                   <h3 class="zone-card-title">${z.name}</h3>
-                  <span class="zone-card-req">Required Lvl ${z.requiredLevel}</span>
+                  <span class="zone-card-req">${z.requiredLevel > 1 ? `From level ${z.requiredLevel}` : `Start here`}</span>
                 </div>
               </div>
               <span class="zone-status-pill ${isLocked ? 'status-locked' : (isCleared ? 'status-cleared' : 'status-available')}">
@@ -680,22 +682,16 @@ export function render(params) {
 
             <p class="zone-card-desc">${z.description}</p>
 
-            <div class="zone-langs-supported">
-              <span class="mini-lang-tag">C</span>
-              <span class="mini-lang-tag">C++</span>
-              <span class="mini-lang-tag">Java</span>
-              <span class="mini-lang-tag">Python</span>
-            </div>
           </div>
 
           <div>
             <div class="zone-progress-box">
               <div class="zone-progress-label">
-                <span>Progress (${progress.completed}/${progress.total})</span>
+                <span>${progress.completed} / ${progress.total}</span>
                 <span>${Math.round(progress.percentage)}%</span>
               </div>
               <div class="zone-progress-bar">
-                <div class="zone-progress-fill" style="width: ${progress.percentage}%;"></div>
+                <div class="zone-progress-fill fill-grow" style="width: ${progress.percentage}%;"></div>
               </div>
             </div>
 
@@ -705,7 +701,7 @@ export function render(params) {
               ${isLocked && !guest ? 'disabled' : ''}
               ${isLocked && guest ? 'data-preview-signup' : ''}
             >
-              ${isLocked ? (guest ? '🔒 Sign up free to unlock' : `🔒 Unlocks at Level ${z.requiredLevel}`) : `Explore Challenges (${filteredMatches.length})`}
+              ${isLocked ? `${icon('lock', { size: 15 })}${guest ? 'Sign up to unlock' : `Opens at level ${z.requiredLevel}`}` : exploreLabel(filteredMatches.length)}
             </button>
           </div>
         </div>
@@ -721,7 +717,7 @@ export function render(params) {
             <h2 id="drawer-zone-title"><span id="drawer-icon"></span> <span id="drawer-name">Zone Title</span></h2>
             <p id="drawer-zone-desc">Zone mission description</p>
           </div>
-          <button class="btn-close-drawer" id="btn-close-drawer">✕</button>
+          <button class="btn-close-drawer" id="btn-close-drawer" aria-label="Close">${icon('x', { size: 20 })}</button>
         </div>
 
         <div class="drawer-diff-bar" id="drawer-diff-bar">
@@ -766,7 +762,7 @@ export function init(params) {
     if (!zone) return;
 
     document.getElementById('drawer-name').textContent = zone.name;
-    document.getElementById('drawer-icon').textContent = zone.icon;
+    document.getElementById('drawer-icon').innerHTML = zoneIcon(zone, { size: 22 });
     document.getElementById('drawer-zone-desc').textContent = zone.description;
 
     let challenges = (zone.challenges || [])
@@ -817,13 +813,13 @@ export function init(params) {
         <div class="mission-item preview-locked">
           <div class="mission-item-info">
             <div class="mission-item-title">
-              <span>🔒</span>
+              ${icon('lock', { size: 15, cls: 'mi-ico' })}
               <span>${ch.title}</span>
               <span class="lang-pill">${langLabel}</span>
               <span class="diff-pill diff-${diffClass}">${ch.difficulty}</span>
               ${ch.isBoss ? '<span class="boss-pill">Boss</span>' : ''}
             </div>
-            <div class="mission-item-meta"><span class="preview-lock-badge">🔒 ${escapeHtml(unlockAllText())}</span></div>
+            <div class="mission-item-meta"><span class="preview-lock-badge">${icon('lock', { size: 12 })}${escapeHtml(unlockAllText())}</span></div>
           </div>
           <button class="btn-solve-bug locked" data-preview-signup>Sign up free</button>
         </div>`;
@@ -832,7 +828,7 @@ export function init(params) {
         <div class="mission-item ${completed ? 'completed' : ''}">
           <div class="mission-item-info">
             <div class="mission-item-title">
-              <span>${completed ? '✓' : '•'}</span>
+              ${completed ? icon('circle-check', { size: 16, cls: 'mi-ico is-done' }) : icon('circle', { size: 16, cls: 'mi-ico' })}
               <span>${ch.title}</span>
               <span class="lang-pill">${langLabel}</span>
               <span class="diff-pill diff-${diffClass}">${ch.difficulty}</span>
@@ -888,7 +884,7 @@ export function init(params) {
           return langOk && diffOk;
         })
         .length;
-      btn.textContent = `Explore Challenges (${count})`;
+      btn.innerHTML = exploreLabel(count);
     });
   }
 

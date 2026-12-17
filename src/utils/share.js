@@ -1,4 +1,4 @@
-// share.js — one-click "Share Result": builds a short summary and copies it to the clipboard.
+// share.js: one-click "Share Result": builds a short summary and copies it to the clipboard.
 import { showToast } from './helpers.js';
 import { apiGetLeaderboard } from './api.js';
 import { getAuthUser } from '../game/auth.js';
@@ -66,7 +66,7 @@ const rankLine = (rank, total) => (rank ? `Rank #${rank}${total ? ` of ${total}`
 /** Share text for a solved mission. `stats` = { level, bugsFixed }. */
 export function challengeShareText({ challenge, result, stats, rank, total }) {
   const lang = { c: 'C', cpp: 'C++', java: 'Java', python: 'Python' }[challenge.language] || String(challenge.language || '').toUpperCase();
-  const lines = [`🐛 Bug squashed on BUG HUNT!`];
+  const lines = [`Bug fixed on Bug Hunt`];
   const reward = result && result.isFirstCompletion && result.xpEarned ? ` · +${result.xpEarned} XP` : '';
   lines.push(`"${challenge.title}" (${lang})${reward}`);
   if (stats && !(result && result.isPreview)) {
@@ -78,7 +78,7 @@ export function challengeShareText({ challenge, result, stats, rank, total }) {
 
 /** Share text for the leaderboard row. */
 export function leaderboardShareText({ rank, total, xp, level, bugsFixed }) {
-  const lines = [`🏆 My BUG HUNT standing: ${rankLine(rank, total) || 'on the leaderboard'}`];
+  const lines = [`My Bug Hunt standing: ${rankLine(rank, total) || 'on the leaderboard'}`];
   lines.push(`Level ${level} · ${Number(xp).toLocaleString('en-US')} XP · ${bugsFixed} bug${bugsFixed === 1 ? '' : 's'} fixed`);
   lines.push(`Think you can beat it? ${SHARE_URL}`);
   return lines.join('\n');

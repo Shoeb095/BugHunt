@@ -5,6 +5,7 @@ import { escapeHtml, showToast } from '../utils/helpers.js';
 import { LESSON_LANGUAGES } from '../data/lesson-examples.js';
 import { getTrack, setTrack } from '../utils/track.js';
 import { feedbackBarHtml, recordAttempt } from '../game/feedback.js';
+import { icon, langIcon } from '../utils/icons.js';
 
 let activeCategory = 'all';
 let activeLessonId = null;
@@ -84,9 +85,9 @@ export function render(params) {
     <!-- Header -->
     <div class="flex justify-between items-start flex-wrap gap-4">
       <div class="flex flex-col gap-1">
-        <h1 class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">Learn the Basics</h1>
+        <h1 class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">Learn the basics</h1>
         <p class="font-body-md text-body-md text-on-surface-variant">
-          ${allLessons.length} bite-sized interactive lessons across C, C++, Java and Python: syntax, memory, algorithms and concurrency.
+          ${allLessons.length} short lessons, each with the same example in C, C++, Java and Python.
         </p>
       </div>
 
@@ -133,7 +134,7 @@ export function render(params) {
                   ${CATEGORY_TAGS[l.category] || l.category}
                 </span>
                 <span class="flex items-center gap-1">
-                  <span class="material-symbols-outlined text-xs">timer</span>
+                  ${icon('timer', { size: 13 })}
                   <span>${l.minutes || 4} min</span>
                 </span>
               </div>
@@ -182,7 +183,7 @@ function lessonExampleHtml(lesson) {
   const track = getTrack();
   const active = track === 'all' ? 'c' : track;
   const tabs = LESSON_LANGUAGES.map(l => `<button type="button" role="tab" aria-selected="${l.id === active}" data-lesson-lang="${l.id}"
-      class="px-2.5 py-1 rounded text-xs font-semibold cursor-pointer border ${l.id === active ? 'bg-primary text-on-primary border-primary' : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-on-surface'}">${l.label}</button>`).join('');
+      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold cursor-pointer border ${l.id === active ? 'bg-primary text-on-primary border-primary' : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-on-surface'}">${langIcon(l.id, { size: 13 })}${l.label}</button>`).join('');
   return `<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-code-sm">
       <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
         <div class="text-xs text-outline font-semibold">Practical Example</div>
@@ -202,10 +203,10 @@ function renderLessonModal(lesson, number) {
           <!-- Modal Header -->
           <div class="p-5 border-b border-outline-variant flex justify-between items-center bg-surface-container-low sticky top-0 z-10">
             <div>
-              <span class="font-label-sm text-label-sm text-primary uppercase font-bold tracking-wider">Lesson ${number} of ${getAllLessons().length}</span>
+              <span class="font-label-sm text-label-sm text-primary font-semibold">Lesson ${number} of ${getAllLessons().length}</span>
               <h2 class="font-headline-md text-headline-md font-bold text-on-surface mt-0.5">${escapeHtml(lesson.title)}</h2>
             </div>
-            <button class="text-outline hover:text-on-surface text-xl p-1 cursor-pointer bg-transparent border-none" id="btn-close-lesson" aria-label="Close lesson">✕</button>
+            <button class="text-outline hover:text-on-surface text-xl p-1 cursor-pointer bg-transparent border-none" id="btn-close-lesson" aria-label="Close lesson">${icon('x', { size: 20 })}</button>
           </div>
 
           <!-- Modal Body -->
@@ -221,7 +222,7 @@ function renderLessonModal(lesson, number) {
             <!-- Common Trap -->
             <div class="bg-surface-container p-3.5 rounded-lg border border-secondary/30">
               <div class="font-semibold text-secondary text-xs uppercase flex items-center gap-1 mb-1">
-                <span class="material-symbols-outlined text-sm">warning</span>
+                ${icon('triangle-alert', { size: 15 })}
                 <span>Common Traps &amp; Defects:</span>
               </div>
               <ul class="text-xs text-on-surface-variant m-0 pl-4 list-disc leading-relaxed flex flex-col gap-1">
@@ -264,7 +265,7 @@ function renderLessonModal(lesson, number) {
           <div class="p-4 border-t border-outline-variant flex justify-between items-center bg-surface-container-low sticky bottom-0">
             <span class="font-label-sm text-label-sm text-primary" id="lesson-reward-label">${done ? 'Already completed' : `+${LESSON_XP} XP`}</span>
             <button class="px-5 py-2 bg-primary hover:bg-primary-container text-on-primary font-label-md font-bold rounded cursor-pointer disabled:opacity-60 disabled:cursor-default" id="btn-complete-lesson-action" ${done ? 'disabled' : ''}>
-              ${done ? 'Completed ✓' : `Mark Complete (+${LESSON_XP} XP)`}
+              ${done ? 'Completed' : `Mark complete (+${LESSON_XP} XP)`}
             </button>
           </div>
         </div>
@@ -350,10 +351,10 @@ export function init(params) {
       const fixed = isExerciseCorrect(lesson, exInput.value);
       recordAttempt({ id: lesson.id, title: lesson.title, module: 'learn', language: '' }, fixed);
       if (fixed) {
-        exFeedback.textContent = '✓ Correct!';
+        exFeedback.textContent = 'Correct.';
         exFeedback.className = 'text-xs text-primary font-semibold';
       } else {
-        exFeedback.textContent = '✕ Not quite. Re-read the concept or show the hint.';
+        exFeedback.textContent = 'Not quite. Re-read the concept or open the hint.';
         exFeedback.className = 'text-xs text-error';
       }
     });
@@ -381,7 +382,7 @@ export function init(params) {
           const bonus = checkFirstTry[lesson.id] === true && !hasCompletedLesson(lesson.id);
           if (bonus && rewardLabel && completeLabelBtn) {
             rewardLabel.textContent = `+${LESSON_XP + LESSON_CHECK_BONUS} XP`;
-            completeLabelBtn.textContent = `Mark Complete (+${LESSON_XP + LESSON_CHECK_BONUS} XP)`;
+            completeLabelBtn.textContent = `Mark complete (+${LESSON_XP + LESSON_CHECK_BONUS} XP)`;
           }
           showToast(bonus ? `Correct on the first try! +${LESSON_CHECK_BONUS} XP bonus unlocked.` : 'Correct!', 'success');
         } else {

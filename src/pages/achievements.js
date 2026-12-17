@@ -1,6 +1,7 @@
 import { getUnlockedAchievements, getLockedAchievements, getTotalAchievements, getAchievementProgress } from '../game/achievements.js';
 import { achievementDefs } from '../data/achievements-data.js';
 import { getPlayer } from '../game/player.js';
+import { icon, achievementIcon } from '../utils/icons.js';
 
 export function render(params) {
   const player = getPlayer();
@@ -59,7 +60,8 @@ export function render(params) {
       .rarity-filters { display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
       .rarity-btn { background: transparent; border: 1px solid; padding: 0.4rem 1rem; border-radius: 20px; cursor: pointer; transition: var(--transition-fast); font-size: 0.85rem; font-weight: bold; }
       .rarity-btn:hover { background: rgb(var(--ink) / calc(0.1 * var(--ink-k))); }
-      .rarity-btn.active { background: currentColor; color: var(--tx-000000) !important; }
+      .rarity-btn.active { background: color-mix(in srgb, currentColor 14%, transparent); box-shadow: inset 0 0 0 1px currentColor; }
+      .rarity-btn { text-transform: capitalize; }
       
       .stats-row { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; margin-bottom: 2rem; }
       .rarity-stat { background: var(--bg-card); padding: 1rem; border-radius: var(--radius-lg); display: flex; align-items: center; gap: 1rem; min-width: 150px; border-top: 3px solid; }
@@ -77,8 +79,8 @@ export function render(params) {
       .ach-card.locked:hover { opacity: 0.8; filter: grayscale(0.5); transform: translateY(-2px); }
       
       .ach-header { display: flex; align-items: flex-start; gap: 1rem; }
-      .ach-icon { font-size: 3rem; background: var(--bg-tertiary); width: 70px; height: 70px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: inset 0 0 10px rgba(0,0,0,0.5); }
-      .ach-card.unlocked .ach-icon { text-shadow: 0 0 15px var(--card-color); }
+      .ach-icon { width: 56px; height: 56px; border-radius: 0.9rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--text-muted); background: var(--bg-tertiary); box-shadow: inset 0 0 0 1px var(--border-color); }
+      .ach-card.unlocked .ach-icon { color: var(--card-color); background: color-mix(in srgb, var(--card-color) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--card-color) 30%, transparent); }
       
       .ach-info { flex: 1; }
       .ach-name { font-size: 1.2rem; font-weight: bold; color: var(--text-heading); margin-bottom: 0.2rem; }
@@ -89,20 +91,20 @@ export function render(params) {
       .rarity-badge { font-size: 0.75rem; font-weight: bold; padding: 2px 8px; border-radius: 12px; border: 1px solid; text-transform: uppercase; letter-spacing: 0.5px; }
       .unlock-status { font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.4rem; }
       
-      .lock-overlay { position: absolute; top: 1rem; right: 1rem; font-size: 1.5rem; opacity: 0.5; }
+      .lock-overlay { position: absolute; top: 1rem; right: 1rem; color: var(--text-muted); }
     </style>
     
     <div class="container page animate-fadeIn">
       <div class="achievements-header">
-        <h1 class="header-title">🏆 Trophy Room 🏆</h1>
+        <h1 class="header-title">Achievements</h1>
         
         <div class="overall-progress">
           <div class="progress-text">
-            <span>Overall Progress</span>
-            <span>${unlocked.length} / ${total} Unlocked (${Math.round(progress)}%)</span>
+            <span>${unlocked.length} of ${total} unlocked</span>
+            <span>${Math.round(progress)}%</span>
           </div>
           <div class="progress-bar">
-            <div class="progress-fill" style="width: ${progress}%"></div>
+            <div class="progress-fill fill-grow" style="width: ${progress}%"></div>
           </div>
         </div>
         
@@ -113,7 +115,7 @@ export function render(params) {
             <button class="filter-btn" data-filter="locked">Locked</button>
           </div>
           <div class="rarity-filters" id="rarity-filters">
-            <button class="rarity-btn active" data-rarity="all" style="color: var(--text-primary); border-color: var(--text-primary);">All Rarities</button>
+            <button class="rarity-btn active" data-rarity="all" style="color: var(--text-primary); border-color: var(--text-primary);">All</button>
             ${Object.entries(rarities).map(([rarity, data]) => `
               <button class="rarity-btn" data-rarity="${rarity}" style="color: ${data.color}; border-color: ${data.color};">
                 ${rarity}
@@ -131,7 +133,7 @@ export function render(params) {
             </div>
             <div class="stat-info">
               <span class="stat-name" style="color: ${data.color}">${rarity}</span>
-              <span class="stat-value">${data.total > 0 ? Math.round((data.count/data.total)*100) : 0}% Unlocked</span>
+              <span class="stat-value">${data.total > 0 ? Math.round((data.count/data.total)*100) : 0}%</span>
             </div>
           </div>
         `).join('')}
@@ -151,9 +153,9 @@ export function render(params) {
                  data-status="${isUnlocked ? 'unlocked' : 'locked'}" 
                  data-rarity="${def.rarity}"
                  style="--card-color: ${color}; --card-color-alpha: ${colorAlpha};">
-              ${!isUnlocked ? '<div class="lock-overlay">🔒</div>' : ''}
+              ${!isUnlocked ? `<div class="lock-overlay">${icon('lock', { size: 16 })}</div>` : ''}
               <div class="ach-header">
-                <div class="ach-icon">${def.icon}</div>
+                <div class="ach-icon">${achievementIcon(def, { size: 26 })}</div>
                 <div class="ach-info">
                   <div class="ach-name">${def.name}</div>
                   <div class="ach-desc">${def.description}</div>
@@ -162,7 +164,7 @@ export function render(params) {
               <div class="ach-meta">
                 <span class="rarity-badge" style="color: ${color}; border-color: ${color}">${def.rarity}</span>
                 <span class="unlock-status">
-                  ${isUnlocked ? '✅ Unlocked' : '🔒 Not unlocked'}
+                  ${isUnlocked ? `${icon('circle-check', { size: 15 })}Unlocked` : `${icon('lock', { size: 15 })}Locked`}
                 </span>
               </div>
             </div>
