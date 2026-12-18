@@ -1,6 +1,6 @@
 # UI Redesign Progress
 
-Last checked: 2026-12-18 (`npm run build` passed: `91 modules transformed`, `dist/` built in `1.99s`).
+Last checked: 2026-12-18 (`npm test` passed across all 9 suites and `npm run build` passed: `91 modules transformed`, `dist/` built in `2.39s`).
 
 ## Finished
 
@@ -15,17 +15,20 @@ Last checked: 2026-12-18 (`npm run build` passed: `91 modules transformed`, `dis
 - **Landing Page** ([`src/pages/landing.js`](src/pages/landing.js))
   - Removed navbar `backdrop-filter: blur(10px)` and heavy shadows on `.live-compiler-card` and `.btn-hero-primary`.
   - Styled primary actions (`.btn-hero-primary`, `.btn-action-fix`) as flat `#3D7A56` pills.
-  - Adjusted `.lp-lang li` sizing/wrapping so `ConcurrentModificationException` does not split mid-word via `overflow-wrap: anywhere`.
-- **Auth Modal** ([`src/game/auth.js`](src/game/auth.js), [`src/main.js`](src/main.js))
-  - Removed `.login-modal-glow` and the glowing robot mascot (`mascotMarkup` / `initMascot`) from the Sign in / Create account modal.
+  - Adjusted `.lp-lang li` sizing/wrapping so `ConcurrentModificationException` wraps cleanly without breaking mid-word.
+- **Auth Modal & Cleanup** ([`src/game/auth.js`](src/game/auth.js), [`src/main.js`](src/main.js))
+  - Removed `.login-modal-glow` and the glowing robot mascot (`mascotMarkup` / `initMascot`), and deleted unused `src/game/auth-mascot.js`.
   - Removed overlay `backdrop-filter: blur(4px)` and updated `.login-btn` / `.login-preview-btn` to flat pill styling.
-- **App Workspaces** ([`src/pages/hunt.js`](src/pages/hunt.js), [`src/pages/map.js`](src/pages/map.js), [`src/pages/leaderboard.js`](src/pages/leaderboard.js), [`src/pages/results.js`](src/pages/results.js), [`src/pages/profile.js`](src/pages/profile.js))
+- **App Workspaces & Secondary Pages** ([`src/pages/hunt.js`](src/pages/hunt.js), [`src/pages/map.js`](src/pages/map.js), [`src/pages/leaderboard.js`](src/pages/leaderboard.js), [`src/pages/results.js`](src/pages/results.js), [`src/pages/profile.js`](src/pages/profile.js), [`src/pages/boss.js`](src/pages/boss.js), [`src/pages/interviews.js`](src/pages/interviews.js), [`src/pages/achievements.js`](src/pages/achievements.js), [`src/pages/contest.js`](src/pages/contest.js), [`src/pages/dashboard.js`](src/pages/dashboard.js), [`src/pages/admin.js`](src/pages/admin.js))
   - Removed modal/drawer `backdrop-filter: blur(4px)` in Hunt and Map.
-  - Flattened podium gradients/glows in Leaderboard, radial/linear gradients and pulsing text glow in Results, and avatar/XP-bar shimmer glows in Profile.
-  - Styled Hunt `Run` / `Submit fix` buttons as flat pills (`#3D7A56` primary submit) and reduced default console height (`140px`) + workspace subbar height (`40px`) to reduce viewport overflow.
+  - Added `min-height: 0` on `.hunt-editor-col` and lowered `.editor-scroll-pane` `min-height` to `140px` in Hunt so shorter desktop viewports keep top code lines visible.
+  - Flattened podium gradients/glows in Leaderboard, radial/linear gradients and star/title text shadows in Results, avatar/XP-bar glows in Profile, neon dot/button glows in Boss/Contest/Dashboard/Achievements, and drawer shadow in Admin.
+  - Styled primary actions (`Submit fix`, `iv-btn-primary`, `.btn-submit-boss`, `.cx-submit`) as flat `#3D7A56` pills.
+- **Verification**
+  - Full `npm test` suite passed (`database`, `security`, `challenge`, `codeiq`, `interview-vault`, `boss-content`, `auth-api`, `theme`, `icon`).
+  - `npm run build` passed (`91 modules transformed`, built in `2.39s`).
 
 ## Left To Do
 
-- **Visual QA in Browser (Light & Dark Mode)**: Inspect `/`, `/#/map`, `/#/hunt/*` (verify initial editor scroll/top lines 1-5 and footer spacing), `/#/leaderboard`, and the Sign-in modal across Light and Dark modes with console error checks.
-- **Full Test Suite Run**: Re-run the full `npm test` pipeline (`database`, `security`, `challenge`, `codeiq`, `interview-vault`, `boss-content`, `auth-api`, `theme`, and `icon` tests) after the final edits. (`node scripts/theme-tests.js` passed 20/20 before the final component/page CSS edits; it has not been re-run since.)
-- **Remaining Secondary Pages & Cleanup**: Audit other pages (`dashboard.js`, `boss.js`, `codeiq.js`, `interviews.js`, `learn.js`, `errors.js`, `settings.js`, `achievements.js`, `admin.js`, `admin-contests.js`, `contest.js`) for any remaining legacy shadows/gradients, and remove or archive unused `src/game/auth-mascot.js` if not needed.
+- **Visual QA in Browser (Light & Dark Mode)**: Live browser inspection across `/`, `/#/map`, `/#/hunt/beginner-001`, `/#/leaderboard`, and the Sign-in modal (skipped here after browser subagent cancellation).
+- **Push to `origin main`**: Run `git push origin main` locally if non-interactive terminal credentials prompt/fail.

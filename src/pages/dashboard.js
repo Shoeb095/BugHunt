@@ -168,7 +168,7 @@ export function render(params) {
       .event-banner { display: flex; align-items: center; gap: 0.8rem; padding: 0.85rem 1.1rem; border-radius: 0.9rem; border: 1px solid var(--accent-brand); background: color-mix(in srgb, var(--accent-brand) 9%, var(--bg-card)); color: var(--text-heading); text-decoration: none; }
       .event-banner + .event-banner { margin-top: 0.75rem; }
       .event-banner:hover { background: color-mix(in srgb, var(--accent-brand) 14%, var(--bg-card)); }
-      .event-dot { flex: none; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--accent-brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-brand) 25%, transparent); animation: eventPulse 1.4s ease-in-out infinite; }
+      .event-dot { flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--accent-brand); }
       .event-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; flex: 1; }
       .event-text span { font-size: 0.85rem; color: var(--text-secondary); overflow-wrap: anywhere; }
       .event-go { flex: none; display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 750; color: var(--accent-brand); }

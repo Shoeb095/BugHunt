@@ -71,16 +71,16 @@ export function render(params) {
       
       .achievements-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; }
       
-      .ach-card { background: var(--bg-card); border-radius: var(--radius-lg); padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; border: 1px solid rgb(var(--ink) / calc(0.05 * var(--ink-k))); transition: var(--transition-normal); position: relative; overflow: hidden; }
-      .ach-card.unlocked { border-color: var(--card-color); box-shadow: 0 4px 20px rgba(0,0,0,0.2), inset 0 0 20px var(--card-color-alpha); }
-      .ach-card.unlocked:hover { transform: translateY(-5px); box-shadow: 0 8px 25px rgba(0,0,0,0.3), inset 0 0 30px var(--card-color-alpha); }
+      .ach-card { background: var(--bg-card); border-radius: var(--radius-lg); padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; border: 1px solid var(--border-color); transition: border-color var(--transition-fast); position: relative; overflow: hidden; }
+      .ach-card.unlocked { border-color: var(--card-color); }
+      .ach-card.unlocked:hover { border-color: var(--card-color); background: var(--bg-card-hover); }
       
       .ach-card.locked { opacity: 0.6; filter: grayscale(0.8); }
-      .ach-card.locked:hover { opacity: 0.8; filter: grayscale(0.5); transform: translateY(-2px); }
+      .ach-card.locked:hover { opacity: 0.8; filter: grayscale(0.5); }
       
       .ach-header { display: flex; align-items: flex-start; gap: 1rem; }
-      .ach-icon { width: 56px; height: 56px; border-radius: 0.9rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--text-muted); background: var(--bg-tertiary); box-shadow: inset 0 0 0 1px var(--border-color); }
-      .ach-card.unlocked .ach-icon { color: var(--card-color); background: color-mix(in srgb, var(--card-color) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--card-color) 30%, transparent); }
+      .ach-icon { width: 56px; height: 56px; border-radius: 0.9rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--text-muted); background: var(--bg-tertiary); border: 1px solid var(--border-color); }
+      .ach-card.unlocked .ach-icon { color: var(--card-color); background: color-mix(in srgb, var(--card-color) 12%, transparent); border-color: color-mix(in srgb, var(--card-color) 30%, transparent); }
       
       .ach-info { flex: 1; }
       .ach-name { font-size: 1.2rem; font-weight: bold; color: var(--text-heading); margin-bottom: 0.2rem; }

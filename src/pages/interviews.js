@@ -718,9 +718,9 @@ function ensureStyles() {
 
   .iv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
   .iv-row-split { justify-content: space-between; }
-  .iv-btn { border-radius: 0.55rem; padding: 0.6rem 1.1rem; font: inherit; font-weight: 700; font-size: 0.88rem; cursor: pointer; border: 1px solid transparent; }
-  .iv-btn-primary { background: var(--bg-22c55e); color: var(--on-brand-btn); }
-  .iv-btn-primary:hover:not(:disabled) { background: var(--bg-4ade80); }
+  .iv-btn { border-radius: 999px; padding: 0.55rem 1.2rem; font: inherit; font-weight: 650; font-size: 0.88rem; cursor: pointer; border: 1px solid transparent; }
+  .iv-btn-primary { background: var(--accent-brand); color: var(--on-brand); }
+  .iv-btn-primary:hover:not(:disabled) { background: var(--accent-brand-strong); }
   .iv-btn-ghost { background: transparent; border-color: var(--bd-3a4150); color: var(--tx-dfe2ee); }
   .iv-btn-ghost:hover { border-color: var(--bd-22c55e); color: var(--tx-4ade80); }
   .iv-btn:disabled { opacity: 0.45; cursor: default; }

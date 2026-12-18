@@ -81,8 +81,7 @@ export function render(params) {
         
         .star.filled {
             color: var(--accent-xp);
-            text-shadow: 0 0 15px rgba(var(--rgb-ffdd57), 0.6);
-            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
         }
         
         @keyframes popIn {

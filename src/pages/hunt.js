@@ -357,6 +357,8 @@ export function render(params) {
       .hunt-editor-col {
         display: flex;
         flex-direction: column;
+        min-height: 0;
+        min-width: 0;
         background: var(--bg-0a0e16);
         overflow: hidden;
       }
@@ -401,7 +403,7 @@ export function render(params) {
 
       .editor-scroll-pane {
         flex: 1;
-        min-height: 220px;
+        min-height: 140px;
         display: flex;
         position: relative;
         background: var(--bg-0c1017);

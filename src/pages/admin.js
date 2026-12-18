@@ -637,7 +637,7 @@ export function render() {
       .an-ratio span { display: block; height: 100%; background: var(--accent-primary); }
 
       .pf-overlay { position: fixed; inset: 0; z-index: 80; background: rgb(15 23 42 / 0.45); display: flex; justify-content: flex-end; }
-      .pf-drawer { width: min(34rem, 100%); height: 100%; overflow-y: auto; box-sizing: border-box; padding: 1.25rem; background: var(--bg-secondary); color: var(--text-primary); border-left: 1px solid var(--border-color); box-shadow: -12px 0 40px rgb(15 23 42 / 0.2); animation: pfIn 0.18s ease-out both; }
+      .pf-drawer { width: min(34rem, 100%); height: 100%; overflow-y: auto; box-sizing: border-box; padding: 1.25rem; background: var(--bg-secondary); color: var(--text-primary); border-left: 1px solid var(--border-color); box-shadow: var(--shadow-lg); animation: pfIn 0.18s ease-out both; }
       .pf-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1rem; }
       .pf-head h2 { margin: 0; font-size: 1.3rem; color: var(--text-heading); overflow-wrap: anywhere; }
       .pf-drawer h3 { margin: 1.2rem 0 0.55rem; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
