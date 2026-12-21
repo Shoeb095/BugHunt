@@ -60,7 +60,7 @@ function pickerResults(cs) {
   const query = q.trim().toLowerCase();
   return PICKER_SOURCES[module]()
     .map(id => catalogItem(id))
-    .filter(e => e && (lang === 'all' || e.language === lang) && (!query || `${e.title} ${e.id} ${e.topic}`.toLowerCase().includes(query)))
+    .filter(e => e && (lang === 'all' || e.language === lang) && (!query || `${e.title} ${e.id} ${e.topic} ${e.company || ''} ${e.year || ''} ${e.sourceType || ''}`.toLowerCase().includes(query)))
     .slice(0, 60);
 }
 
@@ -103,7 +103,7 @@ function formHtml(cs) {
           <ul class="ct-results">${results.map(e => `
             <li><label><input type="checkbox" data-cpick="${escapeHtml(e.id)}" ${f.challenge_ids.includes(e.id) ? 'checked' : ''}>
               <span>${escapeHtml(e.title)}</span>
-              <small>${escapeHtml(LANGUAGE_LABEL[e.language] || '')}${e.difficulty ? ` · ${escapeHtml(e.difficulty)}` : ''}${e.vaultMode ? ` · ${escapeHtml(e.vaultMode)}` : ''} · ${contestPoints(e.id)} pts</small></label></li>`).join('') || '<li class="ad-subline">No questions match.</li>'}</ul>
+              <small>${escapeHtml(LANGUAGE_LABEL[e.language] || '')}${e.difficulty ? ` · ${escapeHtml(e.difficulty)}` : ''}${e.vaultMode ? ` · ${escapeHtml(e.vaultMode)}` : ''}${e.year ? ` · ${escapeHtml(e.year)}` : ''}${e.sourceType ? ` (${escapeHtml(e.sourceType)})` : ''} · ${contestPoints(e.id)} pts</small></label></li>`).join('') || '<li class="ad-subline">No questions match.</li>'}</ul>
         </div>
 
         <div class="ct-wide ct-actions">

@@ -15,6 +15,7 @@ import { feedbackBarHtml } from '../game/feedback.js';
 import { creditContestSolve } from '../game/player.js';
 import { CODEIQ_BLANK } from '../data/codeiq-data.js';
 import { icon } from '../utils/icons.js';
+import { buildGoogleCalendarUrl } from '../utils/calendar.js';
 
 const MEDAL_INK = ['var(--tx-fbbf24)', 'var(--text-muted)', 'var(--tx-fb923c)'];
 
@@ -133,21 +134,27 @@ function pageHtml() {
   if (!view.data) return view.error ? `<div class="cx-card"><h1>Contest not found</h1><p>${escapeHtml(view.error)}</p><a class="cx-submit" href="#/dashboard">Back to the dashboard</a></div>` : '<div class="cx-card"><p>Loading contest…</p></div>';
   const d = view.data;
   const c = d.contest;
+  const calBtn = c.status !== 'ended'
+    ? `<a class="cx-cal-btn" href="${escapeHtml(buildGoogleCalendarUrl(c))}" target="_blank" rel="noopener noreferrer">${icon('calendar', { size: 15, stroke: 2 })}<span>Add to Google Calendar</span></a>`
+    : '';
   const header = `
     <header class="cx-hero">
-      <div>
-        <span class="cx-kicker">${c.status === 'live' ? '<span class="cx-live-dot" aria-hidden="true"></span>Live now' : c.status === 'upcoming' ? 'Starts soon' : 'Ended'}</span>
-        <h1>${escapeHtml(c.title)}</h1>
-        ${c.description ? `<p>${escapeHtml(c.description)}</p>` : ''}
-        <p class="cx-muted">${escapeHtml(when(c.starts_at))} – ${escapeHtml(when(c.ends_at))} · ${c.question_count} questions · ${c.duration_minutes}-minute countdown${c.has_pin ? ' · PIN required' : ''}</p>
+      <div class="cx-hero-top">
+        <div>
+          <span class="cx-kicker">${c.status === 'live' ? '<span class="cx-live-dot" aria-hidden="true"></span>Live now' : c.status === 'upcoming' ? 'Starts soon' : 'Ended'}</span>
+          <h1>${escapeHtml(c.title)}</h1>
+          ${c.description ? `<p>${escapeHtml(c.description)}</p>` : ''}
+          <p class="cx-muted">${escapeHtml(when(c.starts_at))} – ${escapeHtml(when(c.ends_at))} · ${c.question_count} questions · ${c.duration_minutes}-minute countdown${c.has_pin ? ' · PIN required' : ''}</p>
+        </div>
+        ${calBtn ? `<div class="cx-hero-actions">${calBtn}</div>` : ''}
       </div>
     </header>`;
 
   let main;
   if (!d.signed_in) {
-    main = `<div class="cx-card"><h2>Sign in to take part</h2><p>Use your BUG HUNT account, or create one in a few seconds.</p><button type="button" class="cx-submit" data-cx-signin>Sign in / Sign up</button></div>`;
+    main = `<div class="cx-card"><h2>Sign in to take part</h2><p>Use your BUG HUNT account, or create one in a few seconds.</p><div class="cx-card-actions"><button type="button" class="cx-submit" data-cx-signin>Sign in / Sign up</button>${calBtn}</div></div>`;
   } else if (!d.entry && c.status === 'upcoming') {
-    main = `<div class="cx-card"><h2>Starts in <span data-cx-starts>${mmss(Date.parse(c.starts_at) - now())}</span></h2><p>Keep this page open: the Join button appears when the contest starts.</p></div>`;
+    main = `<div class="cx-card"><h2>Starts in <span data-cx-starts>${mmss(Date.parse(c.starts_at) - now())}</span></h2><p>Keep this page open: the Join button appears when the contest starts.</p><div class="cx-card-actions">${calBtn}</div></div>`;
   } else if (!d.entry && c.status === 'live') {
     main = `<div class="cx-card"><h2>Ready?</h2>
       <p>Your personal ${c.duration_minutes}-minute countdown starts when you join${Date.parse(c.ends_at) - now() < c.duration_minutes * 60000 ? ' (shorter, because the contest closes sooner)' : ''}. Stay on this tab: leaving it is recorded and shown to your instructor.</p>
@@ -366,8 +373,13 @@ const CX_STYLES = `
   .cx-page { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; color: var(--text-primary); box-sizing: border-box; }
   .cx-page * { box-sizing: border-box; }
   .cx-hero { margin-bottom: 1rem; }
+  .cx-hero-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem 1.25rem; }
+  .cx-hero-actions { flex: none; padding-top: 0.35rem; }
   .cx-hero h1 { margin: 0.2rem 0 0.4rem; font-size: 1.9rem; color: var(--text-heading); letter-spacing: -0.02em; }
   .cx-hero p { margin: 0 0 0.3rem; line-height: 1.5; max-width: 44rem; }
+  .cx-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.65rem; }
+  .cx-cal-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.5rem; padding: 0.5rem 1.05rem; border-radius: 999px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-heading); font: inherit; font-size: 0.85rem; font-weight: 600; text-decoration: none; white-space: nowrap; transition: border-color .15s, background .15s; }
+  .cx-cal-btn:hover { border-color: var(--accent-brand); background: var(--bg-card-hover, var(--bg-tertiary)); }
   .cx-kicker { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.82rem; font-weight: 700; color: var(--accent-primary); }
   .cx-live-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: currentColor; }
   @keyframes cxPulse { 50% { opacity: 0.4; } }

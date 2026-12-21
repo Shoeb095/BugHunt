@@ -23,6 +23,8 @@ import { calculateXPReward } from '../src/game/xp.js';
 import { lessons as allLessons, LESSON_XP as LESSON_BASE, LESSON_CHECK_BONUS as LESSON_BONUS } from '../src/data/lessons.js';
 import { getAllErrors } from '../src/data/errors-data.js';
 import { bossBattles } from '../src/data/boss-data.js';
+import { computeAdaptiveOutcome, pickAdaptiveChallenge, preferredDifficulty, DIFFICULTY_TARGET_RATING } from '../src/game/adaptive.js';
+import { buildGoogleCalendarUrl, toGoogleCalendarUtc } from '../src/utils/calendar.js';
 import { VIVA_XP, RECALL_XP, DEBUG_XP, debugItems } from '../src/data/interview-vault.js';
 import { PREVIEW_CHALLENGES as PREVIEW_TABLE } from '../src/data/preview-challenges.js';
 import { studentsCsv, filterStudents } from '../src/pages/admin.js';
@@ -492,6 +494,72 @@ test('admin CSV export neutralises spreadsheet formulas and quotes every cell; s
   assert.deepStrictEqual(filterStudents(users, 'asha@', 'all').map(u => u.username), ['zed']);
   assert.deepStrictEqual(filterStudents(users, '', 'active').map(u => u.username), ['zed']);
   assert.deepStrictEqual(filterStudents(users, '', 'inactive').map(u => u.username), ['zed']);
+});
+
+test('adaptive skill engine: clean solve boosts +60..+80, hint/fails drop -20..-40 & 2 clean solves clear weakTags', () => {
+  assert.deepStrictEqual(DIFFICULTY_TARGET_RATING, { Easy: 850, Medium: 1100, Hard: 1400 });
+  const easyC = challenges.find(c => c.difficulty === 'Easy' && c.language === 'c');
+  const medC = challenges.find(c => c.difficulty === 'Medium' && c.language === 'c');
+  const hardC = challenges.find(c => c.difficulty === 'Hard' && c.language === 'c');
+
+  const r1 = computeAdaptiveOutcome({ skillRating: 1000, weakTags: {} }, easyC, { attempts: 0, hintsUsed: 0 });
+  assert.strictEqual(r1.delta, 60);
+  assert.strictEqual(r1.rating, 1060);
+
+  const r2 = computeAdaptiveOutcome({ skillRating: 1000, weakTags: {} }, medC, { attempts: 0, hintsUsed: 0 });
+  assert.strictEqual(r2.delta, 70);
+
+  const r3 = computeAdaptiveOutcome({ skillRating: 1000, weakTags: {} }, hardC, { attempts: 0, hintsUsed: 0 });
+  assert.strictEqual(r3.delta, 80);
+
+  // 2+ wrong attempts or hint used lowers rating and tags concepts as needing 2 clean solves
+  const ptrSample = { id: 'sample-ptr', language: 'c', difficulty: 'Medium', zone: 'runtime-factory', tags: ['c', 'pointers'] };
+  const fail1 = computeAdaptiveOutcome({ skillRating: 1000, weakTags: {} }, ptrSample, { attempts: 2, hintsUsed: 0 });
+  assert.strictEqual(fail1.delta, -20);
+  assert.strictEqual(fail1.rating, 980);
+  assert.strictEqual(fail1.weakTags.pointers, 2);
+  assert.ok(!('c' in fail1.weakTags), 'raw language string excluded from weakTags');
+
+  // Solution viewed drops -40
+  const solFail = computeAdaptiveOutcome({ skillRating: 1000, weakTags: {} }, ptrSample, { attempts: 0, hintsUsed: 0, solutionViewed: true });
+  assert.strictEqual(solFail.delta, -40);
+  assert.strictEqual(solFail.rating, 960);
+
+  // Solving 2 clean problems clears the weak tag (2 -> 1 -> deleted)
+  const rec1 = computeAdaptiveOutcome({ skillRating: 960, weakTags: fail1.weakTags }, ptrSample, { attempts: 0, hintsUsed: 0 });
+  assert.strictEqual(rec1.weakTags.pointers, 1);
+  const rec2 = computeAdaptiveOutcome({ skillRating: rec1.rating, weakTags: rec1.weakTags }, ptrSample, { attempts: 0, hintsUsed: 0 });
+  assert.ok(!('pointers' in rec2.weakTags), 'two clean solves clear the weak tag');
+
+  // Dynamic selection respects difficulty bands and prioritizes weak tags
+  assert.strictEqual(preferredDifficulty(900), 'Easy');
+  assert.strictEqual(preferredDifficulty(1050), 'Medium');
+  assert.strictEqual(preferredDifficulty(1320), 'Hard');
+
+  const highPick = pickAdaptiveChallenge({ skillRating: 1400, weakTags: {}, completedMissions: [] }, { track: 'python' });
+  assert.strictEqual(highPick.challenge.difficulty, 'Hard');
+  const lowPick = pickAdaptiveChallenge({ skillRating: 850, weakTags: {}, completedMissions: [] }, { track: 'python' });
+  assert.strictEqual(lowPick.challenge.difficulty, 'Easy');
+  const weakPick = pickAdaptiveChallenge({ skillRating: 1000, weakTags: { pointers: 2 }, completedMissions: [] }, { track: 'c' });
+  assert.ok(weakPick.weakTagHit, 'prioritizes unsolved challenges matching weak tags');
+});
+
+test('calendar helper builds a valid UTC Google Calendar reminder URL with join link', () => {
+  assert.strictEqual(toGoogleCalendarUtc('2026-12-25T09:30:00Z'), '20261225T093000Z');
+  const url = buildGoogleCalendarUrl({
+    title: 'SNIST Winter Sprint',
+    slug: 'snist-winter',
+    description: 'Campus debugging contest',
+    starts_at: '2026-12-25T09:30:00.000Z',
+    ends_at: '2026-12-25T11:00:00.000Z',
+    duration_minutes: 60
+  });
+  const parsed = new URL(url);
+  assert.strictEqual(parsed.origin + parsed.pathname, 'https://calendar.google.com/calendar/render');
+  assert.strictEqual(parsed.searchParams.get('action'), 'TEMPLATE');
+  assert.strictEqual(parsed.searchParams.get('text'), '[BugHunt Contest] SNIST Winter Sprint');
+  assert.strictEqual(parsed.searchParams.get('dates'), '20261225T093000Z/20261225T110000Z');
+  assert.ok(parsed.searchParams.get('details').includes('https://bug-hunt-iota.vercel.app/contest/snist-winter'));
 });
 
 console.log(`\n${passed}/${total} challenge checks passed (${challenges.length} challenges: ${bugHunts.length} bug-hunt, ${predicts.length} predict-output)`);

@@ -22,6 +22,7 @@ import { getLevelFromXP } from '../game/xp.js';
 import { isPreviewMode, nextPreviewChallengeId, previewBannerHtml, PREVIEW_BANNER_CSS, unlockAllText } from '../game/preview.js';
 import { openAuthModal } from '../game/auth.js';
 import { shareText, challengeShareText, prefetchStanding, getCachedStanding } from '../utils/share.js';
+import { pickAdaptiveChallenge, isAdaptiveSession } from '../game/adaptive.js';
 
 // Module-level handles so cleanup() can always release timers and listeners
 let timerInterval = null;
@@ -758,7 +759,7 @@ export function render(params) {
         border-radius: var(--radius-sm); font-size: 0.85rem; color: var(--text-primary); font-family: var(--font-code); outline: none;
         transition: border-color 0.15s ease, box-shadow 0.15s ease;
       }
-      .predict-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(var(--rgb-4edea3), 0.18); }
+      .predict-input:focus { border-color: var(--accent-brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-brand) 18%, transparent); }
 
       /* ----- Completion modal ----- */
       .modal-backdrop {
@@ -785,7 +786,9 @@ export function render(params) {
       .modal-body { padding: 1.25rem; display: flex; flex-direction: column; gap: 0.8rem; overflow-y: auto; }
       .modal-foot { padding: 1rem 1.25rem; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 0.75rem; }
       .solution-xp-note { margin: 0.25rem 1.25rem 0; font-size: 0.75rem; color: var(--text-secondary, var(--tx-8b949e)); text-align: right; }
-      .reward-chip { background: rgba(var(--rgb-ffb95f), 0.15); color: var(--accent-warning); border: 1px solid rgba(var(--rgb-ffb95f), 0.35); font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: var(--radius-sm); }
+      .reward-chip { background: rgba(var(--rgb-ffb95f), 0.15); color: var(--accent-warning); border: 1px solid rgba(var(--rgb-ffb95f), 0.35); font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; }
+      .rating-chip { background: var(--bg-181c24); color: var(--text-secondary); border: 1px solid var(--border-color); font-family: var(--font-code, monospace); font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.6rem; border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; }
+      .modal-head-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
       .levelup-chip { align-self: flex-start; background: rgba(var(--rgb-4edea3), 0.14); color: var(--primary); border: 1px solid rgba(var(--rgb-4edea3), 0.4); font-weight: 800; font-size: 0.78rem; padding: 0.25rem 0.7rem; border-radius: var(--radius-sm); letter-spacing: 0.06em; }
       .ach-row { display: flex; gap: 0.4rem; flex-wrap: wrap; }
       .ach-chip { background: rgba(var(--rgb-7bd0ff), 0.1); border: 1px solid rgba(var(--rgb-7bd0ff), 0.3); color: var(--tertiary); font-size: 0.75rem; padding: 0.2rem 0.55rem; border-radius: 999px; }
@@ -798,8 +801,8 @@ export function render(params) {
         padding: 0.5rem 1.1rem; border-radius: var(--radius-sm); font-weight: 700; font-size: 0.85rem; cursor: pointer;
         display: inline-flex; align-items: center; gap: 0.4rem; transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
       }
-      .btn-modal-primary { background: var(--primary); color: var(--on-accent); border: 1px solid rgba(var(--rgb-4edea3), 0.4); }
-      .btn-modal-primary:hover { background: var(--bg-6ffbbe); }
+      .btn-modal-primary { background: var(--accent-brand, #3D7A56); color: var(--on-brand, #ffffff); border: 1px solid var(--accent-brand, #3D7A56); }
+      .btn-modal-primary:hover { background: var(--accent-brand-strong, #2F6F4E); border-color: var(--accent-brand-strong, #2F6F4E); }
       .btn-modal-secondary { background: var(--bg-262a33); color: var(--text-primary); border: 1px solid var(--border-color); }
       .btn-modal-secondary:hover { background: var(--bg-31353e); border-color: var(--text-secondary); }
       .btn-modal-primary:active, .btn-modal-secondary:active { transform: scale(0.98); }
@@ -1381,15 +1384,22 @@ export function init(params) {
     const rewardChip = result.isFirstCompletion
       ? `+${result.xpEarned} XP · +${result.coinsEarned} coins`
       : 'Already solved · no repeat XP';
+    const ratingDeltaStr = result.adaptive && result.adaptive.delta !== 0
+      ? ` (${result.adaptive.delta > 0 ? '+' : ''}${result.adaptive.delta})`
+      : '';
+    const ratingChip = result.adaptive
+      ? `<span class="rating-chip">Rating ${result.adaptive.rating}${ratingDeltaStr}</span>`
+      : '';
     const solutionNote = result.isFirstCompletion && result.solutionViewed
       ? `<p class="solution-xp-note">You viewed the solution, so this paid ${result.solutionXpPercent}% XP.</p>`
       : '';
     // Quick Preview: finish the free missions, then ask for a real account instead of walking into a locked one
     const previewing = isPreviewMode();
     const previewNextId = previewing ? nextPreviewChallengeId(challenge.id) : null;
+    const adaptiveNext = !previewing && isAdaptiveSession();
     const nextLabel = previewing
       ? (previewNextId ? 'Next free mission' : 'Sign up to continue')
-      : (nextCh ? 'Next mission' : 'Finish zone');
+      : (nextCh ? (adaptiveNext ? 'Next adaptive mission' : 'Next mission') : 'Finish zone');
     const previewNote = previewing
       ? `<p class="preview-signup-note">${escapeHtml(unlockAllText())}. The XP you earn here moves to your new account.</p>`
       : '';
@@ -1406,7 +1416,7 @@ export function init(params) {
               ${icon('circle-check', { size: 20, cls: 'text-primary' })}
               <span>Fixed</span>
             </h3>
-            <span class="reward-chip">${escapeHtml(rewardChip)}</span>
+            <div class="modal-head-chips">${ratingChip}<span class="reward-chip">${escapeHtml(rewardChip)}</span></div>
           </div>
           ${solutionNote}
           ${previewNote}
@@ -1491,11 +1501,17 @@ export function init(params) {
           if (runStatusText) runStatusText.textContent = 'Verified';
 
           const fivePoints = generateFivePointExplanation(challenge);
-          // Next mission follows the same order the map shows: the chosen language track, Easy to Hard, shuffled per account
           const track = getTrack();
-          const seq = orderByDifficulty(getChallengesByZone(challenge.zone).filter(c => track === 'all' || c.language === track), 'zone:' + challenge.zone);
-          const at = seq.findIndex(c => c.id === challenge.id);
-          const nextCh = at >= 0 && at < seq.length - 1 ? seq[at + 1] : null;
+          let nextCh = null;
+          if (isAdaptiveSession() && !isPreviewMode()) {
+            const adaptPick = pickAdaptiveChallenge(getPlayer(), { track, excludeId: challenge.id });
+            nextCh = adaptPick.challenge || pickAdaptiveChallenge(getPlayer(), { track: 'all', excludeId: challenge.id }).challenge;
+          } else {
+            // Next mission follows the same order the map shows: the chosen language track, Easy to Hard, shuffled per account
+            const seq = orderByDifficulty(getChallengesByZone(challenge.zone).filter(c => track === 'all' || c.language === track), 'zone:' + challenge.zone);
+            const at = seq.findIndex(c => c.id === challenge.id);
+            nextCh = at >= 0 && at < seq.length - 1 ? seq[at + 1] : null;
+          }
           setTimeout(() => openExplanationModal(fivePoints, result, nextCh), 450);
         } else {
           if (livesDisplay) {

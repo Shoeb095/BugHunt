@@ -14,9 +14,12 @@
   /* page roots are flex children of <main>: without min-width: 0 they grow to their widest line of content */
   html main > *, html .boss-page, html .errors-page { min-width: 0; max-width: 100%; }
 
-  /* ---------- signed-in top bar: 56px, sticky; brand, theme switch, XP pill, avatar and the menu button */
-  html .hunt-header { height: 56px; min-height: 56px; padding-left: 12px; padding-right: 12px; gap: 8px; }
-  html .hunt-header .hunt-brand { font-size: 1.05rem; gap: 6px; }
+  /* ---------- signed-in top bar: 56px, sticky; brand, theme switch, bell, XP pill, avatar and the menu button */
+  html .hunt-header { height: 56px; min-height: 56px; padding-left: 10px; padding-right: 10px; gap: 6px; }
+  html .hunt-header .hunt-brand { margin-right: 0; font-size: 1rem; gap: 6px; white-space: nowrap; flex-shrink: 0; }
+  html .hunt-header .hunt-stats { gap: 0.35rem; }
+  html .hunt-header .user-menu-container { padding-left: 0.35rem; margin-left: 0.1rem; }
+  html .hunt-header .user-avatar-btn { padding-left: 0.45rem; padding-right: 0.45rem; gap: 0.35rem; }
   html .hunt-header .hunt-stat-level,
   html .hunt-header .hunt-stat-streak,
   html .hunt-header .hunt-stat-coins { display: none !important; }
@@ -79,11 +82,12 @@
   html .iv-pill, html .iv-link { min-height: 40px; }
   html .iv-chip { width: 2.5rem; height: 2.5rem; }
 
-  /* ---------- Interview Vault: stacked mode tabs, swipeable filter rows */
+  /* ---------- Interview Vault: stacked mode tabs, wrap compact filters & swipeable company strip */
   html .iv-root { padding: 16px 16px 40px; }
   html .iv-tabs { grid-template-columns: minmax(0, 1fr); }
   html .iv-filter-label { min-width: 100%; }
-  html .iv-pills { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; max-width: 100%; }
+  html .iv-pills { flex-wrap: wrap; overflow-x: visible; max-width: 100%; }
+  html .iv-pills[aria-label="Company"] { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
   html .iv-pill { flex: none; }
   html .iv-options, html .iv-looks-grid { grid-template-columns: minmax(0, 1fr); }
   html .iv-recall-input { font-size: 16px; } /* 16px stops iOS from zooming into the field */
@@ -146,11 +150,10 @@
 }
 
 @media (max-width: 768px) {
-  /* ---------- Bug Hunt map: full-width controls, the language row scrolls sideways instead of wrapping */
+  /* ---------- Bug Hunt map: full-width controls, language row wraps cleanly */
   html .map-controls-row > * { width: 100%; max-width: 100%; }
-  html .lang-filter-group { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; }
-  html .lang-filter-group::-webkit-scrollbar { display: none; }
-  html .lang-filter-group .lang-btn { flex: 1 0 auto; justify-content: center; min-height: 40px; }
+  html .lang-filter-group { flex-wrap: wrap; overflow-x: visible; justify-content: flex-start; gap: 0.35rem; }
+  html .lang-filter-group .lang-btn { flex: 1 1 auto; justify-content: center; min-height: 40px; }
   html .diff-filter-group .diff-btn { flex: 1 1 0; min-height: 40px; }
   html .map-controls-row .shuffle-order-btn { justify-content: center; min-height: 40px; }
   html .map-stats-strip { width: 100%; justify-content: space-between; }

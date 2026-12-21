@@ -9,7 +9,7 @@ const R = String.raw;
 export const placementDebugItems = [
   // ======================================================================= Python
   {
-    id: 'iv-d-17', company: 'cognizant', tier: 'fresher', language: 'python',
+    id: 'iv-d-17', company: 'cognizant', tier: 'fresher', language: 'python', year: '2026', sourceType: 'Pattern',
     title: 'The Backup That Changes With the Board',
     topic: 'Shallow vs deep copy',
     scenario: 'make_backup should return an independent copy of a game board (a list of rows) so the board can be reset and restored later. After resetting a row, the backup shows the reset too, and editing a backup row changes the live board. Make the backup truly independent.',
@@ -83,7 +83,7 @@ def backup_survives_reset(board):
     }
   },
   {
-    id: 'iv-d-18', company: 'oracle', tier: 'experienced', language: 'python',
+    id: 'iv-d-18', company: 'oracle', tier: 'experienced', language: 'python', year: '2025', sourceType: 'Style',
     title: 'The Parser That Stops After One Line',
     topic: 'Exception handling: return in finally',
     scenario: 'parse_scores reads "name,score" lines and should skip malformed lines while keeping all the valid ones. It only ever returns the first line\'s result (or nothing at all when the first line is malformed), so best_player picks the wrong name. Fix the exception handling.',
@@ -145,7 +145,7 @@ def best_player(lines):
 
   // ======================================================================= Java
   {
-    id: 'iv-d-19', company: 'tcs', tier: 'fresher', language: 'java',
+    id: 'iv-d-19', company: 'tcs', tier: 'fresher', language: 'java', year: '2024', sourceType: 'Pattern',
     title: 'In Stock or NullPointerException',
     topic: 'Null reference (auto-unboxing)',
     scenario: 'inStock reports whether an item has a positive quantity. It works for items that were added, but asking about an item that was never added crashes the program instead of returning false. Make the check safe for unknown items.',
@@ -228,7 +228,7 @@ public class Inventory {
     }
   },
   {
-    id: 'iv-d-20', company: 'amazon', tier: 'experienced', language: 'java',
+    id: 'iv-d-20', company: 'amazon', tier: 'experienced', language: 'java', year: '2025', sourceType: 'Style',
     title: 'Page Views Lost Under Load',
     topic: 'Concurrency: check-then-act race',
     scenario: 'record() counts page views from many request threads. The map is a ConcurrentHashMap, yet after 10000 concurrent visits the count is below 10000, and the shortfall changes from run to run. Make each update atomic.',
@@ -313,7 +313,7 @@ public class PageViews {
 
   // ======================================================================= C
   {
-    id: 'iv-d-21', company: 'zoho', tier: 'fresher', language: 'c',
+    id: 'iv-d-21', company: 'zoho', tier: 'fresher', language: 'c', year: '2026', sourceType: 'Style',
     title: 'Reverse That Undoes Itself',
     topic: 'Loop invariant: swap only to the middle',
     scenario: 'reverse should reverse a string in place. Odd-length strings come out right, but "abcd" becomes "dbca", and an empty string makes the program read far outside the array. Fix the loop so every length works.',
@@ -374,7 +374,7 @@ int main(void) {
     }
   },
   {
-    id: 'iv-d-22', company: 'samsung', tier: 'experienced', language: 'c',
+    id: 'iv-d-22', company: 'samsung', tier: 'experienced', language: 'c', year: '2023', sourceType: 'Style',
     title: 'The Pointer realloc Left Behind',
     topic: 'Dangling pointer after realloc',
     scenario: 'The program grows a dynamic array from 2 to 8 slots while appending five values, then prints the first and last values. The last value is right, but the first is garbage (or the program crashes under AddressSanitizer). Fix it so both values are read from the live block.',
@@ -439,7 +439,7 @@ int main(void) {
 
   // ======================================================================= C++
   {
-    id: 'iv-d-23', company: 'deloitte', tier: 'fresher', language: 'cpp',
+    id: 'iv-d-23', company: 'deloitte', tier: 'fresher', language: 'cpp', year: '2024', sourceType: 'Pattern',
     title: 'Two Labels, One Buffer',
     topic: 'Shallow copy in a copy constructor',
     scenario: 'Copying a Label and then editing the copy also edits the original, and the program crashes on exit with a double free. The class owns a heap buffer. Give the copy its own buffer.',
@@ -501,7 +501,7 @@ int main() {
     }
   },
   {
-    id: 'iv-d-24', company: 'capgemini', tier: 'experienced', language: 'cpp',
+    id: 'iv-d-24', company: 'capgemini', tier: 'experienced', language: 'cpp', year: '2025', sourceType: 'Pattern',
     title: 'lowerBound That Never Returns',
     topic: 'Binary search loop invariant',
     scenario: 'lowerBound should return the first index whose value is at least x (or v.size() when every value is smaller). For many inputs it hangs forever. Fix the update so the search range always shrinks.',

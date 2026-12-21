@@ -34,9 +34,9 @@ bossBattles.forEach(b => add(b.id, {
   module: 'boss', title: b.name || b.title, language: b.language, topic: b.zone || '', difficulty: b.difficulty || '', route: '#/boss',
   stage: bossBattles.filter(x => x.language === b.language).indexOf(b)
 }));
-vivaItems.forEach(i => add(i.id, { module: 'interview', title: i.title, language: i.language, topic: i.topic, vaultMode: 'mcq', route: '#/interviews' }));
-recallItems.forEach(i => add(i.id, { module: 'interview', title: i.title, language: i.language, topic: i.topic, vaultMode: 'recall', route: '#/interviews' }));
-debugItems.forEach(i => add(i.id, { module: 'interview', title: i.title, language: i.language, topic: i.topic, vaultMode: 'debug', route: '#/interviews' }));
+vivaItems.forEach(i => add(i.id, { module: 'interview', title: i.title, language: i.language, topic: i.topic, company: i.company, year: String(i.year || ''), sourceType: i.sourceType || '', vaultMode: 'mcq', route: '#/interviews' }));
+recallItems.forEach(i => add(i.id, { module: 'interview', title: i.title, language: i.language, topic: i.topic, company: i.company, year: String(i.year || ''), sourceType: i.sourceType || '', vaultMode: 'recall', route: '#/interviews' }));
+debugItems.forEach(i => add(i.id, { module: 'interview', title: i.title, language: i.language, topic: i.topic, company: i.company, year: String(i.year || ''), sourceType: i.sourceType || '', vaultMode: 'debug', route: '#/interviews' }));
 
 export function catalogItem(id) {
   return entries.get(id) || null;

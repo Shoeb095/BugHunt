@@ -4,7 +4,7 @@
 // Code is never executed: debugging answers are graded by the same token-based verifier as the main game, typed answers
 // by src/game/recall.js.
 import {
-  vivaItems, recallItems, debugItems, COMPANIES, TIERS, LANGUAGES, COMPANY_BY_ID, TIER_BY_ID,
+  vivaItems, recallItems, debugItems, COMPANIES, TIERS, LANGUAGES, COMPANY_BY_ID, TIER_BY_ID, YEAR_FILTERS,
   filterItems, validateInterviewItem, VIVA_XP, RECALL_XP, DEBUG_XP
 } from '../data/interview-vault.js';
 import { verifySubmission } from '../game/verifier.js';
@@ -38,7 +38,7 @@ const FILE_NAME = { c: 'main.c', cpp: 'main.cpp', java: 'Main.java', python: 'ma
 
 // ---------------------------------------------------------------- state (survives leaving and returning)
 let tab = 'viva';
-const filters = { tier: 'fresher', company: 'all', language: 'all' };
+const filters = { tier: 'fresher', company: 'all', language: 'all', year: 'all' };
 let index = 0;
 
 let cardItemId = null; // per-card state below is reset whenever the card changes
@@ -50,6 +50,7 @@ let showReference = false;
 const drafts = {}; // debugging: editor text per challenge, kept while switching cards
 const recallDrafts = {}; // active recall: typed answer per item
 let recallResult = null; // active recall: { correct, firstTime, xp, hint, revealed }
+let ivAttempts = 0; // wrong submissions on the currently open item
 
 /** Fresher / campus questions first, then experienced rounds; the per-account shuffle stays inside each tier. */
 function listForTab() {
@@ -68,6 +69,7 @@ function currentCard() {
     lastRun = null;
     showReference = false;
     recallResult = null;
+    ivAttempts = 0;
   }
   return { items, item };
 }
@@ -86,6 +88,13 @@ function companyBadge(item) {
 function tierBadge(item) {
   const t = TIER_BY_ID[item.tier];
   return `<span class="iv-tier" style="--c:${t.color}">${escapeHtml(t.label)}</span>`;
+}
+
+function metaBadge(item) {
+  if (!item?.year && !item?.sourceType) return '';
+  const c = COMPANY_BY_ID[item.company];
+  const parts = [c ? c.label : item.company, item.year, item.sourceType].filter(Boolean);
+  return `<span class="iv-meta-badge" title="Pattern year and source label">${escapeHtml(parts.join(' \u00B7 '))}</span>`;
 }
 
 function codeBlock(code, lang, fileName) {
@@ -119,6 +128,7 @@ function filterBar() {
       ${row('Level', 'tier', TIER_FILTERS)}
       ${row('Company', 'company', COMPANY_FILTERS)}
       ${row('Language', 'language', LANGUAGE_FILTERS)}
+      ${row('Year', 'year', YEAR_FILTERS)}
       ${canShuffle() ? `<div class="iv-filter-row"><span class="iv-filter-label">Question order</span>${shuffleButtonHtml()}</div>` : ''}
       <div class="iv-filter-row">${mockTimerControlHtml('interview')}</div>
     </div>`;
@@ -178,7 +188,7 @@ function vivaCard(item, items) {
   return `
     <article class="iv-card">
       <div class="iv-badges">
-        ${companyBadge(item)}${tierBadge(item)}
+        ${companyBadge(item)}${metaBadge(item)}${tierBadge(item)}
         <span class="iv-tag">${escapeHtml(LANG_LABEL[item.language])}</span>
         <span class="iv-tag">${escapeHtml(item.topic)}</span>
         <span class="iv-xp">+${VIVA_XP} XP</span>
@@ -227,7 +237,7 @@ function recallCard(item, items) {
   return `
     <article class="iv-card">
       <div class="iv-badges">
-        ${companyBadge(item)}${tierBadge(item)}
+        ${companyBadge(item)}${metaBadge(item)}${tierBadge(item)}
         <span class="iv-tag">${escapeHtml(LANG_LABEL[item.language])}</span>
         <span class="iv-tag">${escapeHtml(item.topic)}</span>
         <span class="iv-xp">+${RECALL_XP} XP</span>
@@ -343,7 +353,7 @@ function debugCard(item, items) {
   return `
     <article class="iv-card">
       <div class="iv-badges">
-        ${companyBadge(item)}${tierBadge(item)}
+        ${companyBadge(item)}${metaBadge(item)}${tierBadge(item)}
         <span class="iv-tag">${escapeHtml(LANG_LABEL[item.language])}</span>
         <span class="iv-tag">${escapeHtml(item.topic)}</span>
         <span class="iv-xp">+${DEBUG_XP} XP</span>
@@ -437,7 +447,7 @@ export function render() {
 
     ${filterBar()}
     ${body}
-    <p class="iv-foot">Company tags show the interview style a question is modelled on; they are not past papers. Python answers are checked by running them, C, C++ and Java items were traced by hand.</p>
+    <p class="iv-foot">Practice questions modeled on company interview patterns by year — not leaked papers. Python answers are checked by running them; C, C++ and Java items are verified by hand.</p>
   </div>`;
 }
 
@@ -477,7 +487,7 @@ export function init() {
         resetCardState();
         break;
       case 'reset-filters':
-        filters.tier = 'all'; filters.company = 'all'; filters.language = 'all'; setTrack('all');
+        filters.tier = 'all'; filters.company = 'all'; filters.language = 'all'; filters.year = 'all'; setTrack('all');
         index = 0;
         resetCardState();
         break;
@@ -507,11 +517,12 @@ export function init() {
         const correct = selected === item.correctIndex;
         recordAttempt(fbCtx(item), correct);
         if (correct) {
-          const award = completeInterview(item.id, VIVA_XP);
+          const award = completeInterview(item.id, VIVA_XP, item, { attempts: ivAttempts, hintsUsed: hintLevel, solutionViewed: false });
           answered = { correct: true, firstTime: award.firstTime, xp: award.xpEarned };
           showToast(award.firstTime ? `Correct! +${award.xpEarned} XP` : 'Correct! Already solved, so no repeat XP.', 'success');
           if (award.leveledUp) showToast(`Level up! You reached level ${award.newLevel}.`, 'success', 4500);
         } else {
+          ivAttempts += 1;
           answered = { correct: false, firstTime: false, xp: 0 };
           showToast('Not quite. Read the explanation and try again.', 'error');
         }
@@ -538,11 +549,16 @@ export function init() {
         if (verdict.empty) { showToast('Type your answer first', 'warning'); return; }
         recordAttempt(fbCtx(item), verdict.correct);
         if (verdict.correct) {
-          const award = completeInterview(item.id, RECALL_XP);
+          const award = completeInterview(item.id, RECALL_XP, item, {
+            attempts: ivAttempts,
+            hintsUsed: hintLevel,
+            solutionViewed: Boolean(recallResult && recallResult.revealed)
+          });
           recallResult = { correct: true, firstTime: award.firstTime, xp: award.xpEarned };
           showToast(award.firstTime ? `Correct! +${award.xpEarned} XP` : 'Correct! Already solved, so no repeat XP.', 'success');
           if (award.leveledUp) showToast(`Level up! You reached level ${award.newLevel}.`, 'success', 4500);
         } else {
+          ivAttempts += 1;
           recallResult = { correct: false, hint: verdict.hint };
           showToast('Not quite. Check the hint and try again.', 'error');
         }
@@ -573,11 +589,16 @@ export function init() {
         const result = evaluate(item, code);
         recordAttempt(fbCtx(item), result.verdict.passed);
         if (!result.verdict.passed) {
+          ivAttempts += 1;
           lastRun = { ...result, solved: false };
           showToast(result.verdict.summary, 'error');
           break;
         }
-        const award = completeInterview(item.id, DEBUG_XP);
+        const award = completeInterview(item.id, DEBUG_XP, item, {
+          attempts: ivAttempts,
+          hintsUsed: hintLevel,
+          solutionViewed: showReference
+        });
         lastRun = { ...result, solved: true };
         showToast(award.firstTime ? `Bug fixed! +${award.xpEarned} XP` : 'Fixed again! Already solved, so no repeat XP.', 'success');
         if (award.leveledUp) showToast(`Level up! You reached level ${award.newLevel}.`, 'success', 4500);
@@ -670,7 +691,7 @@ function ensureStyles() {
   .iv-pill { display: inline-flex; align-items: center; gap: 0.4rem; background: var(--bg-181c24); border: 1px solid var(--bd-2a303b); color: var(--tx-aab3c0); border-radius: 999px; padding: 0.28rem 0.7rem; font: inherit; font-size: 0.8rem; cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
   .iv-pill:hover { border-color: var(--bd-4b5565); color: var(--tx-ffffff); }
   .iv-pill.is-active { background: rgba(var(--rgb-22c55e), 0.14); border-color: var(--bd-22c55e); color: var(--tx-4ade80); font-weight: 700; }
-  .iv-pill-n { font-size: 0.68rem; background: rgb(var(--ink) / calc(0.07 * var(--ink-k))); border-radius: 999px; padding: 0 0.4rem; color: var(--tx-8b95a5); }
+  .iv-pill-n { font-size: 0.68rem; font-variant-numeric: tabular-nums; background: rgb(var(--ink) / calc(0.07 * var(--ink-k))); border-radius: 999px; padding: 0 0.4rem; color: var(--tx-8b95a5); }
   .iv-pill.is-active .iv-pill-n { background: rgb(var(--brand-rgb) / 0.16); color: var(--tx-86efac); }
 
   .iv-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.6rem; }
@@ -690,6 +711,7 @@ function ensureStyles() {
   .iv-checks li .ico { vertical-align: -3px; }
   .iv-chip { display: inline-flex; align-items: center; justify-content: center; }
   .iv-tier { padding: 0.3rem 0.65rem; border-radius: 0.5rem; border: 1px solid var(--c); color: var(--c); font-weight: 700; font-size: 0.78rem; background: color-mix(in srgb, var(--c) 10%, transparent); }
+  .iv-meta-badge { display: inline-flex; align-items: center; padding: 0.28rem 0.6rem; border-radius: 0.5rem; background: var(--bg-181c24); border: 1px solid var(--bd-2a303b); color: var(--tx-9aa4b2); font-family: var(--font-code), 'JetBrains Mono', monospace; font-size: 0.74rem; font-variant-numeric: tabular-nums; }
   .iv-tag { padding: 0.28rem 0.6rem; border-radius: 0.5rem; background: var(--bg-181c24); border: 1px solid var(--bd-2a303b); color: var(--tx-aab3c0); font-size: 0.76rem; }
   .iv-xp { padding: 0.28rem 0.6rem; border-radius: 0.5rem; background: rgba(var(--rgb-22c55e), 0.1); border: 1px solid rgba(var(--rgb-22c55e), 0.35); color: var(--tx-4ade80); font-size: 0.76rem; font-weight: 700; }
   .iv-solved { padding: 0.28rem 0.6rem; border-radius: 0.5rem; background: rgba(var(--rgb-22c55e), 0.2); color: var(--tx-86efac); font-size: 0.76rem; font-weight: 700; }

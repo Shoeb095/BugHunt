@@ -51,6 +51,24 @@ export const LANGUAGES = [
 export const COMPANY_BY_ID = Object.fromEntries(COMPANIES.map(c => [c.id, c]));
 export const TIER_BY_ID = Object.fromEntries(TIERS.map(t => [t.id, t]));
 
+export const YEARS = ['2026', '2025', '2024', '2023'];
+export const SOURCE_TYPES = ['Pattern', 'Style', '2026 Prep'];
+export const YEAR_FILTERS = [
+  { id: 'all', label: 'All Years' },
+  { id: '2026', label: '2026' },
+  { id: '2025', label: '2025' },
+  { id: '2024', label: '2024' },
+  { id: '2023', label: '2023 & Earlier' }
+];
+
+export function matchesYearFilter(itemYear, yearFilter) {
+  if (!yearFilter || yearFilter === 'all') return true;
+  const y = String(itemYear ?? '').trim();
+  if (!y) return false;
+  if (yearFilter === '2023') return Number(y) <= 2023;
+  return y === String(yearFilter);
+}
+
 export const vivaItems = [...rawViva, ...placementVivaItems].map(item => ({
   ...item,
   kind: 'viva',
@@ -78,12 +96,13 @@ export function getInterviewItem(id) {
   return allInterviewItems.find(i => i.id === id) || null;
 }
 
-/** Filter by tier ('all' | id), company ('all' | id) and language ('all' | id). */
-export function filterItems(items, { tier = 'all', company = 'all', language = 'all' } = {}) {
+/** Filter by tier ('all' | id), company ('all' | id), language ('all' | id) and year ('all' | '2026' | '2025' | '2024' | '2023'). */
+export function filterItems(items, { tier = 'all', company = 'all', language = 'all', year = 'all' } = {}) {
   return items.filter(i =>
     (tier === 'all' || i.tier === tier) &&
     (company === 'all' || i.company === company) &&
-    (language === 'all' || i.language === language));
+    (language === 'all' || i.language === language) &&
+    matchesYearFilter(i.year, year));
 }
 
 const nonEmpty = v => typeof v === 'string' && v.trim().length > 0;
@@ -96,6 +115,9 @@ export function validateInterviewItem(item) {
   if (!COMPANY_BY_ID[item.company]) problems.push(`unknown company ${item.company}`);
   if (!TIER_BY_ID[item.tier]) problems.push(`unknown tier ${item.tier}`);
   if (!LANGUAGES.some(l => l.id === item.language)) problems.push(`unknown language ${item.language}`);
+  const yr = String(item.year ?? '');
+  if (!/^\d{4}$/.test(yr) || Number(yr) < 2020 || Number(yr) > 2027) problems.push(`bad year ${item.year}`);
+  if (!SOURCE_TYPES.includes(item.sourceType)) problems.push(`unknown sourceType ${item.sourceType}`);
   if (!nonEmpty(item.title)) problems.push('missing title');
   if (!nonEmpty(item.topic)) problems.push('missing topic');
 

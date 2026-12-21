@@ -1,4 +1,5 @@
 // src/utils/api.js — Backend API client for HUNT
+import { getPublicContests } from './calendar.js';
 // - session token lives in exactly one place (localStorage 'hunt_session_token')
 // - every request has a timeout so a dead server can never freeze the UI
 // - progress saves are serialized + debounced so out-of-order writes cannot clobber newer state
@@ -173,6 +174,9 @@ export function apiAdminSaveContest(contest) { return apiRequest('/api/admin/con
 export function apiAdminDeleteContest(id) { return apiRequest('/api/admin/contests?id=' + encodeURIComponent(id), 'DELETE'); }
 export function apiAdminContestStandings(id) { return apiRequest('/api/admin/contests/standings?id=' + encodeURIComponent(id), 'GET'); }
 export function apiActiveContests() { return apiRequest('/api/contests/active', 'GET'); }
+export function getCachedActiveContests(options = {}) {
+  return getPublicContests(apiActiveContests, options);
+}
 export function apiContest(slug) { return apiRequest('/api/contests/' + encodeURIComponent(slug), 'GET'); }
 export function apiJoinContest(slug, pin) { return apiRequest('/api/contests/' + encodeURIComponent(slug) + '/join', 'POST', { pin: pin || '' }); }
 export function apiContestSubmit(slug, challengeId, answer) { return apiRequest('/api/contests/' + encodeURIComponent(slug) + '/submit', 'POST', { challengeId, answer }); }

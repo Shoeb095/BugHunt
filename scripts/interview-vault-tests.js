@@ -34,11 +34,27 @@ function test(name, fn) {
 }
 
 // ---------------------------------------------------------------- inventory
-test('content volume: 24+ flashcards and 16+ debugging challenges', () => {
-  assert.ok(vivaItems.length >= 24, `only ${vivaItems.length} flashcards`);
-  assert.ok(debugItems.length >= 16, `only ${debugItems.length} debugging challenges`);
-  assert.ok(allInterviewItems.length >= 40);
+test('content volume: 92 total items (44 flashcards, 24 recall, 24 debugging)', () => {
+  assert.strictEqual(vivaItems.length, 44, `got ${vivaItems.length} flashcards`);
+  assert.strictEqual(recallItems.length, 24, `got ${recallItems.length} recall items`);
+  assert.strictEqual(debugItems.length, 24, `got ${debugItems.length} debugging items`);
+  assert.strictEqual(allInterviewItems.length, 92, `got ${allInterviewItems.length} total items`);
   assert.strictEqual(new Set(allInterviewItems.map(i => i.id)).size, allInterviewItems.length, 'duplicate ids');
+});
+
+test('year + sourceType metadata and year filtering cover every bucket honestly', () => {
+  const validSource = new Set(['Pattern', 'Style', '2026 Prep']);
+  for (const item of allInterviewItems) {
+    assert.ok(['2026', '2025', '2024', '2023'].includes(String(item.year)), `${item.id}: bad year ${item.year}`);
+    assert.ok(validSource.has(item.sourceType), `${item.id}: bad sourceType ${item.sourceType}`);
+  }
+  const by2026 = filterItems(allInterviewItems, { year: '2026' });
+  const by2025 = filterItems(allInterviewItems, { year: '2025' });
+  const by2024 = filterItems(allInterviewItems, { year: '2024' });
+  const by2023 = filterItems(allInterviewItems, { year: '2023' });
+  assert.ok(by2026.length > 0 && by2025.length > 0 && by2024.length > 0 && by2023.length > 0);
+  assert.strictEqual(by2026.length + by2025.length + by2024.length + by2023.length, 92);
+  assert.ok(by2023.every(i => Number(i.year) <= 2023));
 });
 
 test('XP values (v3 ladder): +60 per MCQ, +90 per typed answer, +120 per debugging round', () => {

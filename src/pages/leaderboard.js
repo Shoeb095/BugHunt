@@ -237,7 +237,7 @@ export function render(params) {
       .bug-val { color: var(--accent-tertiary); }
       .streak-val { color: var(--accent-warning); }
       
-      .player-sticky { position: fixed; bottom: 36px; left: 0; right: 0; background: var(--bg-card); padding: 1rem; border-top: 1px solid var(--accent-primary); box-shadow: 0 -5px 20px rgba(0,0,0,0.5); z-index: 10; display: flex; justify-content: center; }
+      .player-sticky { position: fixed; bottom: 36px; left: 0; right: 0; background: var(--bg-card); padding: 1rem; border-top: 1px solid var(--border-color); box-shadow: var(--shadow-sm); z-index: 10; display: flex; justify-content: center; }
       .sticky-content { max-width: 800px; width: 100%; display: flex; justify-content: space-between; align-items: center; }
       .sticky-rank { font-size: 1.2rem; font-weight: bold; color: var(--text-heading); display: flex; align-items: center; gap: 1rem; }
       .sticky-badge { background: var(--accent-primary); color: var(--bg-primary); padding: 0.2rem 0.8rem; border-radius: 12px; font-size: 0.9rem; }

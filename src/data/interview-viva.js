@@ -13,7 +13,7 @@ const R = String.raw;
 export const vivaItems = [
   // ------------------------------------------------------------------ C
   {
-    id: 'iv-v-01', company: 'google', tier: 'fresher', language: 'c', topic: 'Time Complexity',
+    id: 'iv-v-01', company: 'google', tier: 'fresher', language: 'c', year: '2026', sourceType: 'Style', topic: 'Time Complexity',
     title: 'Binary Search Step Count',
     code: R`/* a[] is sorted, length n */
 int lo = 0, hi = n - 1, steps = 0;
@@ -37,7 +37,7 @@ while (lo <= hi) {
     howToSay: 'Say: "The search space halves every iteration, so the iteration count is log base 2 of n. Each step is constant work, which gives O(log n) time and O(1) space." Then mention that the array must be sorted.'
   },
   {
-    id: 'iv-v-02', company: 'microsoft', tier: 'fresher', language: 'c', topic: 'Time Complexity',
+    id: 'iv-v-02', company: 'microsoft', tier: 'fresher', language: 'c', year: '2025', sourceType: 'Style', topic: 'Time Complexity',
     title: 'Triangular Nested Loop',
     code: R`int count = 0;
 for (int i = 0; i < n; i++) {
@@ -59,7 +59,7 @@ for (int i = 0; i < n; i++) {
     howToSay: 'Say: "It is the sum 1 + 2 + ... + n, which is n(n+1)/2. That is quadratic, so O(n²), even though j starts at i."'
   },
   {
-    id: 'iv-v-03', company: 'qualcomm', tier: 'experienced', language: 'c', topic: 'Bit Manipulation',
+    id: 'iv-v-03', company: 'qualcomm', tier: 'experienced', language: 'c', year: '2024', sourceType: 'Style', topic: 'Bit Manipulation',
     title: 'Clearing the Lowest Set Bit',
     code: R`unsigned int x = 0xB4;
 x &= x - 1;
@@ -76,7 +76,7 @@ print(x)`,
     howToSay: 'Say: "x - 1 flips every bit from the lowest set bit downward, so AND-ing with x erases exactly that bit. Doing it twice removes the two lowest set bits." The same idiom counts set bits in O(popcount) time and tests for powers of two.'
   },
   {
-    id: 'iv-v-04', company: 'nvidia', tier: 'fresher', language: 'c', topic: 'Pointers',
+    id: 'iv-v-04', company: 'nvidia', tier: 'fresher', language: 'c', year: '2025', sourceType: 'Style', topic: 'Pointers',
     title: 'Pointer Arithmetic Scaling',
     code: R`int a[] = {10, 20, 30, 40};
 int *p = a;
@@ -93,7 +93,7 @@ print(a[p], p)`,
     howToSay: 'Say: "The compiler multiplies the offset by sizeof(int), so p points at a[2]. Pointer difference is in elements, which is why p - a equals 2 and not 8."'
   },
   {
-    id: 'iv-v-05', company: 'nvidia', tier: 'experienced', language: 'c', topic: 'Pointers',
+    id: 'iv-v-05', company: 'nvidia', tier: 'experienced', language: 'c', year: '2026', sourceType: 'Style', topic: 'Pointers',
     title: 'sizeof on an Array Parameter',
     code: R`void show(int arr[]) {
     printf("%zu ", sizeof(arr));
@@ -108,7 +108,7 @@ printf("%zu", sizeof(a));`,
     howToSay: 'Say: "Arrays decay to a pointer to the first element when passed to a function, so sizeof sees a pointer. That is the array-to-pointer decay rule." Mention passing the length explicitly.'
   },
   {
-    id: 'iv-v-06', company: 'mediatek', tier: 'fresher', language: 'c', topic: 'Array Boundaries',
+    id: 'iv-v-06', company: 'mediatek', tier: 'fresher', language: 'c', year: '2023', sourceType: 'Style', topic: 'Array Boundaries',
     title: 'Reading One Past the End',
     code: R`int a[3] = {1, 2, 3};
 int sum = 0;
@@ -127,7 +127,7 @@ for (int i = 0; i <= 3; i++) {
     howToSay: 'Say: "An array of n elements has indexes 0 to n-1. Using <= n is the classic off-by-one; C will not stop it, so the behaviour is undefined." Then give the fix i < n.'
   },
   {
-    id: 'iv-v-07', company: 'qualcomm', tier: 'fresher', language: 'c', topic: 'Recursion & Space',
+    id: 'iv-v-07', company: 'qualcomm', tier: 'fresher', language: 'c', year: '2024', sourceType: 'Style', topic: 'Recursion & Space',
     title: 'Recursive Factorial Cost',
     code: R`/* fact(n) for n >= 0 */
 long fact(int n) {
@@ -152,7 +152,7 @@ long fact(int n) {
 
   // ------------------------------------------------------------------ C++
   {
-    id: 'iv-v-08', company: 'nvidia', tier: 'experienced', language: 'cpp', topic: 'Time Complexity',
+    id: 'iv-v-08', company: 'nvidia', tier: 'experienced', language: 'cpp', year: '2025', sourceType: 'Style', topic: 'Time Complexity',
     title: 'Doubling Outer Loop',
     code: R`for (int i = 1; i < n; i *= 2) {
     for (int j = 0; j < n; j++) {
@@ -174,7 +174,7 @@ long fact(int n) {
     howToSay: 'Say: "The outer loop is logarithmic because i doubles, the inner loop is linear, and the loops are independent, so I multiply: n log n." Contrast with i++ which would give n squared.'
   },
   {
-    id: 'iv-v-09', company: 'mediatek', tier: 'experienced', language: 'cpp', topic: 'Pointer & Reference Traps',
+    id: 'iv-v-09', company: 'mediatek', tier: 'experienced', language: 'cpp', year: '2026', sourceType: 'Style', topic: 'Pointer & Reference Traps',
     title: 'Returning a Reference to a Local',
     code: R`const int& smallest(int a, int b) {
     int m = a < b ? a : b;
@@ -195,7 +195,7 @@ int main() {
     howToSay: 'Say: "That is a dangling reference to automatic storage. Return by value for small types; only return a reference to something that outlives the call, such as a member or a parameter passed by reference."'
   },
   {
-    id: 'iv-v-10', company: 'infosys', tier: 'fresher', language: 'cpp', topic: 'Integer Overflow',
+    id: 'iv-v-10', company: 'infosys', tier: 'fresher', language: 'cpp', year: '2024', sourceType: 'Pattern', topic: 'Integer Overflow',
     title: 'The Midpoint Overflow',
     code: R`int lo = 2000000000;
 int hi = 2000000000;
@@ -213,7 +213,7 @@ std::cout << mid;`,
     howToSay: 'Say: "Adding two large ints can overflow before the division happens. I compute lo + (hi - lo) / 2, which stays between lo and hi."'
   },
   {
-    id: 'iv-v-11', company: 'qualcomm', tier: 'fresher', language: 'cpp', topic: 'Pointer & Reference Traps',
+    id: 'iv-v-11', company: 'qualcomm', tier: 'fresher', language: 'cpp', year: '2023', sourceType: 'Style', topic: 'Pointer & Reference Traps',
     title: 'Range-for Copies the Element',
     code: R`std::vector<int> v = {1, 2, 3};
 for (auto x : v) {
@@ -231,7 +231,7 @@ print(*v)`,
     howToSay: 'Say: "auto drops references, so the loop variable is a copy. I need auto& to mutate, or const auto& to avoid copying large objects."'
   },
   {
-    id: 'iv-v-12', company: 'microsoft', tier: 'fresher', language: 'cpp', topic: 'Time Complexity',
+    id: 'iv-v-12', company: 'microsoft', tier: 'fresher', language: 'cpp', year: '2025', sourceType: 'Style', topic: 'Time Complexity',
     title: 'Naive Fibonacci',
     code: R`int fib(int n) {
     if (n <= 1) return n;
@@ -250,7 +250,7 @@ print(*v)`,
     howToSay: 'Say: "The recurrence T(n) = T(n-1) + T(n-2) + 1 branches twice per level, so it is exponential. Overlapping sub-problems mean dynamic programming or memoization makes it linear."'
   },
   {
-    id: 'iv-v-13', company: 'mediatek', tier: 'experienced', language: 'cpp', topic: 'Bit Manipulation',
+    id: 'iv-v-13', company: 'mediatek', tier: 'experienced', language: 'cpp', year: '2026', sourceType: 'Style', topic: 'Bit Manipulation',
     title: 'Set, Set, Clear',
     code: R`uint32_t flags = 0;
 flags |= (1u << 3);
@@ -269,7 +269,7 @@ print(flags)`,
     howToSay: 'Say: "OR with a one-bit mask sets, AND with the inverted mask clears. Use unsigned masks (1u) so the shifts and the complement are well defined."'
   },
   {
-    id: 'iv-v-14', company: 'accenture', tier: 'fresher', language: 'cpp', topic: 'Time Complexity',
+    id: 'iv-v-14', company: 'accenture', tier: 'fresher', language: 'cpp', year: '2025', sourceType: 'Pattern', topic: 'Time Complexity',
     title: 'Sort Then Scan',
     code: R`bool has_duplicate(std::vector<int> v) {
     std::sort(v.begin(), v.end());
@@ -291,7 +291,7 @@ def ops(n):
 
   // ------------------------------------------------------------------ Java
   {
-    id: 'iv-v-15', company: 'infosys', tier: 'fresher', language: 'java', topic: 'Array Boundaries',
+    id: 'iv-v-15', company: 'infosys', tier: 'fresher', language: 'java', year: '2024', sourceType: 'Pattern', topic: 'Array Boundaries',
     title: 'Loop Runs One Time Too Many',
     code: R`int[] a = new int[5];
 for (int i = 0; i <= a.length; i++) {
@@ -310,7 +310,7 @@ System.out.println("done");`,
     howToSay: 'Say: "Java bounds-checks every array access at runtime, so the off-by-one becomes an exception instead of memory corruption. The loop condition must be i < length."'
   },
   {
-    id: 'iv-v-16', company: 'google', tier: 'fresher', language: 'java', topic: 'Java OOP & Strings',
+    id: 'iv-v-16', company: 'google', tier: 'fresher', language: 'java', year: '2025', sourceType: 'Style', topic: 'Java OOP & Strings',
     title: 'String Pool vs new String',
     code: R`String a = "hunt";
 String b = "hunt";
@@ -323,7 +323,7 @@ System.out.println((a == b) + " " + (a == c) + " " + a.equals(c));`,
     howToSay: 'Say: "== compares references, equals() compares content. Literals share one pooled instance; new always allocates a fresh object."'
   },
   {
-    id: 'iv-v-17', company: 'accenture', tier: 'fresher', language: 'java', topic: 'Java OOP & Strings',
+    id: 'iv-v-17', company: 'accenture', tier: 'fresher', language: 'java', year: '2026', sourceType: 'Pattern', topic: 'Java OOP & Strings',
     title: 'Static Hiding vs Overriding',
     code: R`class A { static String who() { return "A"; } String me() { return "A"; } }
 class B extends A { static String who() { return "B"; } String me() { return "B"; } }
@@ -337,7 +337,7 @@ System.out.println(x.who() + x.me());`,
     howToSay: 'Say: "Static methods do not take part in polymorphism; they bind to the reference type at compile time. Instance methods bind at runtime to the object\'s class."'
   },
   {
-    id: 'iv-v-18', company: 'microsoft', tier: 'experienced', language: 'java', topic: 'Time Complexity',
+    id: 'iv-v-18', company: 'microsoft', tier: 'experienced', language: 'java', year: '2023', sourceType: 'Style', topic: 'Time Complexity',
     title: 'Draining an ArrayList from the Front',
     code: R`List<Integer> list = new ArrayList<>();
 for (int i = 0; i < n; i++) list.add(i);
@@ -359,7 +359,7 @@ while (!list.isEmpty()) {
     howToSay: 'Say: "Removing from the front of an array-backed list is linear because of the shift, and we do it n times. For queue behaviour I would use ArrayDeque."'
   },
   {
-    id: 'iv-v-19', company: 'google', tier: 'fresher', language: 'java', topic: 'Integer Overflow',
+    id: 'iv-v-19', company: 'google', tier: 'fresher', language: 'java', year: '2024', sourceType: 'Style', topic: 'Integer Overflow',
     title: 'Widening Too Late',
     code: R`int a = 100000;
 int b = a * a;
@@ -386,7 +386,7 @@ print(b, c, d)`,
     howToSay: 'Say: "Java evaluates the right-hand side using the operand types, not the target type. I widen an operand before multiplying, or use Math.multiplyExact to fail loudly."'
   },
   {
-    id: 'iv-v-20', company: 'qualcomm', tier: 'experienced', language: 'java', topic: 'Java OOP & Strings',
+    id: 'iv-v-20', company: 'qualcomm', tier: 'experienced', language: 'java', year: '2025', sourceType: 'Style', topic: 'Java OOP & Strings',
     title: 'The Integer Cache',
     code: R`Integer a = 127, b = 127;
 Integer c = 128, d = 128;
@@ -398,7 +398,7 @@ System.out.println((a == b) + " " + (c == d));`,
     howToSay: 'Say: "== on Integer compares references. Small values are cached, so the bug hides until the value passes 127. Always use equals() or unbox."'
   },
   {
-    id: 'iv-v-21', company: 'google', tier: 'experienced', language: 'java', topic: 'Time Complexity',
+    id: 'iv-v-21', company: 'google', tier: 'experienced', language: 'java', year: '2026', sourceType: 'Style', topic: 'Time Complexity',
     title: 'Shrinking Inner Loop',
     code: R`int count = 0;
 for (int i = n; i > 0; i /= 2) {
@@ -423,7 +423,7 @@ for (int i = n; i > 0; i /= 2) {
 
   // ------------------------------------------------------------------ Python
   {
-    id: 'iv-v-22', company: 'accenture', tier: 'fresher', language: 'python', topic: 'Python Runtime Edge Cases',
+    id: 'iv-v-22', company: 'accenture', tier: 'fresher', language: 'python', year: '2024', sourceType: 'Pattern', topic: 'Python Runtime Edge Cases',
     title: 'The Shared Default List',
     code: R`def add(x, bag=[]):
     bag.append(x)
@@ -442,7 +442,7 @@ print(add(1), add(2))`,
     howToSay: 'Say: "Default values are evaluated once at definition time. A mutable default is shared state across calls; the idiom is None plus an explicit check."'
   },
   {
-    id: 'iv-v-23', company: 'google', tier: 'experienced', language: 'python', topic: 'Time Complexity',
+    id: 'iv-v-23', company: 'google', tier: 'experienced', language: 'python', year: '2023', sourceType: 'Style', topic: 'Time Complexity',
     title: 'Membership Test on a Slice',
     code: R`def has_duplicate(a):
     for i in range(len(a)):
@@ -464,7 +464,7 @@ print(add(1), add(2))`,
     howToSay: 'Say: "A list membership test is linear, and I do it inside a loop, so it is quadratic. Slicing makes it worse by copying. A set of seen values brings it to linear."'
   },
   {
-    id: 'iv-v-24', company: 'infosys', tier: 'fresher', language: 'python', topic: 'Time & Space Complexity',
+    id: 'iv-v-24', company: 'infosys', tier: 'fresher', language: 'python', year: '2025', sourceType: 'Pattern', topic: 'Time & Space Complexity',
     title: 'Hash Set Pair Finder',
     code: R`def pair_exists(nums, target):
     seen = set()
@@ -493,7 +493,7 @@ print(add(1), add(2))`,
     howToSay: 'Say: "Single pass with constant-time hash lookups, so linear time; the set can hold all n values, so linear space. Hash collisions could degrade the worst case, which I would mention if asked."'
   },
   {
-    id: 'iv-v-25', company: 'accenture', tier: 'fresher', language: 'python', topic: 'Python Runtime Edge Cases',
+    id: 'iv-v-25', company: 'accenture', tier: 'fresher', language: 'python', year: '2026', sourceType: 'Pattern', topic: 'Python Runtime Edge Cases',
     title: 'Floor Division and Modulo',
     code: R`a, b = -7, 2
 q, r = a // b, a % b
@@ -508,7 +508,7 @@ print(q, r, int(a / b))`,
     howToSay: 'Say: "Python floors for // and keeps the identity a = (a // b) * b + a % b. Truncation toward zero, as in C or Java, gives a different quotient for negatives."'
   },
   {
-    id: 'iv-v-26', company: 'accenture', tier: 'experienced', language: 'python', topic: 'Python Runtime Edge Cases',
+    id: 'iv-v-26', company: 'accenture', tier: 'experienced', language: 'python', year: '2025', sourceType: 'Pattern', topic: 'Python Runtime Edge Cases',
     title: 'Late-Binding Closures',
     code: R`fns = []
 for i in range(3):
@@ -525,7 +525,7 @@ print([f() for f in fns])`,
     howToSay: 'Say: "Closures bind late, by variable, not by value. I freeze the value with a default argument or functools.partial."'
   },
   {
-    id: 'iv-v-27', company: 'microsoft', tier: 'fresher', language: 'python', topic: 'Time Complexity',
+    id: 'iv-v-27', company: 'microsoft', tier: 'fresher', language: 'python', year: '2024', sourceType: 'Style', topic: 'Time Complexity',
     title: 'Top-K by Sorting',
     code: R`def top_k(nums, k):
     ordered = sorted(nums, reverse=True)
@@ -542,7 +542,7 @@ def ops(n):
     howToSay: 'Say: "Full sort dominates, so n log n. If k is small I would use a heap of size k to get n log k."'
   },
   {
-    id: 'iv-v-28', company: 'mediatek', tier: 'experienced', language: 'python', topic: 'Time & Space Complexity',
+    id: 'iv-v-28', company: 'mediatek', tier: 'experienced', language: 'python', year: '2025', sourceType: 'Style', topic: 'Time & Space Complexity',
     title: 'List Comprehension vs Generator',
     code: R`n = 10_000_000
 a = sum([x * x for x in range(n)])

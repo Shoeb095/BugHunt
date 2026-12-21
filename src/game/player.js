@@ -4,6 +4,7 @@ import { getLevelFromXP, getRank } from './xp.js';
 import { scheduleProgressSave, flushProgressSave, apiBossSolution } from '../utils/api.js';
 import { LESSON_XP, LESSON_CHECK_BONUS } from '../data/lessons.js';
 import { XP_LADDER_VERSION, codeIqXp } from './xp-ladder.js';
+import { DEFAULT_SKILL_RATING, clampSkillRating, normalizeWeakTags, applyAdaptiveOutcome } from './adaptive.js';
 
 export const PLAYER_CHANGED_EVENT = 'hunt:player-changed';
 
@@ -32,6 +33,8 @@ const DEFAULT_PLAYER = {
   totalBugsFixed: 0,
   totalTimePlayed: 0,
   perfectSolves: 0,
+  skillRating: DEFAULT_SKILL_RATING,
+  weakTags: {},
   joinDate: new Date().toISOString(),
   settings: { sound: true, animations: true, codeTheme: 'dark' }
 };
@@ -77,7 +80,12 @@ export function getPlayer() {
     if (auth && auth.username) p.name = auth.username;
     if (auth && auth.created_at) p.joinDate = auth.created_at;
     savePlayer(p);
-    return p;
+    // Normalize adaptive fields on existing localStorage objects
+  if (!Number.isFinite(Number(p.skillRating))) p.skillRating = DEFAULT_SKILL_RATING;
+  else p.skillRating = clampSkillRating(p.skillRating);
+  p.weakTags = normalizeWeakTags(p.weakTags);
+
+  return p;
   }
 
   // Ensure persistent registration date from authenticated session is never overwritten
@@ -102,6 +110,11 @@ export function getPlayer() {
     }
   }
 
+  // Normalize adaptive fields on existing localStorage objects
+  if (!Number.isFinite(Number(p.skillRating))) p.skillRating = DEFAULT_SKILL_RATING;
+  else p.skillRating = clampSkillRating(p.skillRating);
+  p.weakTags = normalizeWeakTags(p.weakTags);
+
   return p;
 }
 
@@ -110,6 +123,8 @@ export function savePlayer(player, options = {}) {
   // Enforce bounds and integers
   player.xp = Math.max(0, Math.min(1000000, Math.floor(Number(player.xp) || 0)));
   player.coins = Math.max(0, Math.min(100000, Math.floor(Number(player.coins) || 0)));
+  player.skillRating = clampSkillRating(player.skillRating);
+  player.weakTags = normalizeWeakTags(player.weakTags);
   // `_dirty` marks changes the server has not acknowledged yet (excluded from the checksum)
   if (!options.fromServer) player._dirty = true;
   player._integrity = computeChecksum(player);
@@ -185,6 +200,12 @@ export function mergeServerProgress(serverProgress, user) {
   };
 
   merged.settings = { ...DEFAULT_PLAYER.settings, ...(serverProgress.settings || {}), ...(keepLocal ? local.settings : {}) };
+  merged.skillRating = keepLocal
+    ? clampSkillRating(local.skillRating ?? serverProgress.skillRating)
+    : clampSkillRating(serverProgress.skillRating);
+  merged.weakTags = keepLocal
+    ? normalizeWeakTags({ ...(serverProgress.weakTags || {}), ...(local.weakTags || {}) })
+    : normalizeWeakTags(serverProgress.weakTags);
 
   savePlayer(merged, { fromServer: !keepLocal });
   return merged;
@@ -207,6 +228,7 @@ export function markSynced(sent) {
     len(local.completedErrors) === len(sent.completedErrors) &&
     len(local.achievements) === len(sent.achievements) &&
     (local.totalBugsFixed || 0) === (sent.totalBugsFixed || 0) &&
+    clampSkillRating(local.skillRating) === clampSkillRating(sent.skillRating) &&
     ((local.streak && local.streak.current) || 0) === ((sent.streak && sent.streak.current) || 0);
   if (same) {
     delete local._dirty;
@@ -337,17 +359,18 @@ export function completeCodeIq(itemId, points = 25) {
  * Interview Vault: pay `xp` once per item (first correct solve) and remember the item. Returns
  * { firstTime, xpEarned, leveledUp, newLevel, player }.
  */
-export function completeInterview(itemId, xp) {
+export function completeInterview(itemId, xp, itemMeta = null, outcome = null) {
   const player = getPlayer();
   if (!Array.isArray(player.completedInterviews)) player.completedInterviews = [];
-  if (player.completedInterviews.includes(itemId)) return { firstTime: false, xpEarned: 0, leveledUp: false, newLevel: getLevelFromXP(player.xp).level, player };
+  if (player.completedInterviews.includes(itemId)) return { firstTime: false, xpEarned: 0, leveledUp: false, newLevel: getLevelFromXP(player.xp).level, player, adaptive: null };
   const safeXp = Math.max(0, Math.min(500, Math.floor(Number(xp) || 0)));
   const before = getLevelFromXP(player.xp);
   player.completedInterviews.push(itemId);
   player.xp += safeXp;
+  const adaptive = itemMeta ? applyAdaptiveOutcome(player, itemMeta, { firstCompletion: true, ...(outcome || {}) }) : null;
   savePlayer(player);
   const after = getLevelFromXP(player.xp);
-  return { firstTime: true, xpEarned: safeXp, leveledUp: after.level > before.level, newLevel: after.level, player };
+  return { firstTime: true, xpEarned: safeXp, leveledUp: after.level > before.level, newLevel: after.level, player, adaptive };
 }
 
 /** Why Did It Fail?: studying a case pays its XP once. Returns { firstTime, xpEarned }. */
@@ -397,7 +420,7 @@ export function hasCompletedCodeIq(itemId) {
   return player.completedCodeIq ? player.completedCodeIq.includes(itemId) : false;
 }
 
-export function completeBoss(bossId, xpReward = 500, coinReward = 150, bugCount = 3) {
+export function completeBoss(bossId, xpReward = 500, coinReward = 150, bugCount = 3, bossMeta = null, outcome = null) {
   const player = getPlayer();
   if (!player.completedBosses) player.completedBosses = [];
   if (!player.completedBosses.includes(bossId)) {
@@ -409,10 +432,11 @@ export function completeBoss(bossId, xpReward = 500, coinReward = 150, bugCount 
     player.xp += xp;
     player.coins += coins;
     player.totalBugsFixed += bugCount;
+    const adaptive = bossMeta ? applyAdaptiveOutcome(player, bossMeta, { firstCompletion: true, solutionViewed: forfeited, ...(outcome || {}) }) : null;
     savePlayer(player);
-    return { firstTime: true, xpReward: xp, coinReward: coins, forfeited, player };
+    return { firstTime: true, xpReward: xp, coinReward: coins, forfeited, player, adaptive };
   }
-  return { firstTime: false, xpReward: 0, coinReward: 0, forfeited: false, player };
+  return { firstTime: false, xpReward: 0, coinReward: 0, forfeited: false, player, adaptive: null };
 }
 
 export function hasViewedBossSolution(bossId) {

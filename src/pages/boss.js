@@ -22,6 +22,7 @@ function solutionLabel(state) {
 let currentBossId = 'boss-c-inventory';
 let languageFilter = 'all';
 const drafts = {}; // per-boss editor text, so switching tabs never loses work
+const bossAttempts = {}; // failed submissions per boss id in the current session
 
 const SOLUTION_CONFIRM_TEXT = `Viewing the Boss Solution deducts ${BOSS_SOLUTION_PENALTY_XP} XP from your account and forfeits the victory bounty. Continue?`;
 
@@ -375,6 +376,7 @@ export function init(params) {
     runBtn.addEventListener('click', () => {
       const code = editor.value;
       const verdict = verifySubmission(boss, code);
+      bossAttempts[boss.id] = (bossAttempts[boss.id] || 0) + 1;
       const structure = verdict.checks[0];
       if (!structure.passed) {
         terminal.style.color = 'var(--accent-danger)';
@@ -396,7 +398,10 @@ export function init(params) {
 
       if (verdict.passed) {
         const alreadyDefeated = hasCompletedBoss(boss.id);
-        const result = completeBoss(boss.id, boss.xpReward, boss.coinReward, boss.bugs.length);
+        const result = completeBoss(boss.id, boss.xpReward, boss.coinReward, boss.bugs.length, boss, {
+          attempts: bossAttempts[boss.id] || 0,
+          hintsUsed: 0
+        });
         paintProgress(boss.bugs.map(() => true), true);
         if (result.firstTime && result.forfeited) {
           showToast('Boss defeated. You viewed the solution, so there is no reward.', 'success');
@@ -426,6 +431,7 @@ export function init(params) {
         return;
       }
 
+      bossAttempts[boss.id] = (bossAttempts[boss.id] || 0) + 1;
       const structure = verdict.checks[0];
       if (!structure.passed) {
         showToast('Build failed: fix the syntax errors first.', 'error');

@@ -11,6 +11,8 @@ import { getTrack, setTrack } from '../utils/track.js';
 import { orderByDifficulty, shuffleButtonHtml } from '../game/order.js';
 import { mockTimerControlHtml } from '../game/mock-timer.js';
 import { icon, zoneIcon, langIcon } from '../utils/icons.js';
+import { adaptiveBannerHtml, adaptiveBannerCss, setAdaptiveSession } from '../game/adaptive.js';
+import { bindSmartPracticeButtons } from '../game/smart-practice.js';
 
 const ZONE_INK = ['var(--mod-hunt)', 'var(--mod-learn)', 'var(--mod-errors)', 'var(--mod-codeiq)', 'var(--mod-boss)', 'var(--mod-vault)'];
 const exploreLabel = (count) => `${count} mission${count === 1 ? '' : 's'}${icon('arrow-right', { size: 15, stroke: 2 })}`;
@@ -599,6 +601,7 @@ export function render(params) {
         color: var(--accent-primary);
         border-color: rgba(var(--rgb-3fb950), 0.3);
       }
+      ${adaptiveBannerCss()}
     </style>
 
     ${guest ? previewBannerHtml() : ''}
@@ -648,6 +651,8 @@ export function render(params) {
       ${shuffleButtonHtml()}
     </div>
     <div class="map-mock-row" style="margin: 0 0 1rem;">${mockTimerControlHtml('bughunt')}</div>
+
+    ${adaptiveBannerHtml(player, { track: activeLanguage })}
 
     <!-- Zones Grid -->
     <div class="zones-grid" id="zones-grid">
@@ -747,6 +752,8 @@ export function init(params) {
     document.getElementById('drawer-diff-bar')
   ].filter(Boolean);
   const searchInput = document.getElementById('map-search');
+
+  bindSmartPracticeButtons(document.querySelector('.mission-map-view'), () => activeLanguage);
 
   function syncDifficultyButtons() {
     diffFilterBars.forEach(bar => {
@@ -855,6 +862,7 @@ export function init(params) {
     challengesList.querySelectorAll('.btn-solve-bug:not([data-preview-signup])').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const chId = e.currentTarget.getAttribute('data-ch-id');
+        setAdaptiveSession(false);
         overlay.classList.remove('active');
         navigate('/hunt/' + chId);
       });

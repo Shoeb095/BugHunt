@@ -712,6 +712,12 @@ export async function handleApiRoute(req, res) {
       };
 
       const settings = sanitizeSettings(body.settings) || currentFormatted.settings;
+      const skillRating = body.skillRating !== undefined
+        ? int(body.skillRating, 600, 2000, currentFormatted.skillRating)
+        : currentFormatted.skillRating;
+      const weakTags = body.weakTags !== undefined
+        ? sanitizeWeakTags(body.weakTags)
+        : currentFormatted.weakTags;
 
       await db.prepare(`
         UPDATE player_progress SET
@@ -719,7 +725,8 @@ export async function handleApiRoute(req, res) {
           streak_current = ?, streak_best = ?, streak_last_play_date = ?,
           total_bugs_fixed = ?, total_time_played = ?, perfect_solves = ?, perfect_streak = ?,
           iq_score = ?, completed_missions = ?, completed_lessons = ?, completed_codeiq = ?,
-          completed_bosses = ?, completed_interviews = ?, completed_errors = ?, achievements = ?, settings = ?, updated_at = ?
+          completed_bosses = ?, completed_interviews = ?, completed_errors = ?, achievements = ?, settings = ?,
+          skill_rating = ?, weak_tags = ?, updated_at = ?
         WHERE user_id = ?
       `).run(
         xp, coins, lives, maxLives,
@@ -737,6 +744,8 @@ export async function handleApiRoute(req, res) {
         mergeIds(currentFormatted.completedErrors, body.completedErrors),
         mergeIds(currentFormatted.achievements, body.achievements),
         JSON.stringify(settings),
+        skillRating,
+        JSON.stringify(weakTags),
         new Date().toISOString(),
         sessionUser.user_id
       );
@@ -795,7 +804,8 @@ export async function handleApiRoute(req, res) {
           streak_current = 0, streak_best = 0, streak_last_play_date = NULL,
           total_bugs_fixed = 0, total_time_played = 0, perfect_solves = 0, perfect_streak = 0,
           iq_score = 0, completed_missions = '[]', completed_lessons = '[]', completed_codeiq = '[]',
-          completed_bosses = '[]', completed_interviews = '[]', completed_errors = '[]', boss_solutions_viewed = '[]', achievements = '[]', updated_at = ?
+          completed_bosses = '[]', completed_interviews = '[]', completed_errors = '[]', boss_solutions_viewed = '[]', achievements = '[]',
+          skill_rating = 1000, weak_tags = '{}', updated_at = ?
         WHERE user_id = ?
       `).run(new Date().toISOString(), sessionUser.user_id);
       const updated = await db.prepare('SELECT * FROM player_progress WHERE user_id = ?').get(sessionUser.user_id);
@@ -977,14 +987,16 @@ export async function handleApiRoute(req, res) {
     // CONTESTS (/api/contests/...): campus events built in the admin panel
     // -------------------------------------------------------------
     if (pathname === '/api/contests/active' && req.method === 'GET') {
-      const live = await cached('contests:active', READ_CACHE_MS, async () => {
+      const rows = await cached('contests:active', READ_CACHE_MS, async () => {
         const nowIso = new Date().toISOString();
         return db.prepare(`SELECT slug, title, description, starts_at, ends_at, duration_minutes FROM contests
-          WHERE visibility = 'public' AND starts_at <= ? AND ends_at >= ? ORDER BY ends_at ASC LIMIT 5`).all(nowIso, nowIso);
+          WHERE visibility = 'public' AND ends_at >= ? ORDER BY starts_at ASC LIMIT 10`).all(nowIso);
       });
-      // a cached row may have ended since: filter again at the current time
+      // a cached row may have started or ended since: split live vs upcoming at the current time
       const now = Date.now();
-      sendJson(res, 200, { success: true, contests: live.filter(c => Date.parse(c.starts_at) <= now && Date.parse(c.ends_at) >= now) });
+      const live = rows.filter(c => Date.parse(c.starts_at) <= now && Date.parse(c.ends_at) >= now).slice(0, 5);
+      const upcoming = rows.filter(c => Date.parse(c.starts_at) > now && Date.parse(c.ends_at) >= now).slice(0, 5);
+      sendJson(res, 200, { success: true, contests: live, upcoming });
       return true;
     }
 
@@ -1544,6 +1556,26 @@ function sanitizeSettings(raw) {
   return Object.keys(out).length ? out : null;
 }
 
+function sanitizeSkillRating(val) {
+  const n = Math.floor(Number(val));
+  if (!Number.isFinite(n)) return 1000;
+  return Math.max(600, Math.min(2000, n));
+}
+
+function sanitizeWeakTags(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const key = String(k || '').trim().toLowerCase();
+    const n = Math.floor(Number(v));
+    if (key && /^[a-z0-9_\- ]{1,40}$/.test(key) && Number.isFinite(n) && n > 0) {
+      out[key] = Math.min(5, n);
+      if (Object.keys(out).length >= 64) break;
+    }
+  }
+  return out;
+}
+
 /**
  * Format SQLite progress row into clean frontend-ready object
  */
@@ -1574,6 +1606,8 @@ function formatProgressResponse(p) {
     bossSolutionsViewed: safeJsonParse(p.boss_solutions_viewed, []),
     achievements: safeJsonParse(p.achievements, []),
     settings: safeJsonParse(p.settings, { sound: true, animations: true, codeTheme: 'dark' }),
+    skillRating: sanitizeSkillRating(p.skill_rating),
+    weakTags: sanitizeWeakTags(safeJsonParse(p.weak_tags, {})),
     updatedAt: p.updated_at
   };
 }

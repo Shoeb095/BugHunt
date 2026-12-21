@@ -16,18 +16,38 @@ import { navigate } from '../router.js';
 import { formatNumber, escapeHtml } from '../utils/helpers.js';
 import { getReviewMistakes, syncMistakesFromServer, REVIEW_THRESHOLD } from '../game/feedback.js';
 import { MODULE_BY_ID, LANGUAGE_LABEL } from '../data/catalog.js';
-import { apiActiveContests } from '../utils/api.js';
+import { getCachedActiveContests } from '../utils/api.js';
+import { buildGoogleCalendarUrl } from '../utils/calendar.js';
+import { adaptiveBannerHtml, adaptiveBannerCss } from '../game/adaptive.js';
+import { bindSmartPracticeButtons } from '../game/smart-practice.js';
 
-/** Live public contests get a banner: public contests, only while they are live (the server also filters by time). */
-function contestBannerHtml(contests) {
-  const live = (contests || []).filter(c => Date.parse(c.starts_at) <= Date.now() && Date.parse(c.ends_at) >= Date.now());
-  if (!live.length) return '';
-  return live.map(c => `
-    <a class="event-banner" href="#/contest/${encodeURIComponent(c.slug)}">
-      <span class="event-dot" aria-hidden="true"></span>
-      <span class="event-text"><strong>${escapeHtml(c.title)}</strong><span>Live now. Ends ${escapeHtml(new Date(c.ends_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))}</span></span>
-      <span class="event-go">Join ${icon('arrow-right', { size: 16, stroke: 2 })}</span>
-    </a>`).join('');
+/** Public contest banners: live contests (join + calendar) and upcoming contests (open + calendar). */
+function contestBannerHtml(contests, upcoming = []) {
+  const now = Date.now();
+  const live = (contests || []).filter(c => Date.parse(c.starts_at) <= now && Date.parse(c.ends_at) >= now);
+  const nextUp = (upcoming || []).filter(c => Date.parse(c.starts_at) > now && Date.parse(c.ends_at) >= now);
+  if (!live.length && !nextUp.length) return '';
+
+  const renderCard = (c, isLive) => {
+    const timeLabel = isLive
+      ? `Live now \u00B7 Ends ${new Date(c.ends_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`
+      : `Upcoming \u00B7 Starts ${new Date(c.starts_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`;
+    const calUrl = buildGoogleCalendarUrl(c);
+    return `
+      <div class="event-banner${isLive ? '' : ' is-upcoming'}">
+        <span class="event-dot${isLive ? '' : ' is-upcoming'}" aria-hidden="true"></span>
+        <div class="event-text">
+          <strong>${escapeHtml(c.title)}</strong>
+          <span>${escapeHtml(timeLabel)}</span>
+        </div>
+        <div class="event-actions">
+          <a class="event-cal" href="${escapeHtml(calUrl)}" target="_blank" rel="noopener noreferrer">${icon('calendar', { size: 14, stroke: 2 })}<span>Add to Google Calendar</span></a>
+          <a class="event-go" href="#/contest/${encodeURIComponent(c.slug)}">${isLive ? 'Join' : 'View'} ${icon('arrow-right', { size: 15, stroke: 2 })}</a>
+        </div>
+      </div>`;
+  };
+
+  return live.map(c => renderCard(c, true)).join('') + nextUp.map(c => renderCard(c, false)).join('');
 }
 
 let showMistakes = false;
@@ -165,16 +185,20 @@ export function render(params) {
       .track-card-bar { display: block; height: 4px; border-radius: 999px; background: rgb(var(--ink) / calc(0.07 * var(--ink-k))); overflow: hidden; }
       .track-card-bar > span { display: block; height: 100%; min-width: 0; border-radius: inherit; background: var(--accent-brand); }
       .track-card.is-active { border-color: var(--accent-brand); box-shadow: inset 0 0 0 1px var(--accent-brand); background: color-mix(in srgb, var(--accent-brand) 7%, var(--bg-card)); }
-      .event-banner { display: flex; align-items: center; gap: 0.8rem; padding: 0.85rem 1.1rem; border-radius: 0.9rem; border: 1px solid var(--accent-brand); background: color-mix(in srgb, var(--accent-brand) 9%, var(--bg-card)); color: var(--text-heading); text-decoration: none; }
+      .event-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; padding: 0.85rem 1.1rem; border-radius: 0.9rem; border: 1px solid var(--accent-brand); background: color-mix(in srgb, var(--accent-brand) 8%, var(--bg-card)); color: var(--text-heading); }
+      .event-banner.is-upcoming { border-color: var(--border-color); background: var(--bg-card); }
       .event-banner + .event-banner { margin-top: 0.75rem; }
-      .event-banner:hover { background: color-mix(in srgb, var(--accent-brand) 14%, var(--bg-card)); }
       .event-dot { flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--accent-brand); }
-      .event-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; flex: 1; }
-      .event-text span { font-size: 0.85rem; color: var(--text-secondary); overflow-wrap: anywhere; }
-      .event-go { flex: none; display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 750; color: var(--accent-brand); }
-      @keyframes eventPulse { 50% { opacity: 0.4; } }
-      @media (prefers-reduced-motion: reduce) { .event-dot { animation: none; } }
-      #contest-banner-slot:empty { display: none; }
+      .event-dot.is-upcoming { background: var(--text-muted); }
+      .event-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 12rem; flex: 1; }
+      .event-text span { font-size: 0.85rem; color: var(--text-secondary); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+      .event-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+      .event-cal { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.15rem; padding: 0.35rem 0.8rem; border-radius: 999px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-primary); font-size: 0.8rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+      .event-cal:hover { border-color: var(--accent-brand); color: var(--text-heading); }
+      .event-go { flex: none; display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2.15rem; padding: 0.35rem 0.9rem; border-radius: 999px; background: var(--accent-brand); color: var(--on-brand); font-size: 0.82rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
+      .event-go:hover { background: var(--accent-brand-strong); }
+      #contest-banner-slot { margin-bottom: 1rem; }
+      #contest-banner-slot:empty { display: none; margin-bottom: 0; }
       .rm-pill { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.3rem; padding: 0.3rem 0.85rem; border-radius: 999px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-primary); font: inherit; font-size: 0.84rem; font-weight: 650; cursor: pointer; }
       .rm-pill .ico { color: var(--text-muted); }
       .rm-pill:hover, .rm-pill.is-on { border-color: var(--accent-brand); }
@@ -190,9 +214,12 @@ export function render(params) {
       .rm-title:hover { text-decoration: underline; }
       .rm-meta { font-size: 0.78rem; color: var(--text-muted); }
       .rm-go { flex: none; padding: 0.35rem 0.8rem; border-radius: 999px; border: 1px solid var(--accent-brand); color: var(--text-heading); font-size: 0.8rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
+      ${adaptiveBannerCss()}
     </style>
 
     <div id="contest-banner-slot"></div>
+
+    ${adaptiveBannerHtml(player, { track: getTrack() })}
 
     <section class="dx-player" aria-label="Your progress">
       <div class="dx-id">
@@ -251,15 +278,16 @@ function paintMistakes() {
 }
 
 export function init(params) {
+  bindSmartPracticeButtons(document.querySelector('.dx'));
   document.getElementById('review-mistakes-pill-slot')?.addEventListener('click', (e) => {
     if (!e.target.closest('#review-mistakes-pill')) return;
     showMistakes = !showMistakes;
     paintMistakes();
   });
   syncMistakesFromServer().then(changed => { if (changed) paintMistakes(); }).catch(() => {});
-  apiActiveContests().then(res => {
+  getCachedActiveContests().then(res => {
     const slot = document.getElementById('contest-banner-slot');
-    if (slot && res.ok) slot.innerHTML = contestBannerHtml(res.contests);
+    if (slot && res.ok) slot.innerHTML = contestBannerHtml(res.contests, res.upcoming);
   }).catch(() => {});
   document.querySelectorAll('[data-track]').forEach(btn => {
     btn.addEventListener('click', () => {

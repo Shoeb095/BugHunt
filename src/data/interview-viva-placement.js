@@ -10,7 +10,7 @@ const R = String.raw;
 export const placementVivaItems = [
   // ------------------------------------------------------------------ C
   {
-    id: 'iv-v-29', company: 'tcs', tier: 'fresher', language: 'c', topic: 'Undefined Behaviour',
+    id: 'iv-v-29', company: 'tcs', tier: 'fresher', language: 'c', year: '2026', sourceType: 'Pattern', topic: 'Undefined Behaviour',
     title: 'Two Increments in One Expression',
     code: R`#include <stdio.h>
 int main(void) {
@@ -25,7 +25,7 @@ int main(void) {
     howToSay: 'Say: "This is undefined behaviour: a is written twice between sequence points. Different compilers give 11 or 12, so the only correct answer is that the program is invalid." Then show the fix: split it into two statements.'
   },
   {
-    id: 'iv-v-30', company: 'zoho', tier: 'fresher', language: 'c', topic: 'Memory Layout',
+    id: 'iv-v-30', company: 'zoho', tier: 'fresher', language: 'c', year: '2023', sourceType: 'Style', topic: 'Memory Layout',
     title: 'Struct Padding',
     code: R`struct S {
     char c;
@@ -40,7 +40,7 @@ printf("%zu\n", sizeof(struct S));`,
     howToSay: 'Say: "Members are aligned to their natural boundary and the total is rounded up to the largest alignment: 1 + 3 padding + 4 + 1 + 3 padding = 12. Ordering members from largest to smallest reduces padding."'
   },
   {
-    id: 'iv-v-31', company: 'cognizant', tier: 'fresher', language: 'c', topic: 'Pointer Arithmetic',
+    id: 'iv-v-31', company: 'cognizant', tier: 'fresher', language: 'c', year: '2024', sourceType: 'Pattern', topic: 'Pointer Arithmetic',
     title: 'Walking an Array With a Pointer',
     code: R`int a[] = {10, 20, 30, 40};
 int *p = a;
@@ -57,7 +57,7 @@ print(a[p], a[p - 1])`,
     howToSay: 'Say: "Adding k to an int pointer advances it by k elements, so p points at a[2]. Dereferencing gives 30, and p - 1 is a[1], 20."'
   },
   {
-    id: 'iv-v-32', company: 'samsung', tier: 'experienced', language: 'c', topic: 'Integer Conversions',
+    id: 'iv-v-32', company: 'samsung', tier: 'experienced', language: 'c', year: '2025', sourceType: 'Style', topic: 'Integer Conversions',
     title: 'Signed Meets Unsigned',
     code: R`unsigned int u = 1;
 int i = -1;
@@ -72,7 +72,7 @@ else printf("not less\n");`,
 
   // ------------------------------------------------------------------ C++
   {
-    id: 'iv-v-33', company: 'amazon', tier: 'experienced', language: 'cpp', topic: 'Virtual Dispatch',
+    id: 'iv-v-33', company: 'amazon', tier: 'experienced', language: 'cpp', year: '2026', sourceType: 'Style', topic: 'Virtual Dispatch',
     title: 'Virtual Call From a Constructor',
     code: R`struct Base {
     Base() { hello(); }
@@ -87,7 +87,7 @@ Derived d;`,
     howToSay: 'Say: "Inside a base constructor the dynamic type is the base, so the call is not dispatched to Derived. Never rely on virtual calls in constructors or destructors."'
   },
   {
-    id: 'iv-v-34', company: 'capgemini', tier: 'fresher', language: 'cpp', topic: 'Integer Division',
+    id: 'iv-v-34', company: 'capgemini', tier: 'fresher', language: 'cpp', year: '2024', sourceType: 'Pattern', topic: 'Integer Division',
     title: 'Division Before Conversion',
     code: R`int a = 7, b = 2;
 double r = a / b;
@@ -100,7 +100,7 @@ std::cout << r;`,
     howToSay: 'Say: "The right-hand side is evaluated in int arithmetic first, so the fraction is lost before the assignment. Cast one operand to double."'
   },
   {
-    id: 'iv-v-35', company: 'oracle', tier: 'fresher', language: 'cpp', topic: 'STL Containers',
+    id: 'iv-v-35', company: 'oracle', tier: 'fresher', language: 'cpp', year: '2023', sourceType: 'Style', topic: 'STL Containers',
     title: 'Size Versus Capacity',
     code: R`std::vector<int> v(3);
 v.reserve(10);
@@ -112,7 +112,7 @@ std::cout << v.size() << " " << v.capacity();`,
     howToSay: 'Say: "size is how many elements exist, capacity is how many fit before reallocating. reserve changes capacity only; resize changes size."'
   },
   {
-    id: 'iv-v-36', company: 'deloitte', tier: 'fresher', language: 'cpp', topic: 'References',
+    id: 'iv-v-36', company: 'deloitte', tier: 'fresher', language: 'cpp', year: '2025', sourceType: 'Pattern', topic: 'References',
     title: 'One Reference, One Copy',
     code: R`void f(int &x, int y) {
     x += y;
@@ -136,7 +136,7 @@ print(a, b)`,
 
   // ------------------------------------------------------------------ Java
   {
-    id: 'iv-v-37', company: 'tcs', tier: 'fresher', language: 'java', topic: 'Java String Pool',
+    id: 'iv-v-37', company: 'tcs', tier: 'fresher', language: 'java', year: '2026', sourceType: 'Pattern', topic: 'Java String Pool',
     title: 'Compile-Time Constants and new String',
     code: R`String a = "hunt";
 String b = "hu" + "nt";
@@ -149,7 +149,7 @@ System.out.println((a == b) + " " + (a == c));`,
     howToSay: 'Say: "== compares references. Constant expressions are interned, new String never is. Use equals() for content."'
   },
   {
-    id: 'iv-v-38', company: 'infosys', tier: 'fresher', language: 'java', topic: 'Autoboxing',
+    id: 'iv-v-38', company: 'infosys', tier: 'fresher', language: 'java', year: '2025', sourceType: 'Pattern', topic: 'Autoboxing',
     title: 'The Integer Cache Boundary',
     code: R`Integer x = 127, y = 127;
 Integer p = 128, q = 128;
@@ -161,7 +161,7 @@ System.out.println((x == y) + " " + (p == q));`,
     howToSay: 'Say: "Integer.valueOf caches -128 to 127, so == happens to work there and fails above it. Always use equals() or compare primitives."'
   },
   {
-    id: 'iv-v-39', company: 'wipro', tier: 'fresher', language: 'java', topic: 'Exception Handling',
+    id: 'iv-v-39', company: 'wipro', tier: 'fresher', language: 'java', year: '2024', sourceType: 'Pattern', topic: 'Exception Handling',
     title: 'return Inside finally',
     code: R`static int f() {
     try { return 1; }
@@ -175,7 +175,7 @@ System.out.println(f());`,
     howToSay: 'Say: "finally runs last, and its return overrides the try\'s. That is why returning from finally is considered bad practice: it can hide exceptions."'
   },
   {
-    id: 'iv-v-40', company: 'hcltech', tier: 'fresher', language: 'java', topic: 'Collections',
+    id: 'iv-v-40', company: 'hcltech', tier: 'fresher', language: 'java', year: '2025', sourceType: 'Pattern', topic: 'Collections',
     title: 'remove(int) or remove(Object)',
     code: R`List<Integer> list = new ArrayList<>(List.of(10, 20, 30));
 list.remove(1);
@@ -194,7 +194,7 @@ print("[" + ", ".join(map(str, lst)) + "]")`,
 
   // ------------------------------------------------------------------ Python
   {
-    id: 'iv-v-41', company: 'techmahindra', tier: 'fresher', language: 'python', topic: 'Python Runtime',
+    id: 'iv-v-41', company: 'techmahindra', tier: 'fresher', language: 'python', year: '2026', sourceType: 'Pattern', topic: 'Python Runtime',
     title: 'The Shared Default List',
     code: R`def add(item, bag=[]):
     bag.append(item)
@@ -215,7 +215,7 @@ print(add(2))`,
     howToSay: 'Say: "Mutable defaults are created once per function, not per call. The fix is the None-sentinel idiom."'
   },
   {
-    id: 'iv-v-42', company: 'cisco', tier: 'experienced', language: 'python', topic: 'Python Scoping',
+    id: 'iv-v-42', company: 'cisco', tier: 'experienced', language: 'python', year: '2023', sourceType: 'Style', topic: 'Python Scoping',
     title: 'Closures Capture Variables, Not Values',
     code: R`fns = []
 for i in range(3):
@@ -232,7 +232,7 @@ print([f() for f in fns])`,
     howToSay: 'Say: "Python closures are late-binding: they capture the variable, not its current value. Use a default argument or functools.partial to freeze it."'
   },
   {
-    id: 'iv-v-43', company: 'amazon', tier: 'fresher', language: 'python', topic: 'Python Mutability',
+    id: 'iv-v-43', company: 'amazon', tier: 'fresher', language: 'python', year: '2024', sourceType: 'Style', topic: 'Python Mutability',
     title: 'Multiplying a Nested List',
     code: R`grid = [[0] * 2] * 2
 grid[0][0] = 1
@@ -247,7 +247,7 @@ print(grid)`,
     howToSay: 'Say: "List multiplication copies references, not objects. For a grid, use a comprehension so each row is a new list."'
   },
   {
-    id: 'iv-v-44', company: 'samsung', tier: 'fresher', language: 'python', topic: 'Python Scoping',
+    id: 'iv-v-44', company: 'samsung', tier: 'fresher', language: 'python', year: '2025', sourceType: 'Style', topic: 'Python Scoping',
     title: 'Assigning to a Global Without Declaring It',
     code: R`count = 0
 def bump():

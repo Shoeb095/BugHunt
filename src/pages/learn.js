@@ -111,7 +111,7 @@ export function render(params) {
           <button
             class="px-4 py-1.5 rounded-full font-code-md text-code-md transition-all cursor-pointer whitespace-nowrap ${
               isActive
-                ? 'bg-primary text-on-primary font-semibold shadow-[0_0_12px_-2px_rgba(78,222,163,0.35)]'
+                ? 'bg-primary text-on-primary font-semibold border border-primary'
                 : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-outline'
             }"
             data-cat="${filter.id}"
@@ -198,8 +198,8 @@ function renderLessonModal(lesson, number) {
   const check = lesson.check;
   const ex = lesson.exercise;
   return `
-      <div class="fixed inset-0 bg-black/75 backdrop-blur-sm z-[1000] flex items-center justify-center p-4" id="lesson-modal-overlay">
-        <div class="bg-surface-container-low border border-outline-variant rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col">
+      <div class="fixed inset-0 bg-black/60 z-[1000] flex items-center justify-center p-4" id="lesson-modal-overlay">
+        <div class="bg-surface-container-low border border-outline-variant rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-md flex flex-col">
           <!-- Modal Header -->
           <div class="p-5 border-b border-outline-variant flex justify-between items-center bg-surface-container-low sticky top-0 z-10">
             <div>

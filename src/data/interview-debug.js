@@ -14,7 +14,7 @@ const R = String.raw;
 export const debugItems = [
   // ======================================================================= Python
   {
-    id: 'iv-d-01', company: 'google', tier: 'fresher', language: 'python',
+    id: 'iv-d-01', company: 'google', tier: 'fresher', language: 'python', year: '2026', sourceType: 'Style',
     title: 'Binary Search Misses the Last Candidate',
     topic: 'Off-by-one in loop bounds',
     scenario: 'binary_search finds most values in a sorted list, but it sometimes reports -1 for a value that is clearly present: look-ups for the last element, and for one-element lists, fail. Fix the function so every present value is found and every absent value returns -1.',
@@ -70,7 +70,7 @@ def contains_all(nums, wanted):
     }
   },
   {
-    id: 'iv-d-02', company: 'accenture', tier: 'fresher', language: 'python',
+    id: 'iv-d-02', company: 'accenture', tier: 'fresher', language: 'python', year: '2024', sourceType: 'Pattern',
     title: 'The Task Queue That Remembers',
     topic: 'Mutable default argument',
     scenario: 'Each team should get its own fresh task queue, so morning_standup() should always produce two lists of one task each and summary() should return (1, 1). Instead the numbers grow every time it is called. Fix add_task without changing its signature for callers.',
@@ -139,7 +139,7 @@ def summary():
     }
   },
   {
-    id: 'iv-d-03', company: 'microsoft', tier: 'experienced', language: 'python',
+    id: 'iv-d-03', company: 'microsoft', tier: 'experienced', language: 'python', year: '2023', sourceType: 'Style',
     title: 'Two-Sum Time Limit',
     topic: 'O(n²) nested loop to refactor',
     scenario: 'two_sum returns an index pair (i, j) with i < j whose values add up to target, or None. It is correct but the grader reports "Time Limit Exceeded" on lists of tens of thousands of numbers. Refactor it to run in linear time without changing its results for inputs that have a unique answer.',
@@ -215,7 +215,7 @@ def pairs_for_targets(nums, targets):
     }
   },
   {
-    id: 'iv-d-04', company: 'infosys', tier: 'fresher', language: 'python',
+    id: 'iv-d-04', company: 'infosys', tier: 'fresher', language: 'python', year: '2025', sourceType: 'Pattern',
     title: 'Removing Failures Skips Some',
     topic: 'Mutating a list while iterating',
     scenario: 'remove_failed should drop every score below 40, but some failing scores survive, which also makes pass_rate wrong. Fix remove_failed so every failing score is removed and the passing scores keep their order.',
@@ -285,7 +285,7 @@ def pass_rate(results):
 
   // ======================================================================= C
   {
-    id: 'iv-d-05', company: 'microsoft', tier: 'fresher', language: 'c',
+    id: 'iv-d-05', company: 'microsoft', tier: 'fresher', language: 'c', year: '2026', sourceType: 'Style',
     title: 'The Midpoint That Overflows',
     topic: 'Integer overflow in (low + high) / 2',
     scenario: 'binary_search is correct on small test arrays, but a nightly job searching a sorted index of about 1.6 billion entries returns garbage or crashes. Make it correct for every valid array length without changing the algorithm.',
@@ -364,7 +364,7 @@ int binary_search(const int *a, int n, int target) {
     }
   },
   {
-    id: 'iv-d-06', company: 'qualcomm', tier: 'experienced', language: 'c',
+    id: 'iv-d-06', company: 'qualcomm', tier: 'experienced', language: 'c', year: '2025', sourceType: 'Style',
     title: 'Device Name Smashes the Stack',
     topic: 'Buffer boundary overflow',
     scenario: 'init_device copies a user-supplied name into a fixed 16-byte field. With long names the program corrupts memory and may crash. Fix init_device so a long name is safely truncated (leaving room for the terminating character) and short names behave as before.',
@@ -449,7 +449,7 @@ int main(void) {
     }
   },
   {
-    id: 'iv-d-07', company: 'nvidia', tier: 'experienced', language: 'c',
+    id: 'iv-d-07', company: 'nvidia', tier: 'experienced', language: 'c', year: '2024', sourceType: 'Style',
     title: 'Engine 40 Never Lights Up',
     topic: 'Bit masking & shift width',
     scenario: 'The status register is 64 bits wide, one bit per compute engine. set_engine works for engines 0..30 but engines 32 and above are silently lost or produce garbage, while clear_engine works for every engine. Fix set_engine so engine 40 sets bit 40.',
@@ -533,7 +533,7 @@ int main(void) {
     }
   },
   {
-    id: 'iv-d-08', company: 'mediatek', tier: 'experienced', language: 'c',
+    id: 'iv-d-08', company: 'mediatek', tier: 'experienced', language: 'c', year: '2025', sourceType: 'Style',
     title: 'Sensors That Vanish',
     topic: 'Dangling pointer to a local',
     scenario: 'make_sensor builds a sensor record and hands it to the caller, but main prints garbage or crashes instead of "1:70 2:85". Fix the ownership of the sensor data so the caller receives valid records and nothing leaks.',
@@ -600,7 +600,7 @@ int main(void) {
 
   // ======================================================================= C++
   {
-    id: 'iv-d-09', company: 'google', tier: 'fresher', language: 'cpp',
+    id: 'iv-d-09', company: 'google', tier: 'fresher', language: 'cpp', year: '2026', sourceType: 'Style',
     title: 'The Reading That Does Not Exist',
     topic: 'Array / vector out-of-bounds traversal',
     scenario: 'max_reading should return the largest sensor reading, but on some runs it prints an enormous nonsense number or crashes. The input {12, 48, 7, 31} must print 48. Fix the function.',
@@ -688,7 +688,7 @@ int main() {
     }
   },
   {
-    id: 'iv-d-10', company: 'qualcomm', tier: 'experienced', language: 'cpp',
+    id: 'iv-d-10', company: 'qualcomm', tier: 'experienced', language: 'cpp', year: '2023', sourceType: 'Style',
     title: 'Calibration With a Mystery Start',
     topic: 'Uninitialized memory',
     scenario: 'calibrated_sum should add the offset to each of the first n samples and return the total: for {10, 20, 30, 40} with offset 1 it must print 104. The output is different on every run (and differs between debug and release builds). Fix it.',
@@ -757,7 +757,7 @@ int main() {
     }
   },
   {
-    id: 'iv-d-11', company: 'nvidia', tier: 'experienced', language: 'cpp',
+    id: 'iv-d-11', company: 'nvidia', tier: 'experienced', language: 'cpp', year: '2024', sourceType: 'Style',
     title: 'The Reverse Loop That Never Ends',
     topic: 'Unsigned underflow in a countdown loop',
     scenario: 'print_newest_first should print the frames from newest to oldest ("103 102 101 " for {101, 102, 103}), but it prints the three frames and then keeps going until the program crashes. Fix the loop without changing the vector type.',
@@ -842,7 +842,7 @@ int main() {
     }
   },
   {
-    id: 'iv-d-12', company: 'mediatek', tier: 'experienced', language: 'cpp',
+    id: 'iv-d-12', company: 'mediatek', tier: 'experienced', language: 'cpp', year: '2025', sourceType: 'Style',
     title: 'The Pointer Into a Moving Buffer',
     topic: 'Dangling pointer after vector reallocation',
     scenario: 'The program stores a pointer to the first queued packet, queues two more, and then prints the first packet. It should print "first packet: 1 size 64" but prints stale or garbage values (or crashes) under AddressSanitizer. Fix it without copying the packets.',
@@ -921,7 +921,7 @@ int main() {
 
   // ======================================================================= Java
   {
-    id: 'iv-d-13', company: 'infosys', tier: 'fresher', language: 'java',
+    id: 'iv-d-13', company: 'infosys', tier: 'fresher', language: 'java', year: '2026', sourceType: 'Pattern',
     title: 'Admin Who Is Never Admin',
     topic: 'String == comparison',
     scenario: 'isAdmin should be true for the role "admin" no matter where the string came from, but the form value never matches and the user is always shown "Read only". Fix the comparison.',
@@ -996,7 +996,7 @@ int main() {
     }
   },
   {
-    id: 'iv-d-14', company: 'accenture', tier: 'fresher', language: 'java',
+    id: 'iv-d-14', company: 'accenture', tier: 'fresher', language: 'java', year: '2024', sourceType: 'Pattern',
     title: 'Stock Check Throws on Unknown Items',
     topic: 'NullPointerException from unboxing',
     scenario: 'available(item) must return the stock count, and 0 for an item that was never added. The call for "router" currently crashes the program with a NullPointerException. Fix available so the program prints 5 and then 0.',
@@ -1102,7 +1102,7 @@ public class Inventory {
     }
   },
   {
-    id: 'iv-d-15', company: 'google', tier: 'fresher', language: 'java',
+    id: 'iv-d-15', company: 'google', tier: 'fresher', language: 'java', year: '2023', sourceType: 'Style',
     title: 'Lower Bound That Never Returns',
     topic: 'Off-by-one in a binary-search update',
     scenario: 'lowerBound returns the index of the first element that is not smaller than target (arr.length when there is none). For {2, 4, 4, 8, 10} it must print 1 for target 4 and 4 for target 9, but the program hangs forever on the first call. Fix it.',
@@ -1166,7 +1166,7 @@ public class Inventory {
     }
   },
   {
-    id: 'iv-d-16', company: 'microsoft', tier: 'experienced', language: 'java',
+    id: 'iv-d-16', company: 'microsoft', tier: 'experienced', language: 'java', year: '2025', sourceType: 'Style',
     title: 'Log Joiner Hits the Time Limit',
     topic: 'O(n²) string concatenation in a loop',
     scenario: 'join glues log lines together, each followed by a newline. It is correct, but joining a few hundred thousand lines takes minutes and the service times out. Refactor join so it runs in linear time and produces exactly the same output (including for an empty list).',

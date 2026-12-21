@@ -901,9 +901,12 @@ test('contests: admin-only builder, public vs link-only, PIN, tab switches, serv
   clearReadCache();
   const active = await call('GET', '/api/contests/active');
   const slugs = active.json.contests.map(c => c.slug);
+  const upcomingSlugs = (active.json.upcoming || []).map(c => c.slug);
   assert.ok(slugs.includes('snist-2026'), 'a live public contest shows on dashboards');
   assert.ok(!slugs.includes('hidden-lab'), 'link-only contests never show on dashboards');
-  assert.ok(!slugs.includes('next-week'), 'upcoming contests are not shown yet');
+  assert.ok(!slugs.includes('next-week'), 'upcoming contests are not shown yet in live list');
+  assert.ok(upcomingSlugs.includes('next-week'), 'upcoming public contests appear in upcoming reminders feed');
+  assert.ok(!upcomingSlugs.includes('hidden-lab') && !upcomingSlugs.includes('snist-2026'));
   assert.ok(!JSON.stringify(active.json).includes('4821'), 'the PIN is never public');
 
   const meta = await call('GET', '/api/contests/snist-2026', undefined, student.token);
@@ -961,6 +964,34 @@ test('contests: admin-only builder, public vs link-only, PIN, tab switches, serv
   assert.ok(list.json.contests.some(c => c.slug === 'snist-2026' && c.participants === 2 && c.status === 'live'));
   assert.strictEqual((await call('DELETE', `/api/admin/contests?id=${upcoming.json.contest.id}`, undefined, admin.token)).status, 200);
   assert.strictEqual((await call('GET', '/api/contests/next-week')).status, 404);
+});
+
+test('adaptive progress: persists skillRating & weakTags cleanly and resets to 1000 / {}', async () => {
+  resetRateLimits();
+  const u = await registerAs('Adapt_Ada');
+  assert.strictEqual(u.progress.skillRating, 1000);
+  assert.deepStrictEqual(u.progress.weakTags, {});
+
+  const saved = await call('POST', '/api/player/progress', {
+    xp: 60,
+    xpLadder: 3,
+    skillRating: 1140,
+    weakTags: { pointers: 2, overflow: 1, __bad_long_tag_that_still_matches: 9, 'bad$chars!': 3 }
+  }, u.token);
+  assert.strictEqual(saved.status, 200);
+  assert.strictEqual(saved.json.progress.skillRating, 1140);
+  assert.strictEqual(saved.json.progress.weakTags.pointers, 2);
+  assert.strictEqual(saved.json.progress.weakTags.overflow, 1);
+  assert.strictEqual(saved.json.progress.weakTags.__bad_long_tag_that_still_matches, 5, 'capped at 5');
+  assert.ok(!('bad$chars!' in saved.json.progress.weakTags), 'rejects malformed tag keys');
+
+  const clamped = await call('POST', '/api/player/progress', { skillRating: 99999, xpLadder: 3 }, u.token);
+  assert.strictEqual(clamped.json.progress.skillRating, 2000, 'upper bound clamped at 2000');
+
+  const reset = await call('POST', '/api/player/reset', {}, u.token);
+  assert.strictEqual(reset.status, 200);
+  assert.strictEqual(reset.json.progress.skillRating, 1000);
+  assert.deepStrictEqual(reset.json.progress.weakTags, {});
 });
 
 test('backup: admin-only JSON snapshot of the core tables, without password hashes, salts or sessions', async () => {

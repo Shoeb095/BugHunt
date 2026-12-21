@@ -11,6 +11,7 @@ import { recordAttempt } from './feedback.js';
 import { isLoggedIn } from './auth.js';
 import { recordPreviewSolve } from './preview-store.js';
 import { isPreviewChallengeId } from '../data/preview-challenges.js';
+import { applyAdaptiveOutcome } from './adaptive.js';
 
 const MAX_DRAFT_CHARS = 64 * 1024;
 
@@ -153,6 +154,12 @@ export function submitAnswer(userAnswer) {
 
   const oldLevelInfo = getLevelFromXP(xpBefore);
   const newLevelInfo = getLevelFromXP(player.xp);
+  const adaptive = applyAdaptiveOutcome(player, challenge, {
+    firstCompletion: isFirstCompletion,
+    attempts: mission.attempts,
+    hintsUsed: mission.hintsUsed,
+    solutionViewed
+  });
   savePlayer(player);
 
   // Quick Preview (logged out): remember the solve in localStorage only. It is sent with the sign-up request
@@ -182,6 +189,7 @@ export function submitAnswer(userAnswer) {
     gameOver: false,
     leveledUp: newLevelInfo.level > oldLevelInfo.level,
     newLevel: newLevelInfo.level,
+    adaptive,
     challenge
   };
 }

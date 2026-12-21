@@ -3,7 +3,8 @@ import { load, save, KEYS } from './utils/storage.js';
 import { escapeHtml, formatNumber, showToast } from './utils/helpers.js';
 import { themeToggleHtml } from './utils/theme.js';
 import { icon, logoMark } from './utils/icons.js';
-import { apiGetMe, getSessionToken, SESSION_EXPIRED_EVENT, PROGRESS_SYNCED_EVENT } from './utils/api.js';
+import { apiGetMe, getSessionToken, SESSION_EXPIRED_EVENT, PROGRESS_SYNCED_EVENT, getCachedActiveContests } from './utils/api.js';
+import { buildGoogleCalendarUrl } from './utils/calendar.js';
 
 // Import game modules
 import { getPlayer, initPlayer, mergeServerProgress, markSynced, PLAYER_CHANGED_EVENT } from './game/player.js';
@@ -139,6 +140,19 @@ function renderNavStats(player, levelInfo, rank, displayName) {
 
       ${themeToggleHtml()}
 
+      <div class="notif-menu-container relative flex items-center" id="notifMenuContainer">
+        <button type="button" class="theme-toggle notif-btn" id="notifBellBtn" aria-label="Contest notifications" title="Upcoming and live contests" aria-haspopup="true" aria-expanded="false">
+          ${icon('bell', { size: 17 })}
+          <span class="notif-dot" id="notifBellDot" hidden aria-hidden="true"></span>
+        </button>
+        <div class="notif-dropdown" id="notifDropdown" role="region" aria-label="Contest notifications">
+          <div class="notif-head"><span>Contests</span></div>
+          <div class="notif-list" id="notifList">
+            <p class="notif-empty">Checking upcoming contests…</p>
+          </div>
+        </div>
+      </div>
+
       <div class="user-menu-container relative flex items-center pl-2 ml-1 border-l border-outline-variant">
         <button class="user-avatar-btn flex items-center gap-2 bg-surface-container hover:bg-surface-container-high border border-outline-variant hover:border-outline text-on-surface px-2.5 py-1 rounded transition-all duration-150 active:scale-[0.98]" id="userAvatarBtn" aria-haspopup="menu" aria-expanded="false">
           <div class="w-5 h-5 rounded-sm bg-primary-container text-on-primary-container font-label-sm text-label-sm font-bold flex items-center justify-center">${escapeHtml(initial)}</div>
@@ -187,6 +201,49 @@ function closeUserMenu() {
   document.getElementById('userAvatarBtn')?.setAttribute('aria-expanded', 'false');
 }
 
+function closeNotifMenu() {
+  document.getElementById('notifDropdown')?.classList.remove('open');
+  document.getElementById('notifBellBtn')?.setAttribute('aria-expanded', 'false');
+}
+
+function renderNotifItems(feed) {
+  const dot = document.getElementById('notifBellDot');
+  const list = document.getElementById('notifList');
+  if (!list) return;
+  const now = Date.now();
+  const live = (feed?.contests || []).filter(c => Date.parse(c.starts_at) <= now && Date.parse(c.ends_at) >= now);
+  const upcoming = (feed?.upcoming || []).filter(c => Date.parse(c.starts_at) > now && Date.parse(c.ends_at) >= now);
+  const all = [
+    ...live.map(c => ({ ...c, _live: true })),
+    ...upcoming.map(c => ({ ...c, _live: false }))
+  ];
+  if (dot) dot.hidden = all.length === 0;
+  if (!all.length) {
+    list.innerHTML = `<p class="notif-empty">No upcoming or live public contests right now.</p>`;
+    return;
+  }
+  list.innerHTML = all.map(c => {
+    const whenText = c._live
+      ? `Live now \u00B7 Ends ${new Date(c.ends_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`
+      : `Starts ${new Date(c.starts_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`;
+    return `
+      <div class="notif-item">
+        <div class="notif-meta">
+          <strong>${escapeHtml(c.title)}</strong>
+          <span>${escapeHtml(whenText)}</span>
+        </div>
+        <div class="notif-actions">
+          <a class="notif-join" href="#/contest/${encodeURIComponent(c.slug)}">${c._live ? 'Join Now' : 'View Contest'}</a>
+          <a class="notif-cal" href="${escapeHtml(buildGoogleCalendarUrl(c))}" target="_blank" rel="noopener noreferrer">${icon('calendar', { size: 12, stroke: 2 })}<span>Add to Calendar</span></a>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function refreshNotifBell(force = false) {
+  getCachedActiveContests({ force }).then(renderNotifItems).catch(() => {});
+}
+
 function handleLogout() {
   // Local state is wiped synchronously inside logout(); the server session is revoked in the background
   logout();
@@ -197,17 +254,34 @@ function handleLogout() {
 function attachDropdownListeners() {
   const avatarBtn = document.getElementById('userAvatarBtn');
   const dropdown = document.getElementById('userDropdown');
+  const bellBtn = document.getElementById('notifBellBtn');
+  const notifDropdown = document.getElementById('notifDropdown');
   const logoutBtn = document.getElementById('navLogoutBtn');
   const mobileLogoutBtn = document.getElementById('mobileLogoutBtn');
 
   if (avatarBtn && dropdown) {
     avatarBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      closeNotifMenu();
       const open = dropdown.classList.toggle('open');
       avatarBtn.setAttribute('aria-expanded', String(open));
     });
     dropdown.addEventListener('click', (e) => {
       if (e.target.closest('a')) closeUserMenu();
+    });
+  }
+
+  if (bellBtn && notifDropdown) {
+    refreshNotifBell(false);
+    bellBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeUserMenu();
+      const open = notifDropdown.classList.toggle('open');
+      bellBtn.setAttribute('aria-expanded', String(open));
+      if (open) refreshNotifBell(false);
+    });
+    notifDropdown.addEventListener('click', (e) => {
+      if (e.target.closest('a.notif-join')) closeNotifMenu();
     });
   }
 
@@ -217,8 +291,12 @@ function attachDropdownListeners() {
     document.addEventListener('click', (e) => {
       const dd = document.getElementById('userDropdown');
       if (dd && !dd.contains(e.target) && !e.target.closest('#userAvatarBtn')) closeUserMenu();
+      const nd = document.getElementById('notifDropdown');
+      if (nd && !nd.contains(e.target) && !e.target.closest('#notifBellBtn')) closeNotifMenu();
     });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeUserMenu(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { closeUserMenu(); closeNotifMenu(); }
+    });
   }
 
   if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
@@ -671,6 +749,98 @@ function injectAuthStyles() {
       background: rgba(var(--rgb-f85149), 0.1);
       color: var(--tx-ff7b72);
     }
+
+    /* ========== Contest Notification Bell ========== */
+    .notif-menu-container { position: relative; }
+    .notif-btn { position: relative; }
+    .notif-dot {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-brand, #3D7A56);
+    }
+    .notif-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: min(320px, calc(100vw - 1.5rem));
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 0.65rem;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-4px);
+      transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+      z-index: 1000;
+      overflow: hidden;
+    }
+    .notif-dropdown.open {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+    .notif-head {
+      padding: 0.6rem 0.85rem;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+    .notif-list {
+      max-height: 320px;
+      overflow-y: auto;
+    }
+    .notif-empty {
+      margin: 0;
+      padding: 0.9rem 0.85rem;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+    .notif-item {
+      padding: 0.75rem 0.85rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .notif-item:last-child { border-bottom: none; }
+    .notif-meta { display: flex; flex-direction: column; gap: 0.15rem; }
+    .notif-meta strong { font-size: 0.86rem; color: var(--text-heading); font-weight: 700; }
+    .notif-meta span { font-size: 0.76rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .notif-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .notif-join {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.28rem 0.72rem;
+      border-radius: 999px;
+      background: var(--accent-brand, #3D7A56);
+      color: var(--on-brand, #ffffff);
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .notif-join:hover { background: var(--accent-brand-strong, #2F6F4E); }
+    .notif-cal {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.28rem 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-color);
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .notif-cal:hover { border-color: var(--accent-brand, #3D7A56); color: var(--text-heading); }
   `;
   document.head.appendChild(style);
 }
